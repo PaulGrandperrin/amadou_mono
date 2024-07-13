@@ -39,40 +39,59 @@
       };
 
       devenv.shells.default = let
-        #androidSdk = (pkgs.androidenv.composeAndroidPackages {
-        #  platformVersions = [ "34" ];
-        #  buildToolsVersions = ["30.0.3"];
-        #  #platformToolsVersion = "33.0.3";
-        #  #abiVersions = [ "x86_64" ];
-        #}).androidsdk;
-        #androidSdkSubPath="lib-exec/android-sdk";
+        androidSdk = ((pkgs.androidenv.override {licenseAccepted = true;}).composeAndroidPackages {
+          platformVersions = [ "34" ]; # flutter 3.22 needs this version
+          buildToolsVersions = ["30.0.3"]; # aapt2, apksigner.. flutter needs this version
+          #platformToolsVersion = "33.0.3";
+          abiVersions = [ "x86_64" ]; # for emulator
+          includeEmulator = true;
+          includeSystemImages = true; # for emulator
+          systemImageTypes = [ "google_apis_playstore" ]; # only install version with playstore
+          useGoogleAPIs = true; # for emulator
+          extraLicenses = [
+            "android-googletv-license"
+            "android-sdk-arm-dbt-license"
+            "android-sdk-license"
+            "android-sdk-preview-license"
+            "google-gdk-license"
+            "intel-android-extra-license"
+            "intel-android-sysimage-license"
+            "mips-android-sysimage-license"
+          ];
 
-        androidSdk = inputs.android-nixpkgs.sdk.${system} (sdkPkgs: with sdkPkgs; [
-          platforms-android-34 # flutter 3.22 needs this version
-          build-tools-30-0-3 # aapt2, apksigner.. flutter needs this version
-          cmdline-tools-latest # avdmanager, sdkmanager ... mandatory. but flutter doesn't care which version
-          platform-tools # adb, fastboot. no version choice but flutter doesn't care and the NixOS version is fine too
-          #tools # deprecated, replaced by cmdline-tools
-          emulator
-          #system-images-android-35-google-apis-playstore-x86-64
+        }).androidsdk;
+        androidSdkSubPath="libexec/android-sdk";
 
-        ]);
-        androidSdkSubPath="share/android-sdk";
+        #androidSdk = inputs.android-nixpkgs.sdk.${system} (sdkPkgs: with sdkPkgs; [
+        #  platforms-android-34 # flutter 3.22 needs this version
+        #  build-tools-30-0-3 # aapt2, apksigner.. flutter needs this version
+        #  cmdline-tools-latest # avdmanager, sdkmanager ... mandatory. but flutter doesn't care which version
+        #  platform-tools # adb, fastboot. no version choice but flutter doesn't care and the NixOS version is fine too
+        #  #tools # deprecated, replaced by cmdline-tools
+        #  emulator
+        #  #system-images-android-35-google-apis-playstore-x86-64
+
+        #]);
+        #androidSdkSubPath="share/android-sdk";
 
       in {pkgs, config, ...}:{
         packages = with pkgs; [
-          androidStudioPackages.stable
+          #androidStudioPackages.stable
           flutter
+          #qemu_kvm
           #google-chrome
           
-          #androidSdk
+          androidSdk
         ];
 
-        languages.java = {
-          enable = true; # also sets JAVA_HOME
-          #gradle.enable = true;
-          #jdk.package = pkgs.jdk22; # needs to change gradle version in android/gradle/wrapper/gradle-wrapper.properties to 8.8
-          jdk.package = pkgs.jdk17;
+        languages = {
+          java = {
+            enable = true; # also sets JAVA_HOME
+            #gradle.enable = true;
+            #jdk.package = pkgs.jdk22; # needs to change gradle version in android/gradle/wrapper/gradle-wrapper.properties to 8.8
+            jdk.package = pkgs.jdk17;
+          };
+          #dart.enable = true;
         };
 
         #  Stable SDK paths:
@@ -84,18 +103,27 @@
         #  flutter create --no-pub --description "Example" --org "org.example" --project-name "example" --platforms "ios,android,linux,web" example
         #  rm -rf ~/.gradle ~/.cache/flutter ~/.pub-cache ~/.android ~/.dart ~/.dartServer/ ~/.dart-tool/ ~/.flutter ~/.cache/Google/ ~/.config/Google/ 
         #  rm -rf ~/.gradle ~/.cache/flutter && flutter clean && flutter build apk
+        # https://github.com/SharezoneApp/sharezone-app/blob/ca90027f6988c068ca08087c865575c980fc0a8f/devenv.nix
+        # https://manuelplavsic.ch/articles/flutter-environment-with-nix/
 
         #  /home/paulg/.config/tool_state ?
 
         enterShell = ''
-          export ANDROID_HOME="$HOME/Android/Sdk" # we expect it to be already installed
-          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          export ANDROID_USER_HOME=$HOME/.android # /!\ some tools are extra retarded and use "$HOME/.config/.android" -_-
+          export ANDROID_EMULATOR_HOME=$ANDROID_USER_HOME
+          export ANDROID_AVD_HOME=$ANDROID_EMULATOR_HOME/avd
         '';
 
         env = rec {
-          #ANDROID_HOME = "${androidSdk}/${androidSdkSubPath}";
-          #ANDROID_SDK_ROOT = ANDROID_HOME; # androidSdkSubPath="share/android-sdk"; deprecated
-          #CHROME_EXECUTABLE = "${pkgs.google-chrome}/bin/google-chrome-stable";
+          ANDROID_HOME = "${androidSdk}/${androidSdkSubPath}";
+          ANDROID_SDK_ROOT = ANDROID_HOME; # androidSdkSubPath="share/android-sdk"; deprecated
+          ANDROID_NDK_ROOT = "${ANDROID_HOME}/ndk-bundle";
+          FLUTTER_ROOT = "${pkgs.flutter}";
+          DART_ROOT = "${pkgs.flutter}/bin/cache/dart-sdk";
+          QT_QPA_PLATFORM = "wayland;xcb"; # emulator related: try using wayland, otherwise fall back to X.
+          CHROME_EXECUTABLE = "${pkgs.google-chrome}/bin/google-chrome-stable";
+          LD_LIBRARY_PATH = "${pkgs.lib.makeLibraryPath [pkgs.vulkan-loader pkgs.libGL]}"; # emulator related: vulkan-loader and libGL shared libs are necessary for hardware decoding
+
         };
       };
     };
