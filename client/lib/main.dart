@@ -10,6 +10,16 @@ String helloWorld(HelloWorldRef ref) {
   return 'Hello, World!';
 }
 
+@riverpod
+class Counter extends _$Counter {
+  @override
+  int build() => 42;
+  void increment() {
+    state++;
+  }
+  set value(int value) => state = value;
+}
+
 void main() {
   runApp(
     ProviderScope(
@@ -44,7 +54,8 @@ class MyHomePage extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final counter = useState(0);
+    //final counter = useState(0);
+    final counter = ref.watch(counterProvider);
     final String value = ref.watch(helloWorldProvider);
 
     return Scaffold(
@@ -61,21 +72,25 @@ class MyHomePage extends HookConsumerWidget {
               'You have pushed the button this many times:',
             ),
             Text(
-              '${counter.value}',
+              '${counter}',
               style: Theme.of(context).textTheme.headlineMedium,
             ),
           ],
         ),
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: (){counter.value++;},
+        onPressed: () {
+          // counter.value++;
+          ref.read(counterProvider.notifier).increment();
+        },
         tooltip: 'Increment',
         child: const Icon(Icons.add),
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: counter.value % 3,
+        selectedIndex: counter % 3,
         onDestinationSelected: (int index) {
-          counter.value = index;
+          //counter.value = index;
+          ref.read(counterProvider.notifier).value = index;
         },
         labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
         destinations: const <NavigationDestination>[
