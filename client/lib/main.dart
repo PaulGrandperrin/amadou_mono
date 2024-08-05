@@ -3,26 +3,68 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'database.dart';
+
 part 'main.g.dart';
 
 @riverpod
-String helloWorld(HelloWorldRef ref) {
-  return 'Hello, World!';
+AppDatabase db(DbRef ref) {
+  final database = AppDatabase();
+  ref.onDispose(() => database.close());
+
+  return database;
 }
 
 @riverpod
 class Counter extends _$Counter {
+  late final String _id;
+
   @override
-  int build() => 42;
-  void increment() {
-    state++;
+  Stream<int> build(String id) {
+    _id = id;
+    final db = ref.watch(dbProvider);
+    return db.watchCounter(id);
   }
-  set value(int value) => state = value;
+
+  Future<void> increment() async {
+    final db = ref.read(dbProvider);
+    await db.incrementCounter(_id);
+  }
+
+  Future<void> set(int value) async {
+    final db = ref.read(dbProvider);
+    await db.setCounter(_id, value);
+  }
+}
+
+class CounterWidget extends HookConsumerWidget {
+  final String name;
+
+  const CounterWidget({super.key, required this.name});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final counter = ref.watch(counterProvider(name));
+
+    return TextButton(
+      onPressed: () {
+        ref.read(counterProvider(name).notifier).increment();
+      },
+      child:
+        Text(
+          counter.when(
+            data: (data) => data.toString(),
+            loading: () => 'Loading...',
+            error: (error, _) => 'Error: $error',
+          )
+        )
+    );
+  }
 }
 
 void main() {
   runApp(
-    ProviderScope(
+    const ProviderScope(
       child: MyApp()
     )
   );
@@ -54,43 +96,35 @@ class MyHomePage extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    //final counter = useState(0);
-    final counter = ref.watch(counterProvider);
-    final String value = ref.watch(helloWorldProvider);
+    final counter = ref.watch(counterProvider('a'));
 
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.primary,
         title: Text(title),
       ),
-      body: Center(
+      body: const Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            Text(value),
-            const Text(
-              'You have pushed the button this many times:',
-            ),
-            Text(
-              '${counter}',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
+            CounterWidget(name: "a"),
+            CounterWidget(name: "b"),
+            CounterWidget(name: "c"),
+            CounterWidget(name: "c"),
           ],
         ),
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-          // counter.value++;
-          ref.read(counterProvider.notifier).increment();
+          ref.read(counterProvider('a').notifier).increment();
         },
         tooltip: 'Increment',
         child: const Icon(Icons.add),
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: counter % 3,
+        selectedIndex: (counter.value ?? 0) % 3,
         onDestinationSelected: (int index) {
-          //counter.value = index;
-          ref.read(counterProvider.notifier).value = index;
+          ref.read(counterProvider('a').notifier).set(index);
         },
         labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
         destinations: const <NavigationDestination>[
