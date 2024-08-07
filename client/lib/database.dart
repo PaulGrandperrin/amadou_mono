@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:flutter/foundation.dart';
 
 part 'database.g.dart';
 
@@ -15,23 +16,33 @@ class Counters extends Table {
 
 @DriftDatabase(tables: [Counters])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase(): super(driftDatabase(name: 'test'));
+  AppDatabase(): super(driftDatabase(name: 'amadou', web: DriftWebOptions(
+    sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+    driftWorker: Uri.parse('drift_worker.js'),
+    onResult: (result) {
+      if (result.missingFeatures.isNotEmpty) {
+        debugPrint(
+          'Using ${result.chosenImplementation} due to unsupported '
+          'browser features: ${result.missingFeatures}');
+      }
+    },
+  )));
 
   @override
   int get schemaVersion => 1;
 
   Future<int> getCounter(String id) {
-    print('getCounter');
+    debugPrint('getCounter');
     return (select(counters)..where((c) => c.id.equals(id))).getSingleOrNull().then((c) => c?.value ?? 0);
   }
 
   Stream<int> watchCounter(String id) {
-    print('watchCounter');
+    debugPrint('watchCounter');
     return (select(counters)..where((c) => c.id.equals(id))).watchSingleOrNull().map((c) => c?.value ?? 0);
   }
 
   Future<void> incrementCounter(String id) async {
-    print('incrementCounter');
+    debugPrint('incrementCounter');
     final currentValue = await getCounter(id);
     into(counters).insertOnConflictUpdate(CountersCompanion(id: Value(id), value: Value(currentValue + 1)));
   }
