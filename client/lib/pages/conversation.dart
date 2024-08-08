@@ -1,46 +1,63 @@
 
+import 'package:amadou/pages/error.dart';
+import 'package:amadou/providers/db.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import '../providers/database.dart';
+class ConversationPage extends HookConsumerWidget {
+  final String userId;
 
-class ConversationWidget extends HookConsumerWidget {
-  const ConversationWidget({super.key});
+  const ConversationPage({super.key, required this.userId});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-     final conv = ref.watch(conversationProvider);
+    return StreamBuilder(
+      stream: ref.watch(dbProvider).watchConversation(userId),
+      builder: (context, snapshot) {
+        final conv = snapshot.data;
+        // if (snapshot.connectionState == ConnectionState.waiting) {
+        //   return const CircularProgressIndicator();
+        // }
+        
+        // if (snapshot.hasError) {
+        //   return ErrorPage(error: snapshot.error.toString());
+        // }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Conversations'),
-        actions: [
-          IconButton(
-            onPressed: () {
-            },
-            icon: const Icon(Icons.more_vert),
-          ),
-        ],
-       ),
-      body: conv.when(
-        loading: () => const CircularProgressIndicator(),
-        error: (error, _) => Text('Error: $error'),
-        data: (conv) => ListView.builder(
-          itemCount: conv.length,
-          itemBuilder: (context, index) {
-            final msg = conv[index];
-            return ListTile(
-              leading: const Icon(Icons.person),
-              title: Text(msg),
-              trailing: const Icon(Icons.more_vert),
-              dense: false,
-              enabled: true,
-              selected: false,
-              onLongPress: (){},
-            );
-          },
-        ),
-      ),
+        // if (conv == null) {
+        //   return ErrorPage(error: 'Conversation not found');
+        // }
+
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Conversation'),
+            actions: [
+              IconButton(
+                onPressed: () {
+                },
+                icon: const Icon(Icons.more_vert),
+              ),
+            ],
+           ),
+           body: Center(
+             child: conv != null ? Text(conv.messagesJson) : const CircularProgressIndicator(),
+           ),
+          // body: ListView.builder(
+          //   itemCount: conv.length,
+          //   itemBuilder: (context, index) {
+          //     final msg = conv[index];
+          //     return ListTile(
+          //       leading: c ?? ""onst Icon(Icons.person),
+          //       title: Text(msg),
+          //       trailing: const Icon(Icons.more_vert),
+          //       dense: false,
+          //       enabled: true,
+          //       selected: false,
+          //       onLongPress: (){},
+          //     );
+          //   },
+          // ),
+        );
+      }
     );
   }
 } 

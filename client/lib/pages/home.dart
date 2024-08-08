@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import '../providers/database.dart';
+import '../providers/counter.dart';
 import '../widgets/conversation_list.dart';
 import '../widgets/counter.dart';
 
@@ -15,7 +15,6 @@ class HomePage extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tabIndex = useState(0);
-    final counter = ref.watch(counterProvider('a'));
 
     return Scaffold(
       appBar: AppBar(

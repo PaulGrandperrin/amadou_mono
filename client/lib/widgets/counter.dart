@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import '../providers/database.dart';
+import '../providers/counter.dart';
 
 class CounterWidget extends HookConsumerWidget {
   final String name;
