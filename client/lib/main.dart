@@ -26,6 +26,12 @@ class MyApp extends StatelessWidget {
           secondary: Colors.orangeAccent,
         ),
         useMaterial3: true,
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: <TargetPlatform, PageTransitionsBuilder>{
+            // Set the predictive back transitions for Android.
+            TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+          },
+        ),
       ),
       home: const EagerInit(
         child: HomePage(title: 'Amadou ❤️‍🔥'),
