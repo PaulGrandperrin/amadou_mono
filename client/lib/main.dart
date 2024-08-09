@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'pages/home.dart';
+import 'widgets/eager_init.dart';
 
 
 void main() {
@@ -26,7 +27,9 @@ class MyApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: const HomePage(title: 'Amadou ❤️‍🔥'),
+      home: const EagerInit(
+        child: HomePage(title: 'Amadou ❤️‍🔥'),
+      ),
     );
   }
 }
