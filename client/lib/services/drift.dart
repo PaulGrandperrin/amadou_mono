@@ -21,7 +21,7 @@ class Conversations extends Table {
   Set<Column> get primaryKey => {userId};
 }
 
-class UserProfiles extends Table {
+class Users extends Table {
   TextColumn get id => text()();
   TextColumn get name => text()();
 
@@ -30,7 +30,7 @@ class UserProfiles extends Table {
 }
 
 
-@DriftDatabase(tables: [Counters, Conversations, UserProfiles])
+@DriftDatabase(tables: [Counters, Conversations, Users])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(): super(driftDatabase(name: 'amadou', web: DriftWebOptions(
     sqlite3Wasm: Uri.parse('sqlite3.wasm'),
@@ -69,12 +69,12 @@ class AppDatabase extends _$AppDatabase {
         });
 
         await batch((batch) {
-          batch.insertAll(userProfiles, [
-            const UserProfile (
+          batch.insertAll(users, [
+            const User (
               id: "1",
               name: "Paul",
             ),
-            const UserProfile (
+            const User (
               id: "2",
               name: "Louis",
             ),
@@ -122,6 +122,11 @@ class AppDatabase extends _$AppDatabase {
   Stream<Conversation> watchConversation(String userId) {
     debugPrint('watchConversation');
     return (select(conversations)..where((c) => c.userId.equals(userId))).watchSingle();
+  }
+
+  Stream<User> watchUser(String userId) {
+    debugPrint('watchUser');
+    return (select(users)..where((c) => c.id.equals(userId))).watchSingle();
   }
 
 }

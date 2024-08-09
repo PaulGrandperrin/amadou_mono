@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../providers/db.dart';
+import '../providers/user.dart';
 
 class ConversationListWidget extends HookConsumerWidget {
   const ConversationListWidget({super.key});
@@ -20,8 +21,8 @@ class ConversationListWidget extends HookConsumerWidget {
             final conv = conversations[index];
             return ListTile(
               leading: const Icon(Icons.person),
-              title: Text(conv.userId),
-              subtitle: Text('(last message)'),
+              title: Text(ref.watch(userProvider(conv.userId)).value?.name ?? ''),
+              subtitle: Text(conv.messagesJson),
               trailing: const Icon(Icons.more_vert),
               dense: false,
               enabled: true,
