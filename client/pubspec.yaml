@@ -13,7 +13,9 @@ dependencies:
     sdk: flutter
   flutter_hooks: ^0.20.5
   flutter_riverpod: ^2.5.1
+  freezed_annotation: ^2.4.4
   hooks_riverpod: ^2.5.1
+  json_annotation: ^4.9.0
   riverpod_annotation: ^2.3.5
 
 dev_dependencies:
@@ -25,6 +27,8 @@ dev_dependencies:
   custom_lint: ^0.6.4
   riverpod_lint: ^2.3.10
   drift_dev: ^2.19.0
+  freezed: ^2.5.2
+  json_serializable: ^6.8.0
 
 flutter:
   uses-material-design: true

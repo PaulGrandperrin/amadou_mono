@@ -1,9 +1,15 @@
-class Message {
-  final String text;
-  final bool isFromMe;
+import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:flutter/foundation.dart';
 
-  Message({
-    required this.text,
-    required this.isFromMe,
-  });
+part 'message.freezed.dart';
+part 'message.g.dart';
+
+@freezed
+class Message with _$Message {
+  const factory Message({
+    required String text,
+    required bool isFromMe,
+  }) = _Message;
+
+  factory Message.fromJson(Map<String, Object?> json) => _$MessageFromJson(json);
 }

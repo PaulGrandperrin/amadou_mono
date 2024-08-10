@@ -59,11 +59,11 @@ class AppDatabase extends _$AppDatabase {
           batch.insertAll(conversations, [
             const Conversation(
               userId: "1",
-              messagesJson: '["Hello", "World"]',
+              messagesJson: '[{"text": "Hello", "isFromMe": false}, {"text": "World", "isFromMe": true}]',
             ),
             const Conversation(
               userId: "2",
-              messagesJson: '["Caca", "pipi"]',
+              messagesJson: '[{"text": "Caca", "isFromMe": true}, {"text": "Pipi", "isFromMe": false}]',
             ),
           ]);
         });

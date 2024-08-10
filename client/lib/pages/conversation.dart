@@ -1,7 +1,10 @@
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../models/message.dart';
 import '../providers/conversation.dart';
 import '../providers/user.dart';
 
@@ -15,6 +18,8 @@ class ConversationPage extends HookConsumerWidget {
     final conversation = ref.watch(conversationProvider(userId));
     final user = ref.watch(userProvider(userId));
 
+
+
     return Scaffold(
       appBar: AppBar(
         title: Text(user.value?.name ?? ''),
@@ -25,31 +30,31 @@ class ConversationPage extends HookConsumerWidget {
             icon: const Icon(Icons.more_vert),
           ),
         ],
-       ),
-       body: Center(
-         child: Text(conversation.when(
-            data: (data) => data.toString(),
-            loading: () => 'Loading...',
-            error: (error, _) => 'Error: $error',
-         )),
-       ),
-      // body: ListView.builder(
-      //   itemCount: conv.length,
-      //   itemBuilder: (context, index) {
-      //     final msg = conv[index];
-      //     return ListTile(
-      //       leading: const Icon(Icons.person),
-      //       title: Text(msg),
-      //       trailing: const Icon(Icons.more_vert),
-      //       dense: false,
-      //       enabled: true,
-      //       selected: false,
-      //       onLongPress: (){},
-      //     );
-      //   },
-      // ),
+      ),
+      body: conversation.when(
+        loading: () => const Text('Loading...'),
+        error: (error, _) => Text('Error: $error'),
+        data: (data) {
+          final msgs = data.messages;
+
+          return ListView.builder(
+            itemCount: msgs.length,
+            itemBuilder: (context, index) {
+              final msg = msgs[index];
+              return ListTile(
+                title: Text(
+                  msg.text,
+                  textAlign: msg.isFromMe ? TextAlign.right : TextAlign.left,
+                ),
+                dense: false,
+                enabled: true,
+                selected: false,
+                onLongPress: () {},
+              );
+            },
+          );
+        },
+      ),
     );
-    
-    
   }
 } 
