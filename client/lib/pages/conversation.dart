@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../providers/conversation.dart';
@@ -14,7 +16,17 @@ class ConversationPage extends HookConsumerWidget {
     final conversation = ref.watch(conversationProvider(userId));
     final user = ref.watch(userProvider(userId));
 
+    final scrollController = useScrollController();
 
+    // scroll to bottom when the page is first loaded or when there's some change
+    useEffect(() {
+        SchedulerBinding.instance.addPostFrameCallback((_) {
+          if (scrollController.hasClients) {
+            scrollController.jumpTo(scrollController.position.maxScrollExtent);
+          }
+        });
+      return null;
+    }, [conversation.value]);
 
     return Scaffold(
       appBar: AppBar(
@@ -34,6 +46,7 @@ class ConversationPage extends HookConsumerWidget {
           final msgs = data.messages;
 
           return ListView.builder(
+            controller: scrollController,
             itemCount: msgs.length,
             itemBuilder: (context, index) {
               final msg = msgs[index];
