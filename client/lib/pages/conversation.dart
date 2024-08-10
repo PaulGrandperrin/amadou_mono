@@ -37,15 +37,17 @@ class ConversationPage extends HookConsumerWidget {
             itemCount: msgs.length,
             itemBuilder: (context, index) {
               final msg = msgs[index];
-              return ListTile(
-                title: Text(
-                  msg.text,
-                  textAlign: msg.isFromMe ? TextAlign.right : TextAlign.left,
-                ),
-                dense: false,
-                enabled: true,
-                selected: false,
-                onLongPress: () {},
+              return Container(
+                padding: const EdgeInsets.only(left: 5, right: 5),
+                alignment: msg.isFromMe ? Alignment.topRight : Alignment.topLeft,
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    color: msg.isFromMe ? Colors.blue[200] : Colors.grey.shade200,
+                  ),
+                  padding: const EdgeInsets.all(12),
+                  child: SelectableText(msg.text, style: const TextStyle(fontSize: 15)),
+                )
               );
             },
           );
