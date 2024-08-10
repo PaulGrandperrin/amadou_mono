@@ -4,7 +4,7 @@ import 'db.dart';
 
 part 'counter.g.dart';
 
-@riverpod
+@Riverpod(keepAlive: true)  
 class Counter extends _$Counter {
   late final String _id;
 

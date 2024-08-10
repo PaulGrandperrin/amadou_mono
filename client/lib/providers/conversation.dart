@@ -5,7 +5,7 @@ import 'db.dart';
 
 part 'conversation.g.dart';
 
-@riverpod
+@Riverpod(keepAlive: true)
 class Conversation extends _$Conversation {
   late final String _userId;
 

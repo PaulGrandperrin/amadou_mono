@@ -20,7 +20,7 @@ class ConversationListWidget extends HookConsumerWidget {
         return ListTile(
           leading: const Icon(Icons.person),
           title: Text(userName),
-          subtitle: conv.messages.isNotEmpty ? Text("${conv.messages.last.isFromMe ? "You" : userName}: ${conv.messages.last.text}") : null,
+          subtitle: conv.messages.isNotEmpty ? Text("${conv.messages.last.isFromMe ? "You" : userName}: ${conv.messages.last.text}", style: TextStyle(color: Colors.grey[400]) ) : null,
           trailing: const Icon(Icons.more_vert),
           dense: false,
           enabled: true,

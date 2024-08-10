@@ -56,28 +56,76 @@ class AppDatabase extends _$AppDatabase {
         await into(counters).insert(const Counter(id: "a", value: 111));
 
         await batch((batch) {
+          const messages1 = """[
+              {"text": "Hello", "isFromMe": false},
+              {"text": "World", "isFromMe": true},
+              {"text": "Hello", "isFromMe": false},
+              {"text": "World", "isFromMe": true},
+              {"text": "Hello", "isFromMe": false},
+              {"text": "World", "isFromMe": true},
+              {"text": "Hello", "isFromMe": false},
+              {"text": "World", "isFromMe": true},
+              {"text": "Hello", "isFromMe": false},
+              {"text": "World", "isFromMe": true},
+              {"text": "Hello", "isFromMe": false},
+              {"text": "World", "isFromMe": true},
+              {"text": "Hello", "isFromMe": false},
+              {"text": "Hello", "isFromMe": false},
+              {"text": "Hello", "isFromMe": false},
+              {"text": "Hello", "isFromMe": false},
+              {"text": "Hello", "isFromMe": false},
+              {"text": "Hello", "isFromMe": false},
+              {"text": "Hello", "isFromMe": false},
+              {"text": "Hello", "isFromMe": false},
+              {"text": "World", "isFromMe": true},
+              {"text": "World", "isFromMe": true},
+              {"text": "World", "isFromMe": true},
+              {"text": "World", "isFromMe": true},
+              {"text": "World", "isFromMe": true},
+              {"text": "World", "isFromMe": true},
+              {"text": "World", "isFromMe": true},
+              {"text": "World", "isFromMe": true}
+            ]""";
+          const messages2 = '[{"text": "Caca", "isFromMe": true}, {"text": "Pipi", "isFromMe": false}]';
           batch.insertAll(conversations, [
-            const Conversation(
-              userId: "1",
-              messagesJson: '[{"text": "Hello", "isFromMe": false}, {"text": "World", "isFromMe": true}]',
-            ),
-            const Conversation(
-              userId: "2",
-              messagesJson: '[{"text": "Caca", "isFromMe": true}, {"text": "Pipi", "isFromMe": false}]',
-            ),
+            const Conversation(userId: "1", messagesJson: messages1),
+            const Conversation(userId: "2", messagesJson: messages2),
+            const Conversation(userId: "3", messagesJson: messages1),
+            const Conversation(userId: "4", messagesJson: messages2),
+            const Conversation(userId: "5", messagesJson: messages1),
+            const Conversation(userId: "6", messagesJson: messages2),
+            const Conversation(userId: "7", messagesJson: messages1),
+            const Conversation(userId: "8", messagesJson: messages2),
+            const Conversation(userId: "9", messagesJson: messages1),
+            const Conversation(userId: "10", messagesJson: messages2),
+            const Conversation(userId: "11", messagesJson: messages1),
+            const Conversation(userId: "12", messagesJson: messages2),
+            const Conversation(userId: "13", messagesJson: messages1),
+            const Conversation(userId: "14", messagesJson: messages2),
+            const Conversation(userId: "15", messagesJson: messages1),
+            const Conversation(userId: "16", messagesJson: messages2),
           ]);
         });
 
         await batch((batch) {
           batch.insertAll(users, [
-            const User (
-              id: "1",
-              name: "Paul",
-            ),
-            const User (
-              id: "2",
-              name: "Louis",
-            ),
+            const User (id: "1", name: "Marie"),
+            const User (id: "2", name: "Sarah"),
+            const User (id: "3", name: "Alice"),
+            const User (id: "4", name: "Anna"),
+            const User (id: "5", name: "Julie"),
+            const User (id: "6", name: "Sophie"),
+            const User (id: "7", name: "Emma"),
+            const User (id: "8", name: "Laura"),
+            const User (id: "9", name: "Léa"),
+            const User (id: "10", name: "Camille"),
+            const User (id: "11", name: "Manon"),
+            const User (id: "12", name: "Chloé"),
+            const User (id: "13", name: "Océane"),
+            const User (id: "14", name: "Lucie"),
+            const User (id: "15", name: "Marine"),
+            const User (id: "16", name: "Lola"),
+            
           ]);
         });
       }

@@ -5,7 +5,7 @@ import 'db.dart';
 
 part 'conversations.g.dart';
 
-@riverpod
+@Riverpod(keepAlive: true)
 class Conversations extends _$Conversations {
 
   @override
