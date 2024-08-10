@@ -16,10 +16,11 @@ class ConversationListWidget extends HookConsumerWidget {
       itemCount: conversations.length,
       itemBuilder: (context, index) {
         final conv = conversations[index];
+        final userName = ref.watch(userProvider(conv.userId)).value?.name ?? '';
         return ListTile(
           leading: const Icon(Icons.person),
-          title: Text(ref.watch(userProvider(conv.userId)).value?.name ?? ''),
-          subtitle: Text(conv.messagesJson),
+          title: Text(userName),
+          subtitle: conv.messages.isNotEmpty ? Text("${conv.messages.last.isFromMe ? "You" : userName}: ${conv.messages.last.text}") : null,
           trailing: const Icon(Icons.more_vert),
           dense: false,
           enabled: true,

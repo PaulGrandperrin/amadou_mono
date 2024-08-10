@@ -1,11 +1,6 @@
-import 'dart:convert';
-
-import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../services/drift.dart' as drift;
 import '../models/conversation.dart' as models;
-import '../models/message.dart' as models;
 import 'db.dart';
 
 part 'conversation.g.dart';
@@ -19,13 +14,6 @@ class Conversation extends _$Conversation {
     _userId = userId;
     final db = ref.watch(dbProvider);
 
-    return db.watchConversation(userId).map((c) =>
-      models.Conversation(
-        userId: c.userId,
-        messages: (jsonDecode(c.messagesJson) as List<dynamic>)
-          .map((e) => models.Message.fromJson(e))
-          .toList(),
-      )
-    );
+    return db.watchConversation(userId).map(models.Conversation.fromDrift);
   }
 }

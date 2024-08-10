@@ -1,6 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../services/drift.dart' as drift;
+import '../models/conversation.dart' as models;
 import 'db.dart';
 
 part 'conversations.g.dart';
@@ -9,8 +9,8 @@ part 'conversations.g.dart';
 class Conversations extends _$Conversations {
 
   @override
-  Stream<List<drift.Conversation>> build() {
+  Stream<List<models.Conversation>> build() {
     final db = ref.watch(dbProvider);
-    return db.watchConversations();
+    return db.watchConversations().map((l) => l.map(models.Conversation.fromDrift).toList());
   }
 }
