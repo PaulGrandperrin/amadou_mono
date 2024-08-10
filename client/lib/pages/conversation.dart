@@ -22,7 +22,7 @@ class ConversationPage extends HookConsumerWidget {
     useEffect(() {
         SchedulerBinding.instance.addPostFrameCallback((_) {
           if (scrollController.hasClients) {
-            scrollController.jumpTo(scrollController.position.maxScrollExtent);
+            scrollController.animateTo(scrollController.position.maxScrollExtent, duration: const Duration(milliseconds: 300), curve: Curves.easeInOutCubic);
           }
         });
       return null;
