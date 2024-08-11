@@ -1,10 +1,11 @@
+import 'package:amadou/widgets/settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../providers/counter.dart';
 import '../widgets/conversation_list.dart';
-import '../widgets/counter.dart';
+import '../widgets/search.dart';
 
 
 class HomePage extends HookConsumerWidget {
@@ -22,24 +23,10 @@ class HomePage extends HookConsumerWidget {
         title: Text(title),
       ),
       body: (switch (tabIndex.value) {
-        0 => const Center(
-          child: Text('Search'),
-        ),
+        0 => const SearchWidget(),
         1 => const ConversationListWidget(),
-        2 => const Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              CounterWidget(name: "a"),
-              CounterWidget(name: "b"),
-              CounterWidget(name: "c"),
-              CounterWidget(name: "c"),
-            ],
-          ),
-        ),
-        _ => const Center(
-          child: Text('Unknown'),
-        ),
+        2 => const SettingsWidget(),
+        _ => throw StateError('Invalid tab index: ${tabIndex.value}'),
       }),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
