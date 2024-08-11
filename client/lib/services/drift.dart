@@ -158,7 +158,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> setCounter(String id, int value) async {
-    print('setCounter');
+    debugPrint('setCounter');
     into(counters).insertOnConflictUpdate(CountersCompanion(id: Value(id), value: Value(value)));
   }
 
