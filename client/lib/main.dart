@@ -29,7 +29,7 @@ class MyApp extends StatelessWidget {
         pageTransitionsTheme: const PageTransitionsTheme(
           builders: <TargetPlatform, PageTransitionsBuilder>{
             // Set the predictive back transitions for Android.
-            TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+            // TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
           },
         ),
       ),
