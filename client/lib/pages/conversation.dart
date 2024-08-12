@@ -56,45 +56,43 @@ class ConversationPage extends HookConsumerWidget {
               },
             ),
           ),
-          SizedBox(
-            height: 60,
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: () {},
-                  color: Colors.lightBlue,
-                  icon: const Icon(Icons.add),
-                ),
-                Expanded(
-                  child: TextField(
-                    onSubmitted: (value) {
-                      debugPrint(value);
-                    },
-                    decoration: const InputDecoration(
-                      hintText: 'Write message...',
-                      hintStyle: TextStyle(color: Colors.black54),
-                      border: InputBorder.none,
-                    ),
+          Row(
+            children: [
+              IconButton(
+                onPressed: () {},
+                color: Colors.lightBlue,
+                icon: const Icon(Icons.add),
+              ),
+              Expanded(
+                child: TextField(
+                  autofocus: true,
+                  onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                  keyboardType: TextInputType.multiline,
+                  maxLines: null,
+                  decoration: const InputDecoration(
+                    hintText: 'Write message...',
+                    hintStyle: TextStyle(color: Colors.black54),
+                    border: InputBorder.none,
                   ),
                 ),
-                IconButton(
-                  onPressed: () => showDialog(
-                    context: context,
-                    builder: (context) => AlertDialog(
-                      title: Text('Message sent'),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          child: const Text('OK'),
-                        ),
-                      ],
-                    ),
+              ),
+              IconButton(
+                onPressed: () => showDialog(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('Message sent'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('OK'),
+                      ),
+                    ],
                   ),
-                  color: Colors.lightBlue,
-                  icon: const Icon(Icons.send),
-                )
-              ],
-            ),
+                ),
+                color: Colors.lightBlue,
+                icon: const Icon(Icons.send),
+              )
+            ],
           )
         ]
       ),
