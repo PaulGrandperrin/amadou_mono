@@ -14,6 +14,7 @@ class ConversationListWidget extends HookConsumerWidget {
     final conversations = ref.watch(conversationsProvider).value ?? [];
     final filterController = useTextEditingController();
     final filterText = useState('');
+    final filterFocus = useFocusNode();
 
     final filteredConversations = useMemoized(() {
       final filter = filterController.text.toLowerCase();
@@ -33,6 +34,7 @@ class ConversationListWidget extends HookConsumerWidget {
             const Icon(Icons.filter_list),
             Expanded(
               child: TextField(
+                focusNode: filterFocus,
                 controller: filterController,
                 autocorrect: false,
                 autofillHints: const [
@@ -49,7 +51,7 @@ class ConversationListWidget extends HookConsumerWidget {
                 onChanged: (value) {
                   filterText.value = value;
                 },
-                onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                onTapOutside: (_) => filterFocus.unfocus(),
               ),
             ),
             IconButton(
