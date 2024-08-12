@@ -1,6 +1,8 @@
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../pages/conversation.dart';
 import '../pages/home.dart';
 import 'eager_init.dart';
 
@@ -9,7 +11,25 @@ class App extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+
+    final _router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => const EagerInit(
+            child: HomePage(title: 'Amadou ❤️‍🔥'),
+          ),
+          routes: [
+            GoRoute(
+              path: 'conversation/:userId',
+              builder: (context, state) => ConversationPage(userId: state.pathParameters['userId']!),
+            )
+          ],
+        ),
+      ],
+    );
+
+    return MaterialApp.router(
       title: 'Amadou',
       theme: ThemeData(
         colorScheme: const ColorScheme.light(
@@ -24,9 +44,7 @@ class App extends StatelessWidget {
           },
         ),
       ),
-      home: const EagerInit(
-        child: HomePage(title: 'Amadou ❤️‍🔥'),
-      ),
+      routerConfig: _router,
     );
   }
 }
