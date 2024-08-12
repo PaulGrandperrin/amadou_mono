@@ -65,7 +65,6 @@ class ConversationPage extends HookConsumerWidget {
               ),
               Expanded(
                 child: TextField(
-                  autofocus: true,
                   onTapOutside: (_) => FocusScope.of(context).unfocus(),
                   keyboardType: TextInputType.multiline,
                   maxLines: null,

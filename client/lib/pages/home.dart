@@ -17,17 +17,18 @@ class HomePage extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tabIndex = useState(0);
 
+    const tabs = [
+      SearchWidget(),
+      ConversationListWidget(),
+      SettingsWidget(),
+    ];
+
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.primary,
         title: Text(title),
       ),
-      body: (switch (tabIndex.value) {
-        0 => const SearchWidget(),
-        1 => const ConversationListWidget(),
-        2 => const SettingsWidget(),
-        _ => throw StateError('Invalid tab index: ${tabIndex.value}'),
-      }),
+      body: IndexedStack(index: tabIndex.value, children: tabs),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
           ref.read(counterProvider('a').notifier).increment();
