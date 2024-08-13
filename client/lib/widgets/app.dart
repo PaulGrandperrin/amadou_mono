@@ -15,6 +15,7 @@ class App extends StatelessWidget {
   App({super.key});
 
   final _router = GoRouter(
+    onException: (context, state, router) => router.go('/search'), // TODO show error page ?
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/search',
     debugLogDiagnostics: true,
