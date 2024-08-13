@@ -1,7 +1,7 @@
-import 'package:amadou/pages/conversation.dart';
 import 'package:amadou/providers/conversations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../providers/user.dart';
@@ -79,11 +79,7 @@ class ConversationListWidget extends HookConsumerWidget {
                 enabled: true,
                 selected: false,
                 onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => ConversationPage(userId: conv.userId)
-                    ),
-                  );
+                  GoRouter.of(context).go('/conversation/${conv.userId}');
                 },
                 onLongPress: (){},
               );

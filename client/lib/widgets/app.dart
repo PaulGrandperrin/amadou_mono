@@ -1,40 +1,63 @@
 
+import 'package:amadou/widgets/conversation_list.dart';
+import 'package:amadou/widgets/search.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../pages/conversation.dart';
 import '../pages/home.dart';
 import 'eager_init.dart';
+import 'settings.dart';
+
+final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+final _shellNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'shell');
 
 class App extends StatelessWidget {
-  const App({super.key});
+  App({super.key});
+
+  final _router = GoRouter(
+    navigatorKey: _rootNavigatorKey,
+    initialLocation: '/search',
+    debugLogDiagnostics: true,
+    routes: [
+      ShellRoute(
+        navigatorKey: _shellNavigatorKey,
+        builder: (context, state, child) => EagerInit(
+          child: HomePage(title: 'Amadou ❤️‍🔥', child: child),
+        ),
+        routes: [
+          GoRoute(
+            path: '/search',
+            builder: (context, state) => const SearchWidget(),
+          ),
+          GoRoute(
+            path: '/conversation',
+            builder: (context, state) => const ConversationListWidget(),
+            routes: [
+              GoRoute(
+                path: ':userId',
+                parentNavigatorKey: _rootNavigatorKey,
+                builder: (context, state) => ConversationPage(userId: state.pathParameters['userId']!),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/settings',
+            builder: (context, state) => const SettingsWidget(),
+          ),
+        ],
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
-
-    final _router = GoRouter(
-      routes: [
-        GoRoute(
-          path: '/',
-          builder: (context, state) => const EagerInit(
-            child: HomePage(title: 'Amadou ❤️‍🔥'),
-          ),
-          routes: [
-            GoRoute(
-              path: 'conversation/:userId',
-              builder: (context, state) => ConversationPage(userId: state.pathParameters['userId']!),
-            )
-          ],
-        ),
-      ],
-    );
-
     return MaterialApp.router(
       title: 'Amadou',
       theme: ThemeData(
         colorScheme: const ColorScheme.light(
-          primary: Colors.redAccent,
-          secondary: Colors.orangeAccent,
+          primary: Color.fromARGB(255, 153, 17, 184),
+          secondary: Color.fromARGB(255, 7, 202, 108),
         ),
         useMaterial3: true,
         pageTransitionsTheme: const PageTransitionsTheme(

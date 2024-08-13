@@ -1,34 +1,24 @@
-import 'package:amadou/widgets/settings.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../providers/counter.dart';
-import '../widgets/conversation_list.dart';
-import '../widgets/search.dart';
-
 
 class HomePage extends HookConsumerWidget {
-  const HomePage({super.key, required this.title});
+  final Widget child;
+  
+  const HomePage({super.key, required this.title, required this.child});
 
   final String title;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tabIndex = useState(0);
-
-    const tabs = [
-      SearchWidget(),
-      ConversationListWidget(),
-      SettingsWidget(),
-    ];
-
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.primary,
         title: Text(title),
       ),
-      body: IndexedStack(index: tabIndex.value, children: tabs),
+      body: child,
       floatingActionButton: FloatingActionButton(
         onPressed: () {
           ref.read(counterProvider('a').notifier).increment();
@@ -37,10 +27,8 @@ class HomePage extends HookConsumerWidget {
         child: const Icon(Icons.add),
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: tabIndex.value,
-        onDestinationSelected: (int index) {
-          tabIndex.value = index;
-        },
+        selectedIndex: _selectedIndex(context),
+        onDestinationSelected: (int index) => _onDestinationSelected(index, context),
         labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
         destinations: const <NavigationDestination>[
           NavigationDestination(
@@ -58,5 +46,34 @@ class HomePage extends HookConsumerWidget {
         ],
       ),
     );
+  }
+
+  static int _selectedIndex(BuildContext context) {
+    final location = GoRouterState.of(context).uri.path;
+    if (location.startsWith('/search')) {
+      return 0;
+    }
+    if (location.startsWith('/conversation')) {
+      return 1;
+    }
+    if (location.startsWith('/settings')) {
+      return 2;
+    }
+    return 0;
+  }
+
+  void _onDestinationSelected(int index, BuildContext context) {
+    final router = GoRouter.of(context);
+    switch (index) {
+      case 0:
+        router.go('/search');
+        break;
+      case 1:
+        router.go('/conversation');
+        break;
+      case 2:
+        router.go('/settings');
+        break;
+    }
   }
 }
