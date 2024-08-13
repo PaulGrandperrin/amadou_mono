@@ -40,7 +40,7 @@ class App extends StatelessWidget {
                 routes: [
                   GoRoute(
                     path: ':userId',
-                    //parentNavigatorKey: _rootNavigatorKey,
+                    parentNavigatorKey: _rootNavigatorKey,
                     builder: (context, state) => ConversationPage(userId: state.pathParameters['userId']!),
                   ),
                 ],
