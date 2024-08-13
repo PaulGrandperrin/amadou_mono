@@ -10,7 +10,6 @@ import 'eager_init.dart';
 import 'settings.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
-final _shellNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'shell');
 
 class App extends StatelessWidget {
   App({super.key});
@@ -20,30 +19,41 @@ class App extends StatelessWidget {
     initialLocation: '/search',
     debugLogDiagnostics: true,
     routes: [
-      ShellRoute(
-        navigatorKey: _shellNavigatorKey,
-        builder: (context, state, child) => EagerInit(
-          child: HomePage(title: 'Amadou ❤️‍🔥', child: child),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) => EagerInit(
+          child: HomePage(title: 'Amadou ❤️‍🔥', navigationShell: navigationShell),
         ),
-        routes: [
-          GoRoute(
-            path: '/search',
-            builder: (context, state) => const SearchWidget(),
-          ),
-          GoRoute(
-            path: '/conversation',
-            builder: (context, state) => const ConversationListWidget(),
+        branches: [
+          StatefulShellBranch(
             routes: [
               GoRoute(
-                path: ':userId',
-                parentNavigatorKey: _rootNavigatorKey,
-                builder: (context, state) => ConversationPage(userId: state.pathParameters['userId']!),
+                path: '/search',
+                builder: (context, state) => const SearchWidget(),
               ),
-            ],
+            ]
           ),
-          GoRoute(
-            path: '/settings',
-            builder: (context, state) => const SettingsWidget(),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/conversation',
+                builder: (context, state) => const ConversationListWidget(),
+                routes: [
+                  GoRoute(
+                    path: ':userId',
+                    //parentNavigatorKey: _rootNavigatorKey,
+                    builder: (context, state) => ConversationPage(userId: state.pathParameters['userId']!),
+                  ),
+                ],
+              ),
+            ]
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/settings',
+                builder: (context, state) => const SettingsWidget(),
+              ),
+            ]
           ),
         ],
       ),

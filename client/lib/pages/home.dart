@@ -5,9 +5,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../providers/counter.dart';
 
 class HomePage extends HookConsumerWidget {
-  final Widget child;
+  final StatefulNavigationShell navigationShell;
   
-  const HomePage({super.key, required this.title, required this.child});
+  const HomePage({super.key, required this.title, required this.navigationShell});
 
   final String title;
 
@@ -18,7 +18,7 @@ class HomePage extends HookConsumerWidget {
         backgroundColor: Theme.of(context).colorScheme.primary,
         title: Text(title),
       ),
-      body: child,
+      body: navigationShell,
       floatingActionButton: FloatingActionButton(
         onPressed: () {
           ref.read(counterProvider('a').notifier).increment();
@@ -27,8 +27,8 @@ class HomePage extends HookConsumerWidget {
         child: const Icon(Icons.add),
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex(context),
-        onDestinationSelected: (int index) => _onDestinationSelected(index, context),
+        selectedIndex: navigationShell.currentIndex,
+        onDestinationSelected: (int index) => navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex),
         labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
         destinations: const <NavigationDestination>[
           NavigationDestination(
@@ -46,34 +46,5 @@ class HomePage extends HookConsumerWidget {
         ],
       ),
     );
-  }
-
-  static int _selectedIndex(BuildContext context) {
-    final location = GoRouterState.of(context).uri.path;
-    if (location.startsWith('/search')) {
-      return 0;
-    }
-    if (location.startsWith('/conversation')) {
-      return 1;
-    }
-    if (location.startsWith('/settings')) {
-      return 2;
-    }
-    return 0;
-  }
-
-  void _onDestinationSelected(int index, BuildContext context) {
-    final router = GoRouter.of(context);
-    switch (index) {
-      case 0:
-        router.go('/search');
-        break;
-      case 1:
-        router.go('/conversation');
-        break;
-      case 2:
-        router.go('/settings');
-        break;
-    }
   }
 }
