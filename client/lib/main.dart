@@ -5,10 +5,12 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'widgets/app.dart';
 
 void main() {
-  // debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-  debugDefaultTargetPlatformOverride = TargetPlatform.android;
+  if (kDebugMode) {
+    // debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+  }
   runApp(
-    const ProviderScope(
+    ProviderScope(
       child: App()
     )
   );
