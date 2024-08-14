@@ -1,0 +1,59 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import 'pages/conversation.dart';
+import 'pages/home.dart';
+import 'widgets/conversation_list.dart';
+import 'widgets/eager_init.dart';
+import 'widgets/search.dart';
+import 'widgets/settings.dart';
+
+final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+
+final router = GoRouter(
+    onException: (context, state, router) => router.go('/search'), // TODO show error page ?
+    
+    navigatorKey: _rootNavigatorKey,
+    initialLocation: '/search',
+    debugLogDiagnostics: true,
+    routes: [
+      StatefulShellRoute.indexedStack(
+        pageBuilder: (context, state, navigationShell) => MaterialPage(child: EagerInit(
+          child: HomePage(title: 'Amadou ❤️‍🔥', navigationShell: navigationShell),
+        )),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/search',
+                pageBuilder: (constext, state) => const MaterialPage(child: SearchWidget()),
+              ),
+            ]
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/conversation',
+                pageBuilder: (context, state) => const MaterialPage(child: ConversationListWidget()),
+                routes: [
+                  GoRoute(
+                    path: ':userId',
+                    parentNavigatorKey: _rootNavigatorKey,
+                    pageBuilder: (context, state) => MaterialPage(child: ConversationPage(userId: state.pathParameters['userId']!)),
+                  ),
+                ],
+              ),
+            ]
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/settings',
+                pageBuilder: (context, state) => const MaterialPage(child: SettingsWidget()),
+              ),
+            ]
+          ),
+        ],
+      ),
+    ],
+  );
