@@ -14,7 +14,7 @@ void main() {
   usePathUrlStrategy();
 
   runApp(
-    ProviderScope(
+    const ProviderScope(
       child: App()
     )
   );

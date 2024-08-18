@@ -1,3 +1,4 @@
+import 'package:amadou/widgets/animatedNavigatorContainer.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -17,9 +18,16 @@ final router = GoRouter(
     initialLocation: '/search',
     debugLogDiagnostics: true,
     routes: [
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
+        navigatorContainerBuilder: (context, navigationShell, children) {
+          return AnimatedNavigatorContainer(
+            currentIndex: navigationShell.currentIndex,
+            duration: const Duration(milliseconds: 150),
+            children: children,
+          );
+        },
         pageBuilder: (context, state, navigationShell) => MaterialPage(child: EagerInit(
-          child: HomePage(title: 'Amadou ❤️‍🔥', navigationShell: navigationShell),
+          child: HomePage(title: 'Amadou', navigationShell: navigationShell),
         )),
         branches: [
           StatefulShellBranch(
