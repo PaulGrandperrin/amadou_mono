@@ -34,11 +34,11 @@ class ConversationListWidget extends HookConsumerWidget {
     );
   }
 
-  List<Tuple2<Conversation, drift.User>> _onFilterChange(
+  _onFilterChange(
     GlobalKey<AnimatedListState> animatedListKey,
     String filterText,
     List<Tuple2<Conversation, drift.User>> conversations,
-    List<Tuple2<Conversation, drift.User>> oldFilteredConversations,
+    ValueNotifier<List<Tuple2<Conversation, drift.User>>> filteredConversations,
   ) {
       final filterNormalized = filterText.toLowerCase();
       final newFilteredConversations = filterNormalized.isEmpty
@@ -46,11 +46,11 @@ class ConversationListWidget extends HookConsumerWidget {
           : conversations.where((conversation) => conversation.item2.name.toLowerCase().contains(filterNormalized)).toList();
 
       // Determine which items to remove
-      oldFilteredConversations.reversed
+      filteredConversations.value.reversed
         .where((oldConv) => !newFilteredConversations.contains(oldConv))
         .forEach((oldConv) {
           animatedListKey.currentState?.removeItem(
-            oldFilteredConversations.indexOf(oldConv),
+            filteredConversations.value.indexOf(oldConv),
             (context, animation) => TileTransition(
               animation: animation,
               child: _buildConversationTile(context, oldConv.item1, oldConv.item2)
@@ -61,7 +61,7 @@ class ConversationListWidget extends HookConsumerWidget {
 
       // Determine which items to add
       newFilteredConversations.asMap().forEach((index, conversation) {
-        if (!oldFilteredConversations.contains(conversation)) {
+        if (!filteredConversations.value.contains(conversation)) {
           animatedListKey.currentState?.insertItem(
             index,
             duration: animationDuration,
@@ -69,7 +69,7 @@ class ConversationListWidget extends HookConsumerWidget {
         }
       });
 
-      return newFilteredConversations;
+      filteredConversations.value = newFilteredConversations;
   }
 
   @override
@@ -81,11 +81,11 @@ class ConversationListWidget extends HookConsumerWidget {
     final filteredConversations = useState<List<Tuple2<Conversation, drift.User>>>(conversations);
 
     useEffect(() {
-      filteredConversations.value = _onFilterChange(
+      _onFilterChange(
         animatedListKey,
         filterController.text,
         conversations,
-        filteredConversations.value,
+        filteredConversations,
       );
     }, [conversations]);
 
@@ -111,11 +111,11 @@ class ConversationListWidget extends HookConsumerWidget {
                   border: InputBorder.none,
                 ),
                 onChanged: (value) {
-                  filteredConversations.value = _onFilterChange(
+                  _onFilterChange(
                     animatedListKey,
                     value,
                     conversations,
-                    filteredConversations.value,
+                    filteredConversations,
                   );
                 },
                 onTapOutside: (_) => filterFocus.unfocus(),
@@ -126,11 +126,11 @@ class ConversationListWidget extends HookConsumerWidget {
               color: Colors.grey,
               onPressed: () {
                 filterController.clear();
-                filteredConversations.value = _onFilterChange(
+                _onFilterChange(
                   animatedListKey,
                   '',
                   conversations,
-                  filteredConversations.value,
+                  filteredConversations,
                 );
               },
             )
