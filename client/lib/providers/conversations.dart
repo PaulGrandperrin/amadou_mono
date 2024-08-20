@@ -22,4 +22,9 @@ class Conversations extends _$Conversations {
       .toList()
     );
   }
+
+  Future<void> add(models.Conversation conversation) async {
+    final db = ref.read(dbProvider);
+    await db.addConversation(conversation.toDrift());
+  }
 }

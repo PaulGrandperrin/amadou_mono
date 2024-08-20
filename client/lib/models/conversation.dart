@@ -20,4 +20,11 @@ class Conversation {
         .toList(),
     );
   }
+
+  drift.Conversation toDrift() {
+    return drift.Conversation(
+      userId: userId,
+      messagesJson: jsonEncode(messages),
+    );
+  }
 }

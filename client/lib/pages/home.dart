@@ -1,8 +1,12 @@
+import 'package:amadou/providers/conversations.dart';
+import 'package:amadou/providers/db.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../models/conversation.dart';
 import '../providers/counter.dart';
+import '../services/drift.dart' as drift;
 
 class HomePage extends HookConsumerWidget {
   final StatefulNavigationShell navigationShell;
@@ -20,8 +24,10 @@ class HomePage extends HookConsumerWidget {
       ),
       body: navigationShell,
       floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          ref.read(counterProvider('a').notifier).increment();
+        onPressed: () async {
+          // ref.read(counterProvider('a').notifier).increment();
+          await ref.read(dbProvider).addUser(drift.User(id: '0', name: 'John Doe'));
+          ref.read(conversationsProvider.notifier).add(Conversation(userId: '0', messages: []));
         },
         tooltip: 'Increment',
         child: const Icon(Icons.add),

@@ -19,6 +19,7 @@ class App extends StatelessWidget {
           builders: <TargetPlatform, PageTransitionsBuilder>{
             // TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
             // TargetPlatform.android: MyPageTransition(),
+            TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
           },
         ),
       ),

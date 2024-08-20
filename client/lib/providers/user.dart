@@ -15,4 +15,5 @@ class User extends _$User {
     final db = ref.watch(dbProvider);
     return db.watchUser(userId);
   }
+
 }
