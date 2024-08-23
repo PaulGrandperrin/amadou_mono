@@ -6,6 +6,8 @@ part 'message.g.dart';
 
 @freezed
 class Message with _$Message {
+  const Message._();
+
   const factory Message({
     required String text,
     required bool isFromMe,

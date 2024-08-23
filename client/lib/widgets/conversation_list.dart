@@ -1,4 +1,5 @@
 
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
@@ -81,6 +82,12 @@ class _SearchWidgetState extends ConsumerState<ConversationsWidget> {
   late final FocusNode filterFocus = FocusNode();
 
   @override
+  void initState() {
+    super.initState();
+    print("initState ConversationsWidget");
+  }
+
+  @override
   void dispose() {
     filterController.dispose();
     filterFocus.dispose();
@@ -90,7 +97,9 @@ class _SearchWidgetState extends ConsumerState<ConversationsWidget> {
   @override
   void didUpdateWidget(ConversationsWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.conversations != oldWidget.conversations) {
+    if (!ListEquality().equals(widget.conversations, oldWidget.conversations)) {
+      print("updating ConversationsWidget from ${oldWidget.conversations} ");
+      print("updating ConversationsWidget to ${widget.conversations} ");
       _onChanged();
     }
   }
@@ -99,6 +108,7 @@ class _SearchWidgetState extends ConsumerState<ConversationsWidget> {
     setState(() {
       
     });
+    print("state of _list: ${_list._items}");
     final convs = widget.conversations;
 
     final filterNormalized = filterController.text.toLowerCase();
@@ -106,6 +116,7 @@ class _SearchWidgetState extends ConsumerState<ConversationsWidget> {
 
     for (final conv in filteredConvs) {
       if (!_list._items.contains(conv)) {
+        print("inserting $conv");
         _list.insert(filteredConvs.indexOf(conv), conv);
       }
     }
@@ -114,6 +125,7 @@ class _SearchWidgetState extends ConsumerState<ConversationsWidget> {
     int offset = 0;
     for (final (i, conv) in itemsCopy.indexed) {
       if (!filteredConvs.contains(conv)) {
+        print("removing $conv");
         _list.removeAt(i-offset);
         offset++;
       }

@@ -1,16 +1,20 @@
 import 'dart:convert';
+import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../services/drift.dart' as drift;
 import 'message.dart';
 
-class Conversation {
-  final String userId;
-  final List<Message> messages;
+part 'conversation.freezed.dart';
+// part 'conversation.g.dart';
 
-  Conversation({
-    required this.userId,
-    required this.messages,
-  });
+@freezed
+class Conversation with _$Conversation {
+  const Conversation._();
+
+  const factory Conversation ({
+    required String userId,
+    required List<Message> messages,
+  }) = _Conversation;
 
   factory Conversation.fromDrift(drift.Conversation c) {
     return Conversation(
