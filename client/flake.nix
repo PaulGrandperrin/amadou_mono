@@ -115,6 +115,7 @@
 
           # custom flutter
           export FLUTTER_ROOT=$HOME/Repos/flutter
+          export DART_ROOT=$HOME/Repos/flutter/bin/cache/dart-sdk
           export PATH=$FLUTTER_ROOT/bin:$PATH
         '';
 
@@ -123,7 +124,7 @@
           ANDROID_SDK_ROOT = ANDROID_HOME; # androidSdkSubPath="share/android-sdk"; deprecated
           ANDROID_NDK_ROOT = "${ANDROID_HOME}/ndk-bundle";
           #FLUTTER_ROOT = "${pkgs.flutter}";
-          DART_ROOT = "${pkgs.flutter}/bin/cache/dart-sdk";
+          #DART_ROOT = "${pkgs.flutter}/bin/cache/dart-sdk";
           QT_QPA_PLATFORM = "wayland;xcb"; # emulator related: try using wayland, otherwise fall back to X.
           CHROME_EXECUTABLE = "${pkgs.google-chrome}/bin/google-chrome-stable";
           LD_LIBRARY_PATH = "${pkgs.lib.makeLibraryPath [pkgs.vulkan-loader pkgs.libGL]}"; # emulator related: vulkan-loader and libGL shared libs are necessary for hardware decoding
