@@ -74,7 +74,7 @@ class ConversationListWidget extends HookConsumerWidget {
                   return i == -1 ? null : i;
                 },
                 itemBuilder: _buildConversationTile,
-                conversations: filteredConvs,
+                items: filteredConvs,
               ),
             ],
           ),
