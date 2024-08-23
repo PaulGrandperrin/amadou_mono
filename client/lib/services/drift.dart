@@ -1,8 +1,11 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart';
+import 'package:logging/logging.dart';
 
 part 'drift.g.dart';
+
+final log = Logger('Drift');
 
 class Counters extends Table {
   // IntColumn get id => integer().autoIncrement()();
@@ -230,48 +233,48 @@ class AppDatabase extends _$AppDatabase {
 
 
   Future<int> getCounter(String id) {
-    debugPrint('getCounter');
+    log.info('getCounter');
     return (select(counters)..where((c) => c.id.equals(id))).getSingleOrNull().then((c) => c?.value ?? 0);
   }
 
   Stream<int> watchCounter(String id) {
-    debugPrint('watchCounter');
+    log.info('watchCounter');
     return (select(counters)..where((c) => c.id.equals(id))).watchSingleOrNull().map((c) => c?.value ?? 0);
   }
 
   Future<void> incrementCounter(String id) async {
-    debugPrint('incrementCounter');
+    log.info('incrementCounter');
     final currentValue = await getCounter(id);
     into(counters).insertOnConflictUpdate(CountersCompanion(id: Value(id), value: Value(currentValue + 1)));
   }
 
   Future<void> setCounter(String id, int value) async {
-    debugPrint('setCounter');
+    log.info('setCounter');
     into(counters).insertOnConflictUpdate(CountersCompanion(id: Value(id), value: Value(value)));
   }
 
   Stream<List<Conversation>> watchConversations() {
-    debugPrint('watchConversations');
+    log.info('watchConversations');
     return (select(conversations)..orderBy([(t) => OrderingTerm(expression: t.userId)])).watch();
   }
 
   Stream<Conversation> watchConversation(String userId) {
-    debugPrint('watchConversation');
+    log.info('watchConversation');
     return (select(conversations)..where((c) => c.userId.equals(userId))).watchSingle();
   }
 
   Future<void> addConversation(Conversation conversation) {
-    debugPrint('addConversation');
+    log.info('addConversation');
     return into(conversations).insertOnConflictUpdate(conversation);
   }
 
   Stream<User> watchUser(String userId) {
-    debugPrint('watchUser');
+    log.info('watchUser');
     return (select(users)..where((c) => c.id.equals(userId))).watchSingle();
   }
 
   Future<void> addUser(User user) {
-    debugPrint('addUser');
+    log.info('addUser');
     return into(users).insertOnConflictUpdate(user);
   }
 

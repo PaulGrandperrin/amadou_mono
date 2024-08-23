@@ -1,8 +1,11 @@
+import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'db.dart';
 
 part 'counter.g.dart';
+
+final log = Logger('CounterProvider');
 
 @Riverpod(keepAlive: true)  
 class Counter extends _$Counter {
@@ -12,7 +15,10 @@ class Counter extends _$Counter {
   Stream<int> build(String id) {
     _id = id;
     final db = ref.watch(dbProvider);
-    return db.watchCounter(id);
+    return db.watchCounter(id).map((m) {
+      log.info("streaming $id=$m");
+      return m;
+    });
   }
 
   Future<void> increment() async {

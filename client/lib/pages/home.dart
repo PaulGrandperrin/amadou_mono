@@ -31,7 +31,7 @@ class HomePage extends HookConsumerWidget {
           // ref.read(counterProvider('a').notifier).increment();
           counter.value = counter.value + 1;
           await ref.read(dbProvider).addUser(drift.User(id: "${counter.value}", name: 'Jane Doe ${counter.value}'));
-          ref.read(conversationsProvider.notifier).add(Conversation(userId: "${counter.value}", messages: []));
+          await ref.read(conversationsProvider.notifier).add(Conversation(userId: "${counter.value}", messages: []));
         },
         tooltip: 'Increment',
         child: const Icon(Icons.add),
