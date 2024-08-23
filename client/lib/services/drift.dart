@@ -55,8 +55,6 @@ class AppDatabase extends _$AppDatabase {
 
         await into(counters).insert(const Counter(id: "a", value: 111));
 
-        return;
-
         await batch((batch) {
           const messages1 = """[
               {"text": "Hello", "isFromMe": false},
@@ -90,7 +88,7 @@ class AppDatabase extends _$AppDatabase {
             ]""";
           const messages2 = '[{"text": "Caca", "isFromMe": true}, {"text": "Pipi", "isFromMe": false}]';
 
-          final conversationDataList = List.generate(2, (index) {
+          final conversationDataList = List.generate(115, (index) {
             final userId = (index + 1).toString();
             final messagesJson = index % 2 == 0 ? messages1 : messages2;
             return Conversation(userId: userId, messagesJson: messagesJson);

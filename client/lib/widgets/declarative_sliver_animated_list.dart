@@ -1,26 +1,28 @@
-import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 typedef ItemBuilder<E> = Widget Function(E item, BuildContext context, Animation<double> animation, bool inserting);
 
-class DeclarativeSliverAnimatedList<T> extends ConsumerStatefulWidget {
+class DeclarativeSliverAnimatedList<T> extends StatefulWidget {
   final List<T> items;
   final ItemBuilder<T> itemBuilder;
   final ChildIndexGetter? findChildIndexCallback;
+  final Duration insertDuration;
+  final Duration removeDuration;
 
   const DeclarativeSliverAnimatedList({
     super.key,
-    required this.items,
+    this.items = const [],
     required this.itemBuilder,
     this.findChildIndexCallback,
+    this.insertDuration = const Duration(milliseconds: 300),
+    this.removeDuration = const Duration(milliseconds: 300),
   });
 
   @override
-  ConsumerState<DeclarativeSliverAnimatedList<T>> createState() => _DeclarativeSliverAnimatedListState<T>();
+  State<DeclarativeSliverAnimatedList<T>> createState() => _DeclarativeSliverAnimatedListState<T>();
 }
 
-class _DeclarativeSliverAnimatedListState<T> extends ConsumerState<DeclarativeSliverAnimatedList<T>> {
+class _DeclarativeSliverAnimatedListState<T> extends State<DeclarativeSliverAnimatedList<T>> {
   final GlobalKey<SliverAnimatedListState> _listKey = GlobalKey<SliverAnimatedListState>();
 
   @override
@@ -31,32 +33,28 @@ class _DeclarativeSliverAnimatedListState<T> extends ConsumerState<DeclarativeSl
     final oldItems = oldWidget.items;
     final listState = _listKey.currentState!;
 
-    print("oldItems: $oldItems");
-    print("newItems: $newItems");
-
-    for (final conv in newItems) {
-      if (!oldItems.contains(conv)) {
-        final index = newItems.indexOf(conv);
-        print("inserting $conv at $index");
-        oldItems.insert(index, conv);
-        listState.insertItem(index, duration: const Duration(milliseconds: 800));
+    for (int oldIndex = 0; oldIndex < oldItems.length; oldIndex++) {
+      final oldItem = oldItems[oldIndex];
+      final newIndex = newItems.indexOf(oldItem);
+      if (newIndex == -1) { // item not found in new list
+        final removedItem = oldItems.removeAt(oldIndex);
+        listState.removeItem(
+          oldIndex,
+          duration: const Duration(milliseconds: 800),
+          (context, animation) => widget.itemBuilder(removedItem, context, animation, false),
+        );
+        oldIndex--; // since we removed an item, we need to decrement the index
       }
     }
 
-    final itemsCopy = List<T>.from(oldItems);
-    int offset = 0;
-    for (final (i, conv) in itemsCopy.indexed) {
-      if (!newItems.contains(conv)) {
-        final removedItem = oldItems.removeAt(i-offset);
-        print("removing $removedItem at ${i-offset}");
-        if (removedItem != null) {
-          listState.removeItem(
-            i-offset,
-            duration: const Duration(milliseconds: 800),
-            (context, animation) => widget.itemBuilder(removedItem, context, animation, false),
-          );
-        }
-        offset++;
+    for (final (newIndex, newItem) in newItems.indexed) {
+      final oldIndex = oldItems.indexOf(newItem);
+      if (oldIndex == -1) { // item not found in old list
+        oldItems.insert(newIndex, newItem);
+        listState.insertItem(
+          newIndex,
+          duration: const Duration(milliseconds: 800),
+        );
       }
     }
   }

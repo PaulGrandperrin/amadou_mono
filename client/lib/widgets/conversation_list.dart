@@ -75,6 +75,8 @@ class ConversationListWidget extends HookConsumerWidget {
                 },
                 itemBuilder: _buildConversationTile,
                 items: filteredConvs,
+                insertDuration: const Duration(milliseconds: 800),
+                removeDuration: const Duration(milliseconds: 800),
               ),
             ],
           ),
