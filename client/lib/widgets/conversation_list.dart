@@ -50,7 +50,6 @@ class ListModel<E> {
 }
 
 
-
 class ConversationListWidget extends HookConsumerWidget {
   const ConversationListWidget({super.key});
 
@@ -95,7 +94,6 @@ class _SearchWidgetState extends ConsumerState<ConversationsWidget> {
       _onChanged();
     }
   }
-
 
   void _onChanged() {
     setState(() {
@@ -201,11 +199,11 @@ class _SearchWidgetState extends ConsumerState<ConversationsWidget> {
           ],
         ),
         Expanded(
-          child: CustomScrollView(
+          child: CustomScrollView( // Mandatory for Slivers
             slivers: <Widget>[
-              SliverAnimatedList(
+              SliverAnimatedList( // Could have use an AnimatedList instead, just for future proofing if we later use more slivers. Also allows item to have some local state thanks to `findChildIndexCallback`.
                 key: _listKey,
-                findChildIndexCallback: (key) {
+                findChildIndexCallback: (key) {  // for items to have local state, see related issue: https://github.com/flutter/flutter/issues/153922
                   final k = (key as ValueKey).value as String;
                   final i = _list.indexWhere((conv) => conv.item1.userId == k);
                   return i == -1 ? null : i;
