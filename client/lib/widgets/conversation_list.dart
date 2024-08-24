@@ -65,20 +65,22 @@ class ConversationListWidget extends HookConsumerWidget {
           ],
         ),
         Expanded(
-          child: CustomScrollView( // Mandatory for Slivers
-            slivers: <Widget>[
-              DeclarativeSliverAnimatedList(
-                findChildIndexCallback: (key) {  // for items to have local state, see related issue: https://github.com/flutter/flutter/issues/153922
-                  final k = (key as ValueKey).value as String;
-                  final i = convs.indexWhere((conv) => conv.item1.userId == k);
-                  return i == -1 ? null : i;
-                },
-                itemBuilder: _buildConversationTile,
-                items: filteredConvs,
-                insertDuration: const Duration(milliseconds: 800),
-                removeDuration: const Duration(milliseconds: 800),
-              ),
-            ],
+          child: Scrollbar(
+            child: CustomScrollView( // Mandatory for Slivers
+              slivers: <Widget>[
+                DeclarativeSliverAnimatedList(
+                  findChildIndexCallback: (key) {  // for items to have local state, see related issue: https://github.com/flutter/flutter/issues/153922
+                    final k = (key as ValueKey<String>).value;
+                    final i = convs.indexWhere((conv) => conv.item1.userId == k);
+                    return i == -1 ? null : i;
+                  },
+                  itemBuilder: _buildConversationTile,
+                  items: filteredConvs,
+                  insertDuration: const Duration(milliseconds: 800),
+                  removeDuration: const Duration(milliseconds: 800),
+                ),
+              ],
+            ),
           ),
         ),
       ],
