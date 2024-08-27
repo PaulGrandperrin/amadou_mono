@@ -33,6 +33,8 @@ class _DeclarativeSliverAnimatedListState<T> extends State<DeclarativeSliverAnim
     final oldItems = oldWidget.items;
     final listState = _listKey.currentState!;
 
+    // TODO: checkout the Myer's diff algorithm for a more efficient way to do this (diffutil_dart)
+
     for (int oldIndex = 0; oldIndex < oldItems.length; oldIndex++) {
       final oldItem = oldItems[oldIndex];
       final newIndex = newItems.indexOf(oldItem);
