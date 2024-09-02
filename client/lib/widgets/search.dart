@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:vibration/vibration.dart';
-import 'package:vector_math/vector_math.dart' hide Colors;
+import 'package:vector_math/vector_math_64.dart' hide Colors;
 
 class SearchWidget extends StatefulWidget {
   const SearchWidget({super.key});
@@ -77,20 +77,27 @@ class _SearchWidgetState extends State<SearchWidget> with SingleTickerProviderSt
       cardPos += cardSpeedVec * dt; // apply speed to position
       
       if (cardAccelVec.length < 10) {
-        ticker.stop();
+        // ticker.stop();
       }
     }
+    
+    cardAngle = 0.0; //Vector2(0.0, 1.0).angleTo(cardPos - springAnchorPos);
   }
 
   @override
   Widget build(BuildContext context) {
-    springAnchorPos = Vector2((MediaQuery.of(context).size.width - 300) / 2, 100); // TODO move up in the hierarchy
+    springAnchorPos = Vector2((MediaQuery.of(context).size.width) / 2, 400); // TODO move up in the hierarchy
+
+    final cardMatrix = Matrix4.identity()
+      ..translate(cardPos.x, cardPos.y) // translate
+      ..rotateZ(cardAngle) // rotate
+      ..translate(-300/2, -500/2) // change where the rotation is centered
+      ;
 
     return Stack(
       children: [
-        Positioned(
-          left: cardPos.x,
-          top: cardPos.y,
+        Transform(
+          transform: cardMatrix,
           child: GestureDetector(
             onPanStart: (details) {
               setState(() {});
@@ -108,13 +115,10 @@ class _SearchWidgetState extends State<SearchWidget> with SingleTickerProviderSt
               setState(() {});
               fingerPos = fingerCardOffset = fingerPosDelta = null;
             },
-            child: Transform.rotate(
-              angle: cardAngle / 360,
-              child: Container(
-                width: 300,
-                height: 500,
-                color: Colors.red,
-              ),
+            child: Container(
+              width: 300,
+              height: 500,
+              color: Colors.red,
             ),
           ),
         ),
