@@ -1,4 +1,4 @@
-import 'package:amadou/widgets/animatedNavigatorContainer.dart';
+import 'package:amadou/widgets/animated_navigator_container.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 

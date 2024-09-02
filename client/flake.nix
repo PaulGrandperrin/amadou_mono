@@ -40,7 +40,7 @@
 
       devenv.shells.default = let
         androidSdk = ((pkgs.androidenv.override {licenseAccepted = true;}).composeAndroidPackages {
-          platformVersions = [ "32" "34" ]; # flutter 3.22 needs 34, drift needs 32
+          platformVersions = [ "32" "33" "34" ]; # flutter 3.22 needs 34, drift needs 32, vibration needs 33
           buildToolsVersions = ["30.0.3"]; # aapt2, apksigner.. flutter needs this version
           #platformToolsVersion = "33.0.3";
           abiVersions = [ "x86_64" ]; # for emulator
