@@ -1,3 +1,4 @@
+import 'package:amadou/widgets/frosted_glass.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -15,6 +16,8 @@ class ConversationPage extends HookConsumerWidget {
     final user = ref.watch(userProvider(userId));
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
+      extendBody: true,
       appBar: AppBar(
         title: Text(user.value?.name ?? ''),
         actions: [
@@ -24,6 +27,8 @@ class ConversationPage extends HookConsumerWidget {
             icon: const Icon(Icons.more_vert),
           ),
         ],
+        flexibleSpace: const FrostedGlass(),
+        backgroundColor: Colors.transparent,
       ),
       body: Column(
         children: [

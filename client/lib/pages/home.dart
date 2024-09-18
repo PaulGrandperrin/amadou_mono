@@ -1,12 +1,12 @@
 import 'package:amadou/providers/conversations.dart';
 import 'package:amadou/providers/db.dart';
+import 'package:amadou/widgets/frosted_glass.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../models/conversation.dart';
-import '../providers/counter.dart';
 import '../services/drift.dart' as drift;
 
 class HomePage extends HookConsumerWidget {
@@ -21,9 +21,12 @@ class HomePage extends HookConsumerWidget {
     final counter = useState(200);
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
+      extendBody: true,
       appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.primary,
         title: Text(title),
+        flexibleSpace: const FrostedGlass(),
+        backgroundColor: Colors.transparent,
       ),
       body: navigationShell,
       floatingActionButton: FloatingActionButton(
@@ -36,24 +39,27 @@ class HomePage extends HookConsumerWidget {
         tooltip: 'Increment',
         child: const Icon(Icons.add),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: (int index) => navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex),
-        labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-        destinations: const <NavigationDestination>[
-          NavigationDestination(
-            icon: Icon(Icons.search),
-            label: 'Search',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.chat),
-            label: 'Conversations',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings),
-            label: 'Settings',
-          ),
-        ],
+      bottomNavigationBar: FrostedGlass(
+        child: NavigationBar(
+          backgroundColor: Colors.transparent,
+          selectedIndex: navigationShell.currentIndex,
+          onDestinationSelected: (int index) => navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex),
+          labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+          destinations: const <NavigationDestination>[
+            NavigationDestination(
+              icon: Icon(Icons.search),
+              label: 'Search',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.chat),
+              label: 'Conversations',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.settings),
+              label: 'Settings',
+            ),
+          ],
+        ),
       ),
     );
   }
