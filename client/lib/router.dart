@@ -27,7 +27,7 @@ final router = GoRouter(
           );
         },
         pageBuilder: (context, state, navigationShell) => MaterialPage(child: EagerInit(
-          child: HomePage(title: 'Amadou', navigationShell: navigationShell),
+          child: HomePage(navigationShell: navigationShell),
         )),
         branches: [
           StatefulShellBranch(

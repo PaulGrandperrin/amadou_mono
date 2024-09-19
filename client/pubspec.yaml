@@ -27,6 +27,9 @@ dependencies:
   cupertino_icons: ^1.0.8
   vibration: ^2.0.0
   vector_math: ^2.1.4
+  morphing_text: 
+    git:
+      url: https://github.com/PaulGrandperrin/morphing_text.git
 
 dev_dependencies:
   flutter_test:
