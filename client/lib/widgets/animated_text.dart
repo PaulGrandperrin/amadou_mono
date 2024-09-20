@@ -1,6 +1,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:morphing_text/morphing_text.dart';
 
+// TODO: fork the "morphing_text" to:
+// - use RenderBox instead of CustomPainter so that the widget can compute its own size
+// - fix position offset of rendered text
+// - honor missing text style properties, like textScaler
+
 class AnimatedText extends StatefulWidget {
   final String text;
   final Duration duration;
