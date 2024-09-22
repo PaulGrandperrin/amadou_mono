@@ -34,7 +34,20 @@ class HomePage extends HookConsumerWidget {
         ),
         backgroundColor: Colors.transparent,
       ),
-      body: navigationShell,
+      body: Stack(
+        children: [
+          navigationShell,
+          Column( // HACK: fix to avoid visual glitch when using blur: https://github.com/flutter/flutter/issues/110318
+            // TODO: also add vertical lines on the sides of the top and bottom bars
+            // TODO: eventually find a way to render the body beyond the screen edges
+            children: [
+              Container(height: 1, color: Colors.white,), // TODO use theme
+              const Expanded(child: SizedBox.shrink()),
+              Container(height: 1, color: Colors.white,), // TODO use theme
+            ],
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
           // ref.read(counterProvider('a').notifier).increment();
