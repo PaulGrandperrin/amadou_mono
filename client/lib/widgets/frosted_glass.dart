@@ -2,6 +2,51 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+const double sigmaX = 16;
+const double sigmaY = 16;
+const double opacity = 0.1;
+
+class RoundedDownClip extends CustomClipper<Path> {
+  final double radius;
+
+  RoundedDownClip({super.reclip, required this.radius});
+
+  @override
+  Path getClip(Size size) {
+    var p = Path() // starts at top left
+      ..lineTo(0, size.height) // bottom left
+      ..quadraticBezierTo(0, size.height - radius, radius, size.height - radius)
+      ..lineTo(size.width - radius, size.height - radius)
+      ..quadraticBezierTo(size.width, size.height - radius, size.width, size.height)
+      ..lineTo(size.width, 0); // top right
+    return p;
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+class RoundedUpClip extends CustomClipper<Path> {
+  final double radius;
+
+  RoundedUpClip({super.reclip, required this.radius});
+
+  @override
+  Path getClip(Size size) {
+    var p = Path() // starts at top left
+      ..lineTo(0, size.height) // bottom left
+      ..lineTo(size.width, size.height) // bottom right
+      ..lineTo(size.width, 0) // top right
+      ..quadraticBezierTo(size.width, radius, size.width - radius, radius)
+      ..lineTo(radius, radius)
+      ..quadraticBezierTo(0, radius, 0, 0);
+    return p;
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
 class FrostedGlass extends StatelessWidget {
   final Widget? child;
   const FrostedGlass({super.key, this.child});
@@ -10,9 +55,69 @@ class FrostedGlass extends StatelessWidget {
   Widget build(BuildContext context) {
     return ClipRect(
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: TileMode.decal),
         child: Container(
-          color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
+          color: Theme.of(context).colorScheme.primary.withOpacity(opacity),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+class FrostedGlassRounded extends StatelessWidget {
+  final Widget? child;
+  final BorderRadius borderRadius;
+  const FrostedGlassRounded({super.key, this.child, required this.borderRadius});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: borderRadius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: TileMode.decal),
+        child: Container(
+          color: Theme.of(context).colorScheme.primary.withOpacity(opacity),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+class FrostedGlassRoundedDown extends StatelessWidget {
+  final double radius;
+  final Widget? child;
+  const FrostedGlassRoundedDown({super.key, this.child, required this.radius});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipPath(
+      clipper: RoundedDownClip(radius: radius),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: TileMode.mirror),
+        child: Container(
+          color: Theme.of(context).colorScheme.primary.withOpacity(opacity),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+class FrostedGlassRoundedUp extends StatelessWidget {
+  final double radius;
+  final Widget? child;
+  const FrostedGlassRoundedUp({super.key, this.child, required this.radius});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipPath(
+      clipper: RoundedUpClip(radius: radius),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: TileMode.mirror),
+        child: Container(
+          color: Theme.of(context).colorScheme.primary.withOpacity(opacity),
           child: child,
         ),
       ),

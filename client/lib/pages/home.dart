@@ -11,6 +11,7 @@ import '../models/conversation.dart';
 import '../services/drift.dart' as drift;
 
 class HomePage extends HookConsumerWidget {
+  static const double cornerRadius = 30;
   final StatefulNavigationShell navigationShell;
   
   const HomePage({super.key, required this.navigationShell});
@@ -26,7 +27,11 @@ class HomePage extends HookConsumerWidget {
       extendBody: true,
       appBar: AppBar(
         title: Text(titles[navigationShell.currentIndex]),
-        flexibleSpace: const FrostedGlass(),
+        flexibleSpace: const FrostedGlassRoundedDown(radius: cornerRadius),
+        bottom: const PreferredSize(
+          preferredSize: Size(0, cornerRadius),
+          child: SizedBox.shrink(),
+        ),
         backgroundColor: Colors.transparent,
       ),
       body: navigationShell,
@@ -40,24 +45,31 @@ class HomePage extends HookConsumerWidget {
         tooltip: 'Increment',
         child: const Icon(Icons.add),
       ),
-      bottomNavigationBar: FrostedGlass(
-        child: NavigationBar(
-          backgroundColor: Colors.transparent,
-          selectedIndex: navigationShell.currentIndex,
-          onDestinationSelected: (int index) => navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex),
-          labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-          destinations: const <NavigationDestination>[
-            NavigationDestination(
-              icon: Icon(Icons.search),
-              label: 'Search',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.chat),
-              label: 'Conversations',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.settings),
-              label: 'Settings',
+      bottomNavigationBar: FrostedGlassRoundedUp(
+        radius: cornerRadius,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: cornerRadius),
+            NavigationBar(
+              backgroundColor: Colors.transparent,
+              selectedIndex: navigationShell.currentIndex,
+              onDestinationSelected: (int index) => navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex),
+              labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+              destinations: const <NavigationDestination>[
+                NavigationDestination(
+                  icon: Icon(Icons.search),
+                  label: 'Search',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.chat),
+                  label: 'Conversations',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.settings),
+                  label: 'Settings',
+                ),
+              ],
             ),
           ],
         ),
