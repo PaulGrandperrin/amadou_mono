@@ -21,6 +21,7 @@ class HomePage extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final counter = useState(200);
+    // final oneRealPixel = 1 / MediaQuery.of(context).devicePixelRatio;
 
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -38,27 +39,27 @@ class HomePage extends HookConsumerWidget {
           return Stack(
             children: [
               navigationShell,
-              Column( // HACK: fix to avoid visual glitch when using blur: https://github.com/flutter/flutter/issues/110318
-                // TODO: also add vertical lines on the sides of the top and bottom bars
-                // TODO: eventually find a way to render the body beyond the screen edges
-                children: [
-                  Container(height: MediaQuery.paddingOf(context).top - 8, decoration: const BoxDecoration(
-                    border: Border(
-                      top:   BorderSide(width: 1, color: Colors.white), // TODO use theme
-                      left:  BorderSide(width: 1, color: Colors.white), // TODO use theme
-                      right: BorderSide(width: 1, color: Colors.white), // TODO use theme
-                    )
-                  )),
-                  const Expanded(child: SizedBox.shrink()),
-                  Container(height: MediaQuery.paddingOf(context).bottom - 8, decoration: const BoxDecoration(
-                    border: Border(
-                      left:   BorderSide(width: 1, color: Colors.white), // TODO use theme
-                      right:  BorderSide(width: 1, color: Colors.white), // TODO use theme
-                      bottom: BorderSide(width: 1, color: Colors.white), // TODO use theme
-                    )
-                  )),
-                ],
-              ),
+              // Column( // HACK: fix to avoid visual glitch when using blur: https://github.com/flutter/flutter/issues/110318
+              //   // TODO: also add vertical lines on the sides of the top and bottom bars
+              //   // TODO: eventually find a way to render the body beyond the screen edges
+              //   children: [
+              //     Container(height: MediaQuery.paddingOf(context).top - 8, decoration: BoxDecoration(
+              //       border: Border(
+              //         top:   BorderSide(width: oneRealPixel, color: Colors.white), // TODO use theme
+              //         left:  BorderSide(width: oneRealPixel, color: Colors.white), // TODO use theme
+              //         right: BorderSide(width: oneRealPixel, color: Colors.white), // TODO use theme
+              //       )
+              //     )),
+              //     const Expanded(child: SizedBox.shrink()),
+              //     Container(height: MediaQuery.paddingOf(context).bottom - 8, decoration: BoxDecoration(
+              //       border: Border(
+              //         left:   BorderSide(width: oneRealPixel, color: Colors.white), // TODO use theme
+              //         right:  BorderSide(width: oneRealPixel, color: Colors.white), // TODO use theme
+              //         bottom: BorderSide(width: oneRealPixel, color: Colors.white), // TODO use theme
+              //       )
+              //     )),
+              //   ],
+              // ),
             ],
           );
         }

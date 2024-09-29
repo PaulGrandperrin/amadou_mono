@@ -2,9 +2,10 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
-const double sigmaX = 16;
-const double sigmaY = 16;
+const double sigmaX = 64;
+const double sigmaY = 64;
 const double opacity = 0.1;
+const TileMode tileMode = TileMode.clamp;
 
 class RoundedDownClip extends CustomClipper<Path> {
   final double radius;
@@ -55,7 +56,7 @@ class FrostedGlass extends StatelessWidget {
   Widget build(BuildContext context) {
     return ClipRect(
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: TileMode.decal),
+        filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
         child: Container(
           color: Theme.of(context).colorScheme.primary.withOpacity(opacity),
           child: child,
@@ -75,7 +76,7 @@ class FrostedGlassRounded extends StatelessWidget {
     return ClipRRect(
       borderRadius: borderRadius,
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: TileMode.decal),
+        filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
         child: Container(
           color: Theme.of(context).colorScheme.primary.withOpacity(opacity),
           child: child,
@@ -95,7 +96,7 @@ class FrostedGlassRoundedDown extends StatelessWidget {
     return ClipPath(
       clipper: RoundedDownClip(radius: radius),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: TileMode.mirror),
+        filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
         child: Container(
           color: Theme.of(context).colorScheme.primary.withOpacity(opacity),
           child: child,
@@ -115,7 +116,7 @@ class FrostedGlassRoundedUp extends StatelessWidget {
     return ClipPath(
       clipper: RoundedUpClip(radius: radius),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: TileMode.mirror),
+        filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
         child: Container(
           color: Theme.of(context).colorScheme.primary.withOpacity(opacity),
           child: child,
