@@ -2,8 +2,8 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
-const double sigmaX = 64;
-const double sigmaY = 64;
+const double sigmaX = 32;
+const double sigmaY = 32;
 const double opacity = 0.1;
 const TileMode tileMode = TileMode.clamp;
 
@@ -50,7 +50,8 @@ class RoundedUpClip extends CustomClipper<Path> {
 
 class FrostedGlass extends StatelessWidget {
   final Widget? child;
-  const FrostedGlass({super.key, this.child});
+  final Color? color;
+  const FrostedGlass({super.key, this.child, this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +59,7 @@ class FrostedGlass extends StatelessWidget {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
         child: Container(
-          color: Theme.of(context).colorScheme.primary.withOpacity(opacity),
+          color: color ?? Theme.of(context).colorScheme.primary.withOpacity(opacity),
           child: child,
         ),
       ),
@@ -69,7 +70,8 @@ class FrostedGlass extends StatelessWidget {
 class FrostedGlassRounded extends StatelessWidget {
   final Widget? child;
   final BorderRadius borderRadius;
-  const FrostedGlassRounded({super.key, this.child, required this.borderRadius});
+  final Color? color;
+  const FrostedGlassRounded({super.key, this.child, required this.borderRadius, this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +80,7 @@ class FrostedGlassRounded extends StatelessWidget {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
         child: Container(
-          color: Theme.of(context).colorScheme.primary.withOpacity(opacity),
+          color: color ?? Theme.of(context).colorScheme.primary.withOpacity(opacity),
           child: child,
         ),
       ),
@@ -89,7 +91,8 @@ class FrostedGlassRounded extends StatelessWidget {
 class FrostedGlassRoundedDown extends StatelessWidget {
   final double radius;
   final Widget? child;
-  const FrostedGlassRoundedDown({super.key, this.child, required this.radius});
+  final Color? color;
+  const FrostedGlassRoundedDown({super.key, this.child, required this.radius, this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -98,7 +101,7 @@ class FrostedGlassRoundedDown extends StatelessWidget {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
         child: Container(
-          color: Theme.of(context).colorScheme.primary.withOpacity(opacity),
+          color: color ?? Theme.of(context).colorScheme.primary.withOpacity(opacity),
           child: child,
         ),
       ),
@@ -109,7 +112,8 @@ class FrostedGlassRoundedDown extends StatelessWidget {
 class FrostedGlassRoundedUp extends StatelessWidget {
   final double radius;
   final Widget? child;
-  const FrostedGlassRoundedUp({super.key, this.child, required this.radius});
+  final Color? color;
+  const FrostedGlassRoundedUp({super.key, this.child, required this.radius, this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +122,7 @@ class FrostedGlassRoundedUp extends StatelessWidget {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
         child: Container(
-          color: Theme.of(context).colorScheme.primary.withOpacity(opacity),
+          color: color ?? Theme.of(context).colorScheme.primary.withOpacity(opacity),
           child: child,
         ),
       ),

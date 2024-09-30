@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../custom/my_page_transition.dart';
 import '../router.dart';
 
 class App extends StatelessWidget {

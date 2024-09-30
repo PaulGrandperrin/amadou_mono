@@ -1,7 +1,5 @@
-import 'package:amadou/widgets/frosted_glass.dart';
 import 'package:amadou/widgets/media_query_padding.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -10,6 +8,7 @@ import 'package:tuple/tuple.dart';
 import '../models/conversation.dart';
 import '../providers/conversations.dart';
 import '../services/drift.dart' as drift;
+import 'animated_filter.dart';
 import 'declarative_sliver_animated_list.dart';
 
 
@@ -18,9 +17,7 @@ class ConversationListWidget extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final filterController = useTextEditingController();
     final scrollController = useScrollController();
-    final filterFocus = useFocusNode();
     final filterText = useState('');
 
     final convs = ref.watch(conversationsProvider).value ?? [];
@@ -34,7 +31,9 @@ class ConversationListWidget extends HookConsumerWidget {
           top: 40,
           bottom: 0,
           child: Scrollbar(
+            radius: const Radius.circular(10),
             child: CustomScrollView( // Mandatory for Slivers
+            physics: const RangeMaintainingScrollPhysics().applyTo(const BouncingScrollPhysics()),
             controller: scrollController,
               slivers: <Widget>[
                 SliverSafeArea(
@@ -55,51 +54,14 @@ class ConversationListWidget extends HookConsumerWidget {
           ),
         ),
         SafeArea(
-          child: FrostedGlass(
-            child: Container(
-              height: 40,
-              color: Colors.transparent,
-              child: Row(
-                children: [
-                  const Icon(Icons.filter_list),
-                  Expanded(
-                    child: TextField(
-                      focusNode: filterFocus,
-                      controller: filterController,
-                      autocorrect: false,
-                      autofillHints: const [
-                        AutofillHints.nickname,
-                        AutofillHints.givenName,
-                        AutofillHints.name,
-                        AutofillHints.username
-                      ],
-                      keyboardType: TextInputType.name,
-                      decoration: const InputDecoration(
-                        hintText: 'Filter...',
-                        hintStyle: TextStyle(color: Colors.grey),
-                        hintFadeDuration: Durations.medium1,
-                        border: InputBorder.none,
-                      ),
-                      onChanged: (_) {
-                        filterText.value = filterController.text;
-                        scrollController.animateTo(0, duration: Duration(milliseconds: 500), curve: Curves.ease);
-                      },
-                      onTap: () {
-                        scrollController.animateTo(0, duration: Duration(milliseconds: 500), curve: Curves.ease);
-                      },
-                      onTapOutside: (_) => filterFocus.unfocus(),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.clear),
-                    color: Colors.grey[600],
-                    onPressed: () {
-                      filterController.clear();
-                      filterText.value = filterController.text;
-                    },
-                  ).animate(target: filterController.text.isEmpty ? 0 : 1).rotate(duration: Duration(milliseconds: 800), begin: 0.50, curve: Curves.easeInOut).scale().fade(),
-                ],
-              ),
+          child: Container(
+            alignment: Alignment.topCenter,
+            child: AnimatedFilter(
+              text: "Filter",
+              scrollController: scrollController,
+              onChanged: (value) {
+                filterText.value = value;
+              },
             ),
           ),
         ),
