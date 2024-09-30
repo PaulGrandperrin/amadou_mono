@@ -1,4 +1,5 @@
 import 'package:amadou/widgets/media_query_padding.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
@@ -18,6 +19,9 @@ class ConversationListWidget extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scrollController = useScrollController();
+    final animController = useAnimationController(duration: const Duration(milliseconds: 500));
+    final animation = CurvedAnimation(parent: animController, curve: Curves.easeInOutCubicEmphasized).drive(Tween(begin: 0.0, end: 60.0));
+
     final filterText = useState('');
 
     final convs = ref.watch(conversationsProvider).value ?? [];
@@ -27,23 +31,33 @@ class ConversationListWidget extends HookConsumerWidget {
 
     return Stack(
       children: [
-        Scrollbar(
+        RawScrollbar(
           radius: const Radius.circular(10),
-          child: CustomScrollView( // Mandatory for Slivers
-          physics: const RangeMaintainingScrollPhysics().applyTo(const BouncingScrollPhysics()),
           controller: scrollController,
+          mainAxisMargin: 15,
+          child: CustomScrollView( // Mandatory for Slivers
+            physics: const RangeMaintainingScrollPhysics().applyTo(const BouncingScrollPhysics()),
+            controller: scrollController,
             slivers: <Widget>[
-              SliverSafeArea(
-                sliver: DeclarativeSliverAnimatedList(
-                  findChildIndexCallback: (key) {  // for items to have local state, see related issue: https://github.com/flutter/flutter/issues/153922
-                    final k = (key as ValueKey<String>).value;
-                    final i = convs.indexWhere((conv) => conv.item1.userId == k);
-                    return i == -1 ? null : i;
-                  },
-                  itemBuilder: _buildConversationTile,
-                  items: filteredConvs,
-                  insertDuration: const Duration(milliseconds: 800),
-                  removeDuration: const Duration(milliseconds: 800),
+              AnimatedBuilder(
+                animation: animController,
+                builder: (context, child) => MediaQueryPadding(
+                  top: animation.value,
+                  bottom: 0,
+                  child: child!,
+                ),
+                child: SliverSafeArea(
+                  sliver: DeclarativeSliverAnimatedList(
+                    findChildIndexCallback: (key) {  // for items to have local state, see related issue: https://github.com/flutter/flutter/issues/153922
+                      final k = (key as ValueKey<String>).value;
+                      final i = convs.indexWhere((conv) => conv.item1.userId == k);
+                      return i == -1 ? null : i;
+                    },
+                    itemBuilder: _buildConversationTile,
+                    items: filteredConvs,
+                    insertDuration: const Duration(milliseconds: 800),
+                    removeDuration: const Duration(milliseconds: 800),
+                  ),
                 ),
               ),
             ],
@@ -59,6 +73,8 @@ class ConversationListWidget extends HookConsumerWidget {
               onChanged: (value) {
                 filterText.value = value;
               },
+              onActivated: () => animController.forward(),
+              onDesactivated: () => animController.reverse(),
             ),
           ),
         ),

@@ -21,10 +21,12 @@ class AnimatedFilter extends HookWidget {
   final String text;
   final ScrollController scrollController;
   final void Function(String) onChanged;
-  static const double radius = 30;
+  final void Function()? onActivated;
+  final void Function()? onDesactivated;
+  static const double radius = 25;
   static const double borderWidth = 10;
   static const double opacity = 0.1;
-  static const double height = 60;
+  static const double height = 50;
   static const double activatedFractionWidth = 0.8;
   static const double textPadding = 20;
 
@@ -33,11 +35,13 @@ class AnimatedFilter extends HookWidget {
     required this.text,
     required this.scrollController,
     required this.onChanged,
+    this.onActivated,
+    this.onDesactivated,
   });
   
   @override
   Widget build(BuildContext context) {
-    final controller = useAnimationController(duration: const Duration(milliseconds: 300));
+    final controller = useAnimationController(duration: const Duration(milliseconds: 500));
     final animation = CurvedAnimation(parent: controller, curve: Curves.easeInOutCubicEmphasized); // It would be better to use different curves for opening and closing, just like if the tapping gave an impultion to the animation
     final focusNode = useFocusNode();
     final textController = useTextEditingController();
@@ -51,8 +55,10 @@ class AnimatedFilter extends HookWidget {
       if (active.value) {
         controller.forward(); // TODO: it's ugly that the direction changes instantly
         scrollController.animateTo(0, duration: const Duration(milliseconds: 500), curve: Curves.ease);
+        onActivated?.call();
       } else {
         controller.reverse();
+        onDesactivated?.call();
       }
       return null;
     }, [active.value]);
@@ -150,7 +156,7 @@ class AnimatedFilter extends HookWidget {
                             textController.clear();
                           },
                         ).animate(target: textController.text.isEmpty ? 0 : 1)
-                          .rotate(duration: const Duration(milliseconds: 800), begin: 0.50, curve: Curves.easeInOut)
+                          .rotate(duration: const Duration(milliseconds: 400), begin: 0.50, curve: Curves.easeInOut)
                           .scale()
                           .fade(),
                       ),

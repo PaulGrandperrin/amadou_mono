@@ -2,8 +2,8 @@ import 'package:flutter/widgets.dart';
 
 class MediaQueryPadding extends StatelessWidget {
   final Widget child;
-  final int top;
-  final int bottom;
+  final double top;
+  final double bottom;
 
   const MediaQueryPadding({
     super.key,
