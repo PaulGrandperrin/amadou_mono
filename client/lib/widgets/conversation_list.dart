@@ -27,34 +27,31 @@ class ConversationListWidget extends HookConsumerWidget {
 
     return Stack(
       children: [
-        MediaQueryPadding(
-          top: 40,
-          bottom: 0,
-          child: Scrollbar(
-            radius: const Radius.circular(10),
-            child: CustomScrollView( // Mandatory for Slivers
-            physics: const RangeMaintainingScrollPhysics().applyTo(const BouncingScrollPhysics()),
-            controller: scrollController,
-              slivers: <Widget>[
-                SliverSafeArea(
-                  sliver: DeclarativeSliverAnimatedList(
-                    findChildIndexCallback: (key) {  // for items to have local state, see related issue: https://github.com/flutter/flutter/issues/153922
-                      final k = (key as ValueKey<String>).value;
-                      final i = convs.indexWhere((conv) => conv.item1.userId == k);
-                      return i == -1 ? null : i;
-                    },
-                    itemBuilder: _buildConversationTile,
-                    items: filteredConvs,
-                    insertDuration: const Duration(milliseconds: 800),
-                    removeDuration: const Duration(milliseconds: 800),
-                  ),
+        Scrollbar(
+          radius: const Radius.circular(10),
+          child: CustomScrollView( // Mandatory for Slivers
+          physics: const RangeMaintainingScrollPhysics().applyTo(const BouncingScrollPhysics()),
+          controller: scrollController,
+            slivers: <Widget>[
+              SliverSafeArea(
+                sliver: DeclarativeSliverAnimatedList(
+                  findChildIndexCallback: (key) {  // for items to have local state, see related issue: https://github.com/flutter/flutter/issues/153922
+                    final k = (key as ValueKey<String>).value;
+                    final i = convs.indexWhere((conv) => conv.item1.userId == k);
+                    return i == -1 ? null : i;
+                  },
+                  itemBuilder: _buildConversationTile,
+                  items: filteredConvs,
+                  insertDuration: const Duration(milliseconds: 800),
+                  removeDuration: const Duration(milliseconds: 800),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
         SafeArea(
           child: Container(
+            padding: const EdgeInsets.only(top: 5),
             alignment: Alignment.topCenter,
             child: AnimatedFilter(
               text: "Filter",

@@ -2,6 +2,7 @@ import 'package:amadou/providers/conversations.dart';
 import 'package:amadou/providers/db.dart';
 import 'package:amadou/widgets/animated_text.dart';
 import 'package:amadou/widgets/frosted_glass.dart';
+import 'package:amadou/widgets/media_query_padding.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
@@ -32,12 +33,17 @@ class HomePage extends HookConsumerWidget {
           child: SizedBox.shrink(),
         ),
         backgroundColor: Colors.transparent,
+        scrolledUnderElevation: 0, // prevents the app bar from changing color when scrolling under it
       ),
       body: Builder(builder: (context) { // builder needed to get the padding from context
           const edgeHackWidth = 2.0; // 1 / MediaQuery.of(context).devicePixelRatio;
           return Stack(
             children: [
-              navigationShell,
+              MediaQueryPadding(
+                top: -20,
+                bottom: -20,
+                child: navigationShell
+              ),
               Column( // HACK: fix to avoid visual glitch when using blur: https://github.com/flutter/flutter/issues/110318
                 // TODO: also add vertical lines on the sides of the top and bottom bars
                 // TODO: eventually find a way to render the body beyond the screen edges
