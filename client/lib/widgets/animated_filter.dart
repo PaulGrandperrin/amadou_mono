@@ -96,74 +96,77 @@ class AnimatedFilter extends HookWidget {
         builder: (context, constraints) {
           final unactivatedWidth = filterWordWidth + textPadding * 2;
           final activatedWidth = constraints.maxWidth * activatedFractionWidth;
-          return SizedBox(
-            width: unactivatedWidth + (activatedWidth - unactivatedWidth) * animation.value,
-            height: height,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                FrostedGlassRounded(
-                  borderRadius: BorderRadius.circular(radius),
-                  color: Colors.transparent,
-                ),
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.transparent,
+          return GestureDetector(
+            onTap: () => focusNode.requestFocus(),
+            child: SizedBox(
+              width: unactivatedWidth + (activatedWidth - unactivatedWidth) * animation.value,
+              height: height,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  FrostedGlassRounded(
                     borderRadius: BorderRadius.circular(radius),
-                    border: Border.all(color: primaryColor.withOpacity(opacity), width: borderWidth),
+                    color: Colors.transparent,
                   ),
-                  child: Container(
+                  Container(
                     decoration: BoxDecoration(
-                      color: ColorTween(begin: primaryColor.withOpacity(opacity), end: Colors.white.withOpacity(opacity)).evaluate(animation),
-                      borderRadius: BorderRadius.circular(radius - borderWidth),
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(radius),
+                      border: Border.all(color: primaryColor.withOpacity(opacity), width: borderWidth),
+                    ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: ColorTween(begin: primaryColor.withOpacity(opacity), end: Colors.white.withOpacity(opacity)).evaluate(animation),
+                        borderRadius: BorderRadius.circular(radius - borderWidth),
+                      ),
                     ),
                   ),
-                ),
-                Container(
-                  padding: const EdgeInsets.only(left: textPadding, right: textPadding),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          focusNode: focusNode,
-                          controller: textController,
-                          decoration: InputDecoration(
-                            hintText: text,
-                            border: InputBorder.none,
-                            hintFadeDuration: const Duration(milliseconds: 300),
-                            hintStyle: DefaultTextStyle.of(context).style.copyWith(color: ColorTween(
-                              begin: Colors.black,
-                              end: Colors.grey,
-                            ).evaluate(animation)),
+                  Container(
+                    padding: const EdgeInsets.only(left: textPadding, right: textPadding),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            focusNode: focusNode,
+                            controller: textController,
+                            decoration: InputDecoration(
+                              hintText: text,
+                              border: InputBorder.none,
+                              hintFadeDuration: const Duration(milliseconds: 300),
+                              hintStyle: DefaultTextStyle.of(context).style.copyWith(color: ColorTween(
+                                begin: Colors.black,
+                                end: Colors.grey,
+                              ).evaluate(animation)),
+                            ),
+                            autocorrect: false,
+                            autofillHints: const [
+                              AutofillHints.nickname,
+                              AutofillHints.givenName,
+                              AutofillHints.name,
+                              AutofillHints.username
+                            ],
+                            keyboardType: TextInputType.name,
+                            onTapOutside: (_) => focusNode.unfocus(),
                           ),
-                          autocorrect: false,
-                          autofillHints: const [
-                            AutofillHints.nickname,
-                            AutofillHints.givenName,
-                            AutofillHints.name,
-                            AutofillHints.username
-                          ],
-                          keyboardType: TextInputType.name,
-                          onTapOutside: (_) => focusNode.unfocus(),
                         ),
-                      ),
-                      SizedBox(
-                        width: 40 * animation.value,
-                        child: IconButton(
-                          icon: const Icon(Icons.clear),
-                          color: Colors.grey[600],
-                          onPressed: () {
-                            textController.clear();
-                          },
-                        ).animate(target: textController.text.isEmpty ? 0 : 1)
-                          .rotate(duration: const Duration(milliseconds: 400), begin: 0.50, curve: Curves.easeInOut)
-                          .scale()
-                          .fade(),
-                      ),
-                    ],
+                        SizedBox(
+                          width: 40 * animation.value,
+                          child: IconButton(
+                            icon: const Icon(Icons.clear),
+                            color: Colors.grey[600],
+                            onPressed: () {
+                              textController.clear();
+                            },
+                          ).animate(target: textController.text.isEmpty ? 0 : 1)
+                            .rotate(duration: const Duration(milliseconds: 400), begin: 0.50, curve: Curves.easeInOut)
+                            .scale()
+                            .fade(),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ]
+                ]
+              ),
             ),
           );
         },
