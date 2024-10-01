@@ -20,7 +20,7 @@ class ConversationListWidget extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scrollController = useScrollController();
     final animController = useAnimationController(duration: const Duration(milliseconds: 500));
-    final animation = CurvedAnimation(parent: animController, curve: Curves.easeInOutCubicEmphasized).drive(Tween(begin: 0.0, end: 60.0));
+    final animatedTopPadding = CurvedAnimation(parent: animController, curve: Curves.easeInOutCubicEmphasized).drive(Tween(begin: 0.0, end: 60.0));
 
     final filterText = useState('');
 
@@ -42,7 +42,7 @@ class ConversationListWidget extends HookConsumerWidget {
               AnimatedBuilder(
                 animation: animController,
                 builder: (context, child) => MediaQueryPadding(
-                  top: animation.value,
+                  top: animatedTopPadding.value,
                   bottom: 0,
                   child: child!,
                 ),
@@ -65,7 +65,7 @@ class ConversationListWidget extends HookConsumerWidget {
         ),
         SafeArea(
           child: Container(
-            padding: const EdgeInsets.only(top: 5),
+            padding: const EdgeInsets.only(top: 15),
             alignment: Alignment.topCenter,
             child: AnimatedFilter(
               text: "Filter",

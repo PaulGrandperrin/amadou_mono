@@ -27,47 +27,53 @@ class HomePage extends HookConsumerWidget {
       extendBody: true,
       appBar: AppBar(
         title: Text(titles[navigationShell.currentIndex]),
-        flexibleSpace: const FrostedGlassRoundedDown(radius: cornerRadius),
-        bottom: const PreferredSize(
-          preferredSize: Size(0, cornerRadius),
-          child: SizedBox.shrink(),
-        ),
         backgroundColor: Colors.transparent,
         scrolledUnderElevation: 0, // prevents the app bar from changing color when scrolling under it
       ),
-      body: MediaQueryPadding(
-        top: -20, // offset to compensate the rounded corners
-        bottom: -20,
-        child: Builder(builder: (context) { // builder needed to get the padding from context
-            const edgeHackWidth = 2.0; // 1 / MediaQuery.of(context).devicePixelRatio;
-            return Stack(
-              children: [
-                navigationShell,
-                Column( // HACK: fix to avoid visual glitch when using blur: https://github.com/flutter/flutter/issues/110318
-                  // TODO: also add vertical lines on the sides of the top and bottom bars
-                  // TODO: eventually find a way to render the body beyond the screen edges
+      body: Builder(builder: (context) { // builder needed to get the padding from context
+          const edgeHackWidth = 2.0; // 1 / MediaQuery.of(context).devicePixelRatio;
+          return Stack(
+            children: [
+              navigationShell,
+              Column( // HACK: fix to avoid visual glitch when using blur: https://github.com/flutter/flutter/issues/110318
+                // TODO: also add vertical lines on the sides of the top and bottom bars
+                // TODO: eventually find a way to render the body beyond the screen edges
+                children: [
+                  Container(height: 56 + 12, decoration: const BoxDecoration(
+                    border: Border(
+                      top:   BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
+                      left:  BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
+                      right: BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
+                    )
+                  )),
+                  const Expanded(child: SizedBox.shrink()),
+                  Container(height: 80 + 12, decoration: const BoxDecoration(
+                    border: Border(
+                      left:   BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
+                      right:  BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
+                      bottom: BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
+                    )
+                  )),
+                ],
+              ),
+              const IgnorePointer(
+                child: Column(
                   children: [
-                    Container(height: 110, decoration: const BoxDecoration(
-                      border: Border(
-                        top:   BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
-                        left:  BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
-                        right: BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
-                      )
-                    )),
-                    const Expanded(child: SizedBox.shrink()),
-                    Container(height: 115, decoration: const BoxDecoration(
-                      border: Border(
-                        left:   BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
-                        right:  BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
-                        bottom: BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
-                      )
-                    )),
+                    SizedBox(
+                      height: 56+cornerRadius,
+                      child: FrostedGlassRoundedDown(radius: cornerRadius),
+                    ),
+                    Expanded(child: SizedBox.shrink()),
+                    SizedBox(
+                      height: 80+cornerRadius,
+                      child: FrostedGlassRoundedUp(radius: cornerRadius),
+                    ),
                   ],
                 ),
-              ],
-            );
-          }
-        ),
+              ),
+            ],
+          );
+        }
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
@@ -79,34 +85,31 @@ class HomePage extends HookConsumerWidget {
         tooltip: 'Increment',
         child: const Icon(Icons.add),
       ),
-      bottomNavigationBar: FrostedGlassRoundedUp(
-        radius: cornerRadius,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: cornerRadius),
-            NavigationBar(
-              backgroundColor: Colors.transparent,
-              selectedIndex: navigationShell.currentIndex,
-              onDestinationSelected: (int index) => navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex),
-              labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-              destinations: const <NavigationDestination>[
-                NavigationDestination(
-                  icon: Icon(Icons.search),
-                  label: 'Search',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.chat),
-                  label: 'Conversations',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.settings),
-                  label: 'Settings',
-                ),
-              ],
-            ),
-          ],
-        ),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: cornerRadius),
+          NavigationBar(
+            backgroundColor: Colors.transparent,
+            selectedIndex: navigationShell.currentIndex,
+            onDestinationSelected: (int index) => navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex),
+            labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+            destinations: const <NavigationDestination>[
+              NavigationDestination(
+                icon: Icon(Icons.search),
+                label: 'Search',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.chat),
+                label: 'Conversations',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.settings),
+                label: 'Settings',
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
