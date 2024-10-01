@@ -25,6 +25,7 @@ class HomePage extends HookConsumerWidget {
     return Scaffold(
       extendBodyBehindAppBar: true,
       extendBody: true,
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: Text(titles[navigationShell.currentIndex]),
         backgroundColor: Colors.transparent,
@@ -39,7 +40,7 @@ class HomePage extends HookConsumerWidget {
                 // TODO: also add vertical lines on the sides of the top and bottom bars
                 // TODO: eventually find a way to render the body beyond the screen edges
                 children: [
-                  Container(height: 56 + 12, decoration: const BoxDecoration(
+                  Container(height: 12 + MediaQuery.paddingOf(context).top, decoration: const BoxDecoration(
                     border: Border(
                       top:   BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
                       left:  BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
@@ -47,7 +48,7 @@ class HomePage extends HookConsumerWidget {
                     )
                   )),
                   const Expanded(child: SizedBox.shrink()),
-                  Container(height: 80 + 12, decoration: const BoxDecoration(
+                  Container(height: 12 - cornerRadius + MediaQuery.paddingOf(context).bottom, decoration: const BoxDecoration(
                     border: Border(
                       left:   BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
                       right:  BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
@@ -56,17 +57,17 @@ class HomePage extends HookConsumerWidget {
                   )),
                 ],
               ),
-              const IgnorePointer(
+              IgnorePointer(
                 child: Column(
                   children: [
                     SizedBox(
-                      height: 56+cornerRadius,
-                      child: FrostedGlassRoundedDown(radius: cornerRadius),
+                      height: cornerRadius + MediaQuery.paddingOf(context).top,
+                      child: const FrostedGlassRoundedDown(radius: cornerRadius),
                     ),
-                    Expanded(child: SizedBox.shrink()),
+                    const Expanded(child: SizedBox.shrink()),
                     SizedBox(
-                      height: 80+cornerRadius,
-                      child: FrostedGlassRoundedUp(radius: cornerRadius),
+                      height: MediaQuery.paddingOf(context).bottom,
+                      child: const FrostedGlassRoundedUp(radius: cornerRadius),
                     ),
                   ],
                 ),
