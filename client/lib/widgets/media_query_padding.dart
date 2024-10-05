@@ -4,12 +4,14 @@ class MediaQueryPadding extends StatelessWidget {
   final Widget child;
   final double? top;
   final double? bottom;
+  final bool addValues;
 
   const MediaQueryPadding({
     super.key,
     required this.child,
     this.top,
-    this.bottom
+    this.bottom,
+    this.addValues = false,
   });
 
   @override
@@ -19,8 +21,8 @@ class MediaQueryPadding extends StatelessWidget {
     return MediaQuery(
       data: parentMediaQuery.copyWith(
         padding: parentMediaQuery.padding.copyWith(
-          top: parentMediaQuery.padding.top + (top ?? 0),
-          bottom: parentMediaQuery.padding.bottom + (bottom ?? 0),
+          top: (addValues ? parentMediaQuery.padding.top : 0) + (top ?? 0),
+          bottom: (addValues ? parentMediaQuery.padding.bottom : 0) + (bottom ?? 0),
         ),
       ),
       child: child,
