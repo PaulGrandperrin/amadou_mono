@@ -46,7 +46,7 @@ final router = GoRouter(
                 routes: [
                   GoRoute(
                     path: ':userId',
-                    parentNavigatorKey: _rootNavigatorKey,
+                    // parentNavigatorKey: _rootNavigatorKey,
                     pageBuilder: (context, state) => MaterialPage(child: ConversationPage(userId: state.pathParameters['userId']!)),
                   ),
                 ],

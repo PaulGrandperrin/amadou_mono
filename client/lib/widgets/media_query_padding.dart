@@ -2,14 +2,14 @@ import 'package:flutter/widgets.dart';
 
 class MediaQueryPadding extends StatelessWidget {
   final Widget child;
-  final double top;
-  final double bottom;
+  final double? top;
+  final double? bottom;
 
   const MediaQueryPadding({
     super.key,
     required this.child,
-    required this.top,
-    required this.bottom
+    this.top,
+    this.bottom
   });
 
   @override
@@ -19,8 +19,8 @@ class MediaQueryPadding extends StatelessWidget {
     return MediaQuery(
       data: parentMediaQuery.copyWith(
         padding: parentMediaQuery.padding.copyWith(
-          top: parentMediaQuery.padding.top + top,
-          bottom: parentMediaQuery.padding.bottom + bottom,
+          top: parentMediaQuery.padding.top + (top ?? 0),
+          bottom: parentMediaQuery.padding.bottom + (bottom ?? 0),
         ),
       ),
       child: child,

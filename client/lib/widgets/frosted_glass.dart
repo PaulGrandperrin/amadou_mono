@@ -51,16 +51,20 @@ class RoundedUpClip extends CustomClipper<Path> {
 class FrostedGlass extends StatelessWidget {
   final Widget? child;
   final Color? color;
-  const FrostedGlass({super.key, this.child, this.color});
+  final EdgeInsetsGeometry? margin;
+  const FrostedGlass({super.key, this.child, this.color, this.margin});
 
   @override
   Widget build(BuildContext context) {
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
-        child: Container(
-          color: color ?? Theme.of(context).colorScheme.primary.withOpacity(opacity),
-          child: child,
+    return Container(
+      margin: margin,
+      child: ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
+          child: Container(
+            color: color ?? Theme.of(context).colorScheme.primary.withOpacity(opacity),
+            child: child,
+          ),
         ),
       ),
     );
@@ -71,17 +75,21 @@ class FrostedGlassRounded extends StatelessWidget {
   final Widget? child;
   final BorderRadius borderRadius;
   final Color? color;
-  const FrostedGlassRounded({super.key, this.child, required this.borderRadius, this.color});
+  final EdgeInsetsGeometry? margin;
+  const FrostedGlassRounded({super.key, this.child, required this.borderRadius, this.color, this.margin});
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: borderRadius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
-        child: Container(
-          color: color ?? Theme.of(context).colorScheme.primary.withOpacity(opacity),
-          child: child,
+    return Container(
+      margin: margin,
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
+          child: Container(
+            color: color ?? Theme.of(context).colorScheme.primary.withOpacity(opacity),
+            child: child,
+          ),
         ),
       ),
     );
@@ -92,17 +100,21 @@ class FrostedGlassRoundedDown extends StatelessWidget {
   final double radius;
   final Widget? child;
   final Color? color;
-  const FrostedGlassRoundedDown({super.key, this.child, required this.radius, this.color});
+  final EdgeInsetsGeometry? margin;
+  const FrostedGlassRoundedDown({super.key, this.child, required this.radius, this.color, this.margin});
 
   @override
   Widget build(BuildContext context) {
-    return ClipPath(
-      clipper: RoundedDownClip(radius: radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
-        child: Container(
-          color: color ?? Theme.of(context).colorScheme.primary.withOpacity(opacity),
-          child: child,
+    return Container(
+      margin: margin,
+      child: ClipPath(
+        clipper: RoundedDownClip(radius: radius),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
+          child: Container(
+            color: color ?? Theme.of(context).colorScheme.primary.withOpacity(opacity),
+            child: child,
+          ),
         ),
       ),
     );
@@ -113,17 +125,21 @@ class FrostedGlassRoundedUp extends StatelessWidget {
   final double radius;
   final Widget? child;
   final Color? color;
-  const FrostedGlassRoundedUp({super.key, this.child, required this.radius, this.color});
+  final EdgeInsetsGeometry? margin;
+  const FrostedGlassRoundedUp({super.key, this.child, required this.radius, this.color, this.margin});
 
   @override
   Widget build(BuildContext context) {
-    return ClipPath(
-      clipper: RoundedUpClip(radius: radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
-        child: Container(
-          color: color ?? Theme.of(context).colorScheme.primary.withOpacity(opacity),
-          child: child,
+    return Container(
+      margin: margin,
+      child: ClipPath(
+        clipper: RoundedUpClip(radius: radius),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
+          child: Container(
+            color: color ?? Theme.of(context).colorScheme.primary.withOpacity(opacity),
+            child: child,
+          ),
         ),
       ),
     );

@@ -36,26 +36,28 @@ class HomePage extends HookConsumerWidget {
           return Stack(
             children: [
               navigationShell,
-              Column( // HACK: fix to avoid visual glitch when using blur: https://github.com/flutter/flutter/issues/110318
-                // TODO: also add vertical lines on the sides of the top and bottom bars
-                // TODO: eventually find a way to render the body beyond the screen edges
-                children: [
-                  Container(height: 12 + MediaQuery.paddingOf(context).top, decoration: const BoxDecoration(
-                    border: Border(
-                      top:   BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
-                      left:  BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
-                      right: BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
-                    )
-                  )),
-                  const Expanded(child: SizedBox.shrink()),
-                  Container(height: 12 - cornerRadius + MediaQuery.paddingOf(context).bottom, decoration: const BoxDecoration(
-                    border: Border(
-                      left:   BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
-                      right:  BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
-                      bottom: BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
-                    )
-                  )),
-                ],
+              IgnorePointer(
+                child: Column( // HACK: fix to avoid visual glitch when using blur: https://github.com/flutter/flutter/issues/110318
+                  // TODO: also add vertical lines on the sides of the top and bottom bars
+                  // TODO: eventually find a way to render the body beyond the screen edges
+                  children: [
+                    Container(height: 12 + MediaQuery.paddingOf(context).top, decoration: const BoxDecoration(
+                      border: Border(
+                        top:   BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
+                        left:  BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
+                        right: BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
+                      )
+                    )),
+                    const Expanded(child: SizedBox.shrink()),
+                    Container(height: 12 + MediaQuery.paddingOf(context).bottom, decoration: const BoxDecoration(
+                      border: Border(
+                        left:   BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
+                        right:  BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
+                        bottom: BorderSide(width: edgeHackWidth, color: Colors.white), // TODO use theme
+                      )
+                    )),
+                  ],
+                ),
               ),
               IgnorePointer(
                 child: Column(
@@ -66,7 +68,7 @@ class HomePage extends HookConsumerWidget {
                     ),
                     const Expanded(child: SizedBox.shrink()),
                     SizedBox(
-                      height: MediaQuery.paddingOf(context).bottom,
+                      height: cornerRadius + MediaQuery.paddingOf(context).bottom,
                       child: const FrostedGlassRoundedUp(radius: cornerRadius),
                     ),
                   ],
@@ -76,39 +78,33 @@ class HomePage extends HookConsumerWidget {
           );
         }
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          // ref.read(counterProvider('a').notifier).increment();
-          counter.value = counter.value + 1;
-          await ref.read(dbProvider).addUser(drift.User(id: "${counter.value}", name: 'Jane Doe ${counter.value}'));
-          await ref.read(conversationsProvider.notifier).add(Conversation(userId: "${counter.value}", messages: []));
-        },
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(height: cornerRadius),
-          NavigationBar(
-            backgroundColor: Colors.transparent,
-            selectedIndex: navigationShell.currentIndex,
-            onDestinationSelected: (int index) => navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex),
-            labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-            destinations: const <NavigationDestination>[
-              NavigationDestination(
-                icon: Icon(Icons.search),
-                label: 'Search',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.chat),
-                label: 'Conversations',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.settings),
-                label: 'Settings',
-              ),
-            ],
+      // floatingActionButton: FloatingActionButton(
+      //   onPressed: () async {
+      //     // ref.read(counterProvider('a').notifier).increment();
+      //     counter.value = counter.value + 1;
+      //     await ref.read(dbProvider).addUser(drift.User(id: "${counter.value}", name: 'Jane Doe ${counter.value}'));
+      //     await ref.read(conversationsProvider.notifier).add(Conversation(userId: "${counter.value}", messages: []));
+      //   },
+      //   tooltip: 'Increment',
+      //   child: const Icon(Icons.add),
+      // ),
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: Colors.transparent,
+        selectedIndex: navigationShell.currentIndex,
+        onDestinationSelected: (int index) => navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex),
+        labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+        destinations: const <NavigationDestination>[
+          NavigationDestination(
+            icon: Icon(Icons.search),
+            label: 'Search',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.chat),
+            label: 'Conversations',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.settings),
+            label: 'Settings',
           ),
         ],
       ),
