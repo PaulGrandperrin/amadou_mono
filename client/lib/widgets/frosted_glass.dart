@@ -7,6 +7,17 @@ const double sigmaY = 32;
 const double opacity = 0.1;
 const TileMode tileMode = TileMode.clamp;
 
+Decoration defaultDecoration(BuildContext context) => BoxDecoration(
+  gradient: LinearGradient(
+    begin: Alignment.centerLeft,
+    end: Alignment.centerRight,
+    colors: [
+      Theme.of(context).colorScheme.primary.withOpacity(opacity),
+      Theme.of(context).colorScheme.secondary.withOpacity(opacity),
+    ],
+  ),
+);
+
 class RoundedDownClip extends CustomClipper<Path> {
   final double radius;
 
@@ -50,9 +61,14 @@ class RoundedUpClip extends CustomClipper<Path> {
 
 class FrostedGlass extends StatelessWidget {
   final Widget? child;
-  final Color? color;
   final EdgeInsetsGeometry? margin;
-  const FrostedGlass({super.key, this.child, this.color, this.margin});
+  final Decoration? decoration;
+  const FrostedGlass({
+    super.key,
+    this.child,
+    this.margin,
+    this.decoration,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +78,7 @@ class FrostedGlass extends StatelessWidget {
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
           child: Container(
-            color: color ?? Theme.of(context).colorScheme.primary.withOpacity(opacity),
+            decoration: decoration ?? defaultDecoration(context),
             child: child,
           ),
         ),
@@ -74,9 +90,15 @@ class FrostedGlass extends StatelessWidget {
 class FrostedGlassRounded extends StatelessWidget {
   final Widget? child;
   final BorderRadius borderRadius;
-  final Color? color;
   final EdgeInsetsGeometry? margin;
-  const FrostedGlassRounded({super.key, this.child, required this.borderRadius, this.color, this.margin});
+  final Decoration? decoration;
+  const FrostedGlassRounded({
+    super.key,
+    this.child,
+    required this.borderRadius,
+    this.margin,
+    this.decoration
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +109,7 @@ class FrostedGlassRounded extends StatelessWidget {
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
           child: Container(
-            color: color ?? Theme.of(context).colorScheme.primary.withOpacity(opacity),
+            decoration: decoration ?? defaultDecoration(context),
             child: child,
           ),
         ),
@@ -99,9 +121,15 @@ class FrostedGlassRounded extends StatelessWidget {
 class FrostedGlassRoundedDown extends StatelessWidget {
   final double radius;
   final Widget? child;
-  final Color? color;
   final EdgeInsetsGeometry? margin;
-  const FrostedGlassRoundedDown({super.key, this.child, required this.radius, this.color, this.margin});
+  final Decoration? decoration;
+  const FrostedGlassRoundedDown({
+    super.key,
+    this.child,
+    required this.radius,
+    this.margin,
+    this.decoration
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -112,7 +140,7 @@ class FrostedGlassRoundedDown extends StatelessWidget {
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
           child: Container(
-            color: color ?? Theme.of(context).colorScheme.primary.withOpacity(opacity),
+            decoration: decoration ?? defaultDecoration(context),
             child: child,
           ),
         ),
@@ -124,9 +152,15 @@ class FrostedGlassRoundedDown extends StatelessWidget {
 class FrostedGlassRoundedUp extends StatelessWidget {
   final double radius;
   final Widget? child;
-  final Color? color;
   final EdgeInsetsGeometry? margin;
-  const FrostedGlassRoundedUp({super.key, this.child, required this.radius, this.color, this.margin});
+  final Decoration? decoration;
+  const FrostedGlassRoundedUp({
+    super.key,
+    this.child,
+    required this.radius,
+    this.margin,
+    this.decoration
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -137,7 +171,7 @@ class FrostedGlassRoundedUp extends StatelessWidget {
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
           child: Container(
-            color: color ?? Theme.of(context).colorScheme.primary.withOpacity(opacity),
+            decoration: decoration ?? defaultDecoration(context),
             child: child,
           ),
         ),

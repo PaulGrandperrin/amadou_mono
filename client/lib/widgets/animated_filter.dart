@@ -106,7 +106,9 @@ class AnimatedFilter extends HookWidget {
                 children: [
                   FrostedGlassRounded(
                     borderRadius: BorderRadius.circular(radius),
-                    color: Colors.transparent,
+                    decoration: BoxDecoration(
+                      color: Colors.transparent,
+                    ),
                   ),
                   Container(
                     decoration: BoxDecoration(
