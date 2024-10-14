@@ -114,7 +114,7 @@ class ConversationListWidget extends HookConsumerWidget {
             onTap: () {
               GoRouter.of(context).go('/conversation/${conv.item1.userId}');
             },
-            onLongPress: () {},
+            // onLongPress: () {},
           ),
         ),
       ),
