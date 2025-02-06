@@ -24,6 +24,9 @@ class ConversationPage extends HookConsumerWidget {
     var textFieldHeight = useState(48.0);
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
+      extendBody: true,
+      resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
           TweenAnimationBuilder(
