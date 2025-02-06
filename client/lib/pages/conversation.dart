@@ -34,6 +34,7 @@ class ConversationPage extends HookConsumerWidget {
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeInOutCubic,
             builder: (context, value, child) => MediaQueryPadding(
+              top: padding + MediaQuery.paddingOf(context).top,
               bottom: value + padding * 2 + max(MediaQuery.viewInsetsOf(context).bottom, MediaQuery.paddingOf(context).bottom),
               child: child!,
             ),
