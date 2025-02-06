@@ -1,3 +1,4 @@
+import 'package:amadou/src/rust/api/simple.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -8,7 +9,7 @@ class SettingsWidget extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return const Center(
+    return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
@@ -16,6 +17,7 @@ class SettingsWidget extends HookConsumerWidget {
           CounterWidget(name: "b"),
           CounterWidget(name: "c"),
           CounterWidget(name: "c"),
+          Text(greet(name: "Paul")),
         ],
       ),
     );
