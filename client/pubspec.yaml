@@ -30,6 +30,9 @@ dependencies:
   morphing_text: 
     git:
       url: https://github.com/PaulGrandperrin/morphing_text.git
+  rust_lib_amadou:
+    path: rust_builder
+  flutter_rust_bridge: 2.7.1
 
 dev_dependencies:
   flutter_test:
@@ -42,6 +45,8 @@ dev_dependencies:
   drift_dev: ^2.19.0
   freezed: ^2.5.2
   json_serializable: ^6.8.0
+  integration_test:
+    sdk: flutter
 
 flutter:
   uses-material-design: true

@@ -20,6 +20,10 @@
       url = "github:hercules-ci/flake-parts";
       inputs.nixpkgs-lib.follows = "nixpkgs";
     };
+    fenix = {
+      url = "github:nix-community/fenix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = inputs @ {nixpkgs, flake-parts, ...}: flake-parts.lib.mkFlake { inherit inputs; } {
@@ -40,14 +44,16 @@
 
       devenv.shells.default = let
         androidSdk = ((pkgs.androidenv.override {licenseAccepted = true;}).composeAndroidPackages {
-          platformVersions = [ "32" "33" "34" ]; # flutter 3.22 needs 34, drift needs 32, vibration needs 33
-          buildToolsVersions = ["30.0.3"]; # aapt2, apksigner.. flutter needs this version
+          platformVersions = [ "32" "33" "34" "35"]; # flutter 3.27 needs 35, drift needs 32, vibration needs 33, integration tests need 34
+          buildToolsVersions = ["33.0.1"]; # aapt2, apksigner.. flutter needs this version
           #platformToolsVersion = "33.0.3";
           abiVersions = [ "x86_64" ]; # for emulator
           includeEmulator = true;
           includeSystemImages = true; # for emulator
           systemImageTypes = [ "google_apis_playstore" ]; # only install version with playstore
           useGoogleAPIs = true; # for emulator
+          includeNDK = true; # for flutter_rust_bridge
+          ndkVersions = [ "26.1.10909125" ]; # for flutter_rust_bridge
           extraLicenses = [
             "android-googletv-license"
             "android-sdk-arm-dbt-license"
@@ -83,6 +89,10 @@
           #google-chrome
           
           androidSdk
+
+          flutter_rust_bridge_codegen
+          wasm-pack # required by flutter_rust_bridge on web
+          rustup # required by cargokit, used by flutter_rust_brigdge: https://github.com/irondash/cargokit/issues/86
         ];
 
         languages = {
@@ -93,6 +103,12 @@
             jdk.package = pkgs.jdk17;
           };
           #dart.enable = true;
+          rust = {
+            enable = true;
+            channel = "nightly"; # required by flutter_rust_bridge when building for the web
+            components = [ "rustc" "cargo" "clippy" "rustfmt" "rust-analyzer" "rust-src" ];
+            targets = [ "wasm32-unknown-unknown" "aarch64-linux-android" "i686-linux-android" "x86_64-linux-android" ];
+          };
         };
 
         #  Stable SDK paths:
@@ -118,6 +134,14 @@
           #export FLUTTER_ROOT=$HOME/Repos/flutter
           #export DART_ROOT=$HOME/Repos/flutter/bin/cache/dart-sdk
           #export PATH=$FLUTTER_ROOT/bin:$PATH
+
+          # fix running on linux with native library (flutter_rust_bridge), see https://github.com/fzyzcjy/flutter_rust_bridge/issues/2527#issuecomment-2639428587
+          LD_LIBRARY_PATH=$(pwd)/build/linux/x64/debug/bundle/lib/:$LD_LIBRARY_PATH
+
+          # As crazy as it sounds, "flutter config" creates this generic looking file in the general user files!
+          # It can contain outdated paths to SDKs and then good luck understanding why your project doesn't pick up the correct one!
+          # Remove this insanity
+          rm -f $HOME/.config/settings
         '';
 
         env = rec {
