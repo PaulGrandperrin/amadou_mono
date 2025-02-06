@@ -136,7 +136,7 @@
           #export PATH=$FLUTTER_ROOT/bin:$PATH
 
           # fix running on linux with native library (flutter_rust_bridge), see https://github.com/fzyzcjy/flutter_rust_bridge/issues/2527#issuecomment-2639428587
-          LD_LIBRARY_PATH=$(pwd)/build/linux/x64/debug/bundle/lib/:$LD_LIBRARY_PATH
+          LD_LIBRARY_PATH=\$ORIGIN/lib/:$LD_LIBRARY_PATH
 
           # As crazy as it sounds, "flutter config" creates this generic looking file in the general user files!
           # It can contain outdated paths to SDKs and then good luck understanding why your project doesn't pick up the correct one!
