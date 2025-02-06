@@ -125,6 +125,8 @@
 
         #  /home/paulg/.config/tool_state ?
 
+        # avdmanager create avd --device pixel_8_pro --name flutter_emulator --package 'system-images;android-35;google_apis_playstore_ps16k;x86_64'
+
         enterShell = ''
           export ANDROID_USER_HOME=$HOME/.android # /!\ some tools are extra retarded and use "$HOME/.config/.android" -_-
           export ANDROID_EMULATOR_HOME=$ANDROID_USER_HOME
