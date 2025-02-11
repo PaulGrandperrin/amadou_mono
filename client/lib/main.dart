@@ -29,21 +29,21 @@ Future<void> main() async {
 
   WidgetsFlutterBinding.ensureInitialized();
 
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent, // extremely short lived effect on Android 15, reverts to transparent
-      statusBarIconBrightness: Brightness.light, // extremely short lived effect on Android 15, reverts to light
-      statusBarBrightness: Brightness.dark, // no effects on Android 15
-      systemStatusBarContrastEnforced: false,
+  // SystemChrome.setSystemUIOverlayStyle(
+  //   const SystemUiOverlayStyle(
+  //     statusBarColor: Colors.transparent, // extremely short lived effect on Android 15, reverts to transparent
+  //     statusBarIconBrightness: Brightness.light, // extremely short lived effect on Android 15, reverts to light
+  //     statusBarBrightness: Brightness.dark, // no effects on Android 15
+  //     systemStatusBarContrastEnforced: false,
 
-      systemNavigationBarColor: Colors.transparent,
-      systemNavigationBarIconBrightness: Brightness.light, // no effects on Android 15
-      systemNavigationBarDividerColor: Colors.red, // no effects on Android 15
-      systemNavigationBarContrastEnforced: false,
-    ),
-  );
+  //     systemNavigationBarColor: Colors.transparent,
+  //     systemNavigationBarIconBrightness: Brightness.light, // no effects on Android 15
+  //     systemNavigationBarDividerColor: Colors.red, // no effects on Android 15
+  //     systemNavigationBarContrastEnforced: false,
+  //   ),
+  // );
 
-  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  // SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   runApp(
     const ProviderScope(
