@@ -34,6 +34,14 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 /build/
+# provider / riverpod
+*.g.dart
+# freezed
+*.freezed.dart
+# rust binding file for dart
+/rust/src/frb_generated.rs
+# dart binding files for rust
+/lib/src/rust/
 
 # Symbolication related
 app.*.symbols
