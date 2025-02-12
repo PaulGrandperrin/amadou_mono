@@ -1,4 +1,4 @@
-import 'package:amadou/src/rust/api/simple.dart';
+import 'package:amadou/src/rust/api.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -17,7 +17,17 @@ class SettingsWidget extends HookConsumerWidget {
           CounterWidget(name: "b"),
           CounterWidget(name: "c"),
           CounterWidget(name: "c"),
-          Text(greet(name: "Paul")),
+          Text(greetSync(name: "Paul")),
+          FutureBuilder(
+            future: greetAsyncRemote(name: "Paul"),
+            builder: (context, snapshot) {
+              if (snapshot.hasData) {
+                return Text(snapshot.data!);
+              } else {
+                return const CircularProgressIndicator();
+              }
+            },
+          ),
         ],
       ),
     );
