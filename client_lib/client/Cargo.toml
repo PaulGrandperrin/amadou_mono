@@ -1,0 +1,43 @@
+[package]
+name = "amadou_common_client"
+version = "0.1.0"
+edition = "2021"
+default-run = "cli"
+
+[features]
+default = ["cli"]
+cli = [
+  "rustyline",
+  "color-eyre",
+  "tracing",
+  "tracing-error",
+  "tracing-subscriber",
+  "tokio",
+  "console-subscriber",
+  "reqwest/http2",
+  "reqwest/rustls-tls-webpki-roots",
+]
+
+[dependencies]
+amadou_common_api = { path = "../api" }
+eyre = "0.6"
+reqwest = { version = "0.12", default-features = false }
+borsh = "1"
+
+# cli only
+rustyline = { version = "15", optional = true }
+color-eyre = { version = "0.6", optional = true }
+tracing = { version = "0.1", optional = true }
+tracing-error = { version = "0.2", optional = true }
+tracing-subscriber = { version = "0.3", optional = true, features = [ "env-filter" ]}
+tokio = { version = "1", optional = true }
+
+[target.'cfg(tokio_unstable)'.dependencies] # enabled in .cargo/config.toml
+console-subscriber = { version = "0.4", optional = true}
+
+[[bin]]
+name = "cli"
+required-features = ["cli"]
+
+[lints.rust]
+  unexpected_cfgs = { level = "warn", check-cfg = ['cfg(tokio_unstable)'] }
