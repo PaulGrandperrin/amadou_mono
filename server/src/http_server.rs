@@ -1,0 +1,42 @@
+use std::{sync::Arc, time::Duration};
+
+use color_eyre::eyre::{self};
+use poem::{handler, listener::TcpListener, middleware::Cors, post, web::Data, EndpointExt, Route};
+use tokio::signal::unix::SignalKind;
+
+use crate::core::Core;
+
+#[handler]
+async fn api_endpoint(core: Data<&Arc<Core>>, body: Vec<u8>) -> poem::Result<Vec<u8>> {
+  // TODO log errors
+  core.api_dispatcher(&body).await
+    .map_err(|_| poem::Error::from_status(poem::http::StatusCode::INTERNAL_SERVER_ERROR))
+}
+
+pub async fn http_server(core: Arc<Core>, port: u16) -> eyre::Result<()> {
+  let app = Route::new()
+    .at("/api", post(api_endpoint))
+    .with(poem::middleware::Tracing)
+    //.with(poem::middleware::OpenTelemetryTracing::new(opentelemetry::global::tracer("apiserver")))
+    .data(core);
+
+  #[cfg(debug_assertions)]
+  let app = app.with(
+    Cors::new() //.allow_origin(format!("http://localhost:{}", port)).
+  );
+
+  poem::Server::new(TcpListener::bind(format!("0.0.0.0:{}", port)))
+    .run_with_graceful_shutdown(
+      app,
+      async move {
+        // let _ = tokio::signal::ctrl_c().await; // SIGINT, we actually don't want this in an interactive context
+        // equivalent code for SIGTERM used by systemd:
+        if let Ok(mut signal) = tokio::signal::unix::signal(SignalKind::terminate()) {
+          signal.recv().await;
+        } 
+      },
+      Some(Duration::from_secs(10)),
+    ).await?;
+
+  Ok(())
+}
