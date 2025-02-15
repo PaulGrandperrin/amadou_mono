@@ -32,14 +32,25 @@ fn setup_logger() -> eyre::Result<()> {
         .add_directive("trace".parse()?)
     );
   
-  let r = Registry::default()
+  let subscriber = Registry::default()
     .with(ErrorLayer::default())
     .with(format_layer);
 
   #[cfg(tokio_unstable)]
   let r = r.with(console_subscriber::spawn());
   
-  r.init();
+  subscriber.init();
+
+  // set up a panic hook that logs panics to the tracing subscriber
+  std::panic::set_hook(Box::new(tracing_panic::panic_hook));
+
+  // NOTE: adds this hook instead of replacing the current one
+  // let prev_hook = std::panic::take_hook();
+  // std::panic::set_hook(Box::new(move |panic_info| {
+  //   tracing_panic::panic_hook(panic_info);
+  //   prev_hook(panic_info);
+  // }));
+
   Ok(())
 }
 

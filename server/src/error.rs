@@ -69,13 +69,7 @@ impl<T, E: Into<EyreError>> ResultExt<T> for StdResult<T, E> {
 impl <E: Into<EyreError>> From<E> for ServerError
 {
   fn from(e: E) -> Self {
-    ServerError {
-      rpc_error: RpcError {
-        message: None,
-        action: ErrorAction::None,
-      },
-      unexpected_error: Some(e.into()),
-    }
+    ServerError::new().with_unexp_err(e.into())
   }
 }
 
