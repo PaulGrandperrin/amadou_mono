@@ -13,7 +13,8 @@
 
 mod http_server;
 mod core;
-mod api;
+mod rpc;
+mod error;
 
 use core::Core;
 use std::sync::Arc;
@@ -22,9 +23,8 @@ use color_eyre::eyre;
 use tracing_error::ErrorLayer;
 use tracing_subscriber::{fmt::format::FmtSpan, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter, Layer, Registry};
 
-fn main() -> eyre::Result<()> {
-  color_eyre::install()?;
 
+fn setup_logger() -> eyre::Result<()> {
   let format_layer = tracing_subscriber::fmt::layer()
     .with_span_events(FmtSpan::NONE)
     .with_filter(
@@ -40,6 +40,13 @@ fn main() -> eyre::Result<()> {
   let r = r.with(console_subscriber::spawn());
   
   r.init();
+  Ok(())
+}
+
+fn main() -> eyre::Result<()> {
+  color_eyre::install()?;
+  setup_logger()?;
+
 
   let core = Arc::new(Core);
 
