@@ -14,7 +14,7 @@ async fn api_endpoint(core: Data<&Arc<Core>>, body: Vec<u8>) -> Vec<u8> {
 
 pub async fn http_server(core: Arc<Core>, port: u16) -> eyre::Result<()> {
   let app = Route::new()
-    .at("/api/v1", post(api_endpoint))
+    .at(amadou_common_api::HTTP_PATH, post(api_endpoint))
     .with(poem::middleware::Tracing)
     //.with(poem::middleware::OpenTelemetryTracing::new(opentelemetry::global::tracer("apiserver")))
     .data(core);
