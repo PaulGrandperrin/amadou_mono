@@ -1,33 +1,72 @@
 use borsh::{BorshDeserialize, BorshSerialize};
+use std::fmt::{Debug, Display};
+use nestify::nest;
+use std::error::Error as StdError;
 
-pub trait ApiTrait: BorshDeserialize{
-    const DISPLAY_NAME: &'static str;
-    type Ret: BorshSerialize + BorshDeserialize;
-    fn into_call(self) -> Api;
+pub const HTTP_PATH: &str = "api/v1";
+
+pub trait RpcTrait: Debug + BorshDeserialize{
+  // const DISPLAY_NAME: &'static str;
+  type Ret: BorshSerialize + BorshDeserialize;
+  fn into_enum(self) -> RpcEnum;
 }
 
-// ---
-
-#[derive(BorshSerialize, BorshDeserialize, Debug)]
-pub enum Api {
-    Greet(Greet),
+// --- Request type ---
+nest!{
+  #[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]*
+  pub struct Request {
+    pub rpc: pub enum RpcEnum {
+      Greet(pub struct Greet {
+        pub name: String,
+      }),
+    },
+    pub client_version: String, // TODO split into platform, api support and build
+  }
 }
 
-// ---
-
-#[derive(BorshSerialize, BorshDeserialize, Debug)]
-pub struct Greet {
-    pub name: String,
+// --- Reponse type ---
+nest!{
+  #[derive(BorshSerialize, BorshDeserialize, Debug)]*
+  pub struct Response<RpcRet> {
+    pub rpc_result: Result<
+      RpcRet,
+      pub struct RpcError {
+        pub message: Option<String>,
+        pub action: pub enum ErrorAction {
+          None,
+          UpgradeClient,
+          GoHomePage,
+          Logout,
+          DeleteCache,
+          DeleteCacheAndData,
+          RestartApp,
+          ResetAll, // Logout + DeleteCacheAndData + RestartApp
+        },
+      },
+    >,
+  }
 }
 
+impl Display for RpcError {
+  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    write!(f, "RpcError with action {:?}", self.action)?;
+    if let Some(ref message) = self.message {
+      write!(f, " and message {}", message)?;
+    }
+    Ok(())
+  }
+}
+
+impl StdError for RpcError {}
+
+// --- RPC return types ---
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
 pub struct GreetRet {
     pub message: String,
 }
 
-impl ApiTrait for Greet {
-    const DISPLAY_NAME: &'static str = "Greet";
+impl RpcTrait for Greet {
     type Ret = GreetRet;
-    fn into_call(self) -> Api {Api::Greet(self)}
+    fn into_enum(self) -> RpcEnum {RpcEnum::Greet(self)}
 }

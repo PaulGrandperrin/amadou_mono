@@ -1,4 +1,5 @@
-use amadou_common_client::Client;
+use amadou_common_api::Greet;
+use amadou_common_client::api_client::ApiClient;
 use rustyline::{error::ReadlineError, DefaultEditor};
 use tracing::{info, error};
 use tracing_error::ErrorLayer;
@@ -29,7 +30,7 @@ fn main() -> eyre::Result<()> {
 
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     
-    let client = Client::new("localhost", 8080);
+    let client = ApiClient::new("localhost", 8080);
 
     let mut rl = DefaultEditor::new()?;
     if rl.load_history("history.txt").is_err() {
@@ -42,7 +43,11 @@ fn main() -> eyre::Result<()> {
             Ok(line) => {
                 rl.add_history_entry(line.as_str())?;
                 let f = async { match *line.split_ascii_whitespace().collect::<Vec<_>>().as_slice() {
-                    ["greet", name] => client.greet(name).await,
+                    ["greet", name] => {
+                      client.call(Greet {name: name.to_owned() })
+                        .await
+                        // .and_then(|r| r.map_err(|e| eyre::eyre!("rpc error: {:?}", e)))
+                    },
                     // ["signup", username, password] => client.signup(username, password).await.map(|e| format!("{:?}", e)),
                     // ["login", username, password] => client.login(username, password, false, false).await.map(|e| format!("{:?}", e)),
                     // ["login_uber", username, password] => client.login(username, password, true, false).await.map(|e| format!("{:?}", e)),
@@ -59,11 +64,11 @@ fn main() -> eyre::Result<()> {
                     // },
                     // ["unset_totp"] => client.unset_totp().await.map(|e| format!("{:?}", e)),
                     // ["check_totp", uri, input] => common::crypto::totp::check_totp (uri, input).map(|e| format!("{:?}", e)),
-                    _ => Err(eyre::eyre!("invalid command")),
+                    _ => Err(eyre::eyre!("invalid command").into()),
                 }};
                 match rt.block_on(f) {
-                    Ok(o) => info!("{}", o),
-                    Err(e) => error!("{:?}", e),
+                    Ok(o) => info!("{:?}", o),
+                    Err(e) => error!("Call error {}", e),
                 }
             },
             Err(ReadlineError::Interrupted) => {

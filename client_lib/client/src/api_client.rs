@@ -1,0 +1,48 @@
+use amadou_common_api::{Request, Response, RpcTrait};
+use tracing::error;
+pub use amadou_common_api::HTTP_PATH;
+
+use crate::api_error::{ApiError, ApiResult};
+
+#[derive(Debug)]
+pub struct ApiClient {
+  reqwest_client: reqwest::Client,
+  url: String,
+}
+
+impl ApiClient {
+  pub fn new(host: &str, port: u16) -> Self {
+    Self {
+      reqwest_client: reqwest::Client::new(),
+      url: format!("http://{host}:{port}/{HTTP_PATH}"),
+    }
+  }
+
+  pub async fn call<T: RpcTrait>(&self, c: T) -> ApiResult<T::Ret> {
+    let req = Request {
+      rpc: c.into_enum(),
+      client_version: "0.0.0".to_owned(),
+    };
+    let body = borsh::to_vec(&req)?;
+
+    let mut retry = 1;
+    let res = loop {
+      match self.reqwest_client
+        .post(&self.url)
+        .body(body.clone())
+        .send()
+        .await {
+          Err(e) if e.is_request() && retry != 0 => {
+            error!("request failed: {:#}", e);
+            retry -= 1;
+          },
+          e => break e,
+        }
+    }?;
+    
+    // TODO handle 404 and similar
+    let body = res.bytes().await?;
+    let ret: Response<T::Ret> = borsh::from_slice(&body)?;
+    ret.rpc_result.map_err(ApiError::from_rpc_err)
+  }
+}
