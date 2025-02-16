@@ -10,7 +10,7 @@ impl RpcImpl for Greet {
     // panic!("Greet panic");
     // return Err(ServerError::new().with_msg("Greet not implemented"));
     // tokio::fs::File::open("/nonexistant").await?;
-    tokio::fs::File::open("/nonexistant").await.with_msg("File not found")?;
+    // tokio::fs::File::open("/nonexistant").await.with_msg("File not found")?;
     Ok(GreetRet {
       message: format!("Hello, {}!", self.name),
     })

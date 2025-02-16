@@ -54,7 +54,6 @@ impl<T, E: Into<EyreError>> ResultExt<T> for StdResult<T, E> {
 
 // impl Display for Error {
 //   fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-//     // write!(f, "Error: {:?}, Source: {:?}", self.rpc_error, self.unexpected_source)
 //     if let Some(ref e) = self.unexpected_source {
 //       write!(f, "Error: {:?}, Source: {:?}", self.rpc_error, e)
 //     } else {
