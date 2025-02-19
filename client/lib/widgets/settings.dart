@@ -18,22 +18,20 @@ class SettingsWidget extends HookConsumerWidget {
           CounterWidget(name: "b"),
           CounterWidget(name: "c"),
           CounterWidget(name: "c"),
-          Text(greetSync(name: "Paul")),
           FutureBuilder(
-            future: () async { return await greetAsyncRemote(name: "Paul");}(),
+            future: () async {
+              final c = FfiApiClient(host: "10.42.0.4", port: 8080);
+              return await c.greet(name: "Paul");
+            }(),
             builder: (context, snapshot) {
               if (snapshot.hasData) {
                 final data = snapshot.data!;
-                // return switch (data) {
-                //   MyResult_Ok(:final field0) => Text(field0.message),
-                //   MyResult_Err(:final field0) => Text((field0.message ?? 'Error without message') + ', action: ${field0.action}'),
-                // };
                 return Text(data.message);
               } else if (snapshot.hasError) {
                 final e = snapshot.error;
                   switch (e) {
                     case RpcError():
-                      return Text('${e.message ?? 'Error without message'}, action: ${e.action}');
+                      return Text('message: ${e.message ?? '-'}, action: ${e.action}');
                     default:
                       return Text(e.toString());
                   }
