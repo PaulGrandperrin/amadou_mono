@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:logging/logging.dart';
-import 'package:amadou/src/rust/frb_generated.dart';
+import 'package:amadou/rust_ffi/frb_generated.dart';
 
 import 'widgets/app.dart';
 

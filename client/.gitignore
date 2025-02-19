@@ -41,7 +41,7 @@ migrate_working_dir/
 # rust binding file for dart
 /rust/src/frb_generated.rs
 # dart binding files for rust
-/lib/src/rust/
+/lib/rust_ffi/
 
 # Symbolication related
 app.*.symbols
