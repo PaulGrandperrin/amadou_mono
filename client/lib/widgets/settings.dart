@@ -1,4 +1,4 @@
-import 'package:amadou/rust_ffi/ffi.dart';
+import 'package:amadou/providers/rust_client.dart';
 import 'package:amadou/rust_ffi/third_party/amadou_common_api.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -20,13 +20,13 @@ class SettingsWidget extends HookConsumerWidget {
           CounterWidget(name: "c"),
           FutureBuilder(
             future: () async {
-              final c = FfiApiClient(host: "10.42.0.4", port: 8080);
+              final c = ref.watch(ffiApiClientProvider);
               return await c.greet(name: "Paul");
             }(),
             builder: (context, snapshot) {
               if (snapshot.hasData) {
                 final data = snapshot.data!;
-                return Text(data.message);
+                return Text(data);
               } else if (snapshot.hasError) {
                 final e = snapshot.error;
                   switch (e) {

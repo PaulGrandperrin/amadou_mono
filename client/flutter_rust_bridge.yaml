@@ -2,3 +2,4 @@ rust_input: crate::ffi,amadou_common_api # amadou_common_client makes FRB genera
 rust_root: rust/
 dart_output: lib/rust_ffi
 enable_lifetime: true # experimental feature
+stop_on_error: true

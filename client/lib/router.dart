@@ -11,7 +11,7 @@ import 'widgets/settings.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 
-final router = GoRouter(
+final router = GoRouter( // alternatives are auto_route and beamer
     onException: (context, state, router) => router.go('/search'), // TODO show error page ?
     
     navigatorKey: _rootNavigatorKey,
