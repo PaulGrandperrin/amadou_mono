@@ -7,11 +7,11 @@
   };
 
   inputs = {
-    #nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    nixpkgs.url = "github:cachix/devenv-nixpkgs/rolling";
+    nixpkgs = "nixpkgs";
+    nixos-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     android-nixpkgs = {
       url = "github:tadfisher/android-nixpkgs/stable";
-      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs.follows = "nixos-unstable";
     };
     devenv = {
       url = "github:cachix/devenv";
@@ -19,23 +19,31 @@
     };
     flake-parts = {
       url = "github:hercules-ci/flake-parts";
-      inputs.nixpkgs-lib.follows = "nixpkgs";
+      inputs.nixpkgs-lib.follows = "nixos-unstable";
     };
     fenix = {
       url = "github:nix-community/fenix";
-      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs.follows = "nixos-unstable";
     };
   };
 
-  outputs = inputs @ {nixpkgs, flake-parts, ...}: flake-parts.lib.mkFlake { inherit inputs; } {
+  outputs = inputs @ {nixpkgs, nixos-unstable, flake-parts, ...}: flake-parts.lib.mkFlake { inherit inputs; } {
     imports = [
       inputs.devenv.flakeModule
     ];
-    systems = nixpkgs.lib.systems.flakeExposed;
+    systems = nixos-unstable.lib.systems.flakeExposed;
 
-    perSystem = {system, pkgs, ...}: {
+    perSystem = {system, pkgs, pkgs-sys, ...}: {
       # override pkgs to allow unfree and android_sdk
-      _module.args.pkgs = import nixpkgs {
+      _module.args.pkgs = import nixos-unstable {
+        inherit system;
+        config = {
+          android_sdk.accept_license = true;
+          allowUnfree = true;
+        };
+      };
+
+      _module.args.pkgs-sys = import nixpkgs {
         inherit system;
         config = {
           android_sdk.accept_license = true;
@@ -81,7 +89,9 @@
         #]);
         #androidSdkSubPath="share/android-sdk";
 
-      in {pkgs, config, ...}:{
+        };
+
+      in {
         packages = with pkgs; [
           #androidStudioPackages.stable
           flutter
@@ -145,6 +155,10 @@
           # It can contain outdated paths to SDKs and then good luck understanding why your project doesn't pick up the correct one!
           # Remove this insanity
           rm -f $HOME/.config/settings
+
+          # Also remove some other crazy files persisting SDK paths
+          rm -rf $HOME/.dartServer
+          rm $DEVENV_ROOT/android/local.properties
         '';
 
         env = rec {
@@ -156,7 +170,7 @@
           DART_ROOT = "${pkgs.flutter}/bin/cache/dart-sdk";
 
           QT_QPA_PLATFORM = "wayland;xcb"; # emulator related: try using wayland, otherwise fall back to X.
-          CHROME_EXECUTABLE = "${pkgs.google-chrome}/bin/google-chrome-stable";
+          CHROME_EXECUTABLE = "${pkgs-sys.google-chrome}/bin/google-chrome-stable";
           LD_LIBRARY_PATH = "${pkgs.lib.makeLibraryPath [pkgs.vulkan-loader pkgs.libGL]}"; # emulator related: vulkan-loader and libGL shared libs are necessary for hardware decoding
         };
       };
