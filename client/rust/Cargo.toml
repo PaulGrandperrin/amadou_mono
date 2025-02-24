@@ -7,7 +7,7 @@ edition = "2021"
 crate-type = ["cdylib", "staticlib"]
 
 [dependencies]
-flutter_rust_bridge = "=2.7.1"
+flutter_rust_bridge = "=2.8.0"
 amadou_common_client = { path = "../../common/client", default-features = false }
 amadou_common_api = { path = "../../common/api", default-features = false }
 
