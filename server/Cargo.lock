@@ -35,7 +35,7 @@ dependencies = [
 [[package]]
 name = "amadou_api"
 version = "0.1.0"
-source = "git+ssh://git@github.com/PaulGrandperrin/amadou_api.git#56177449a717166be9d636f7fce133a5446581d0"
+source = "git+ssh://git@github.com/PaulGrandperrin/amadou_api.git#f3c4ae7621ad0c6becfaeca600c05efb507258ac"
 dependencies = [
  "borsh",
  "nestify",
