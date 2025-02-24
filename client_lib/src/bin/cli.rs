@@ -1,5 +1,5 @@
-use amadou_common_api::Greet;
-use amadou_common_client::api_client::ApiClient;
+use amadou_api::Greet;
+use amadou_client_lib::api_client::ApiClient;
 use rustyline::{error::ReadlineError, DefaultEditor};
 use tracing::{info, error};
 use tracing_error::ErrorLayer;

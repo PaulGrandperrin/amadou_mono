@@ -1,8 +1,10 @@
-use amadou_common_api::{Request, Response, RpcTrait};
+use amadou_api::{Request, Response, RpcTrait};
 use tracing::error;
-pub use amadou_common_api::HTTP_PATH;
+//pub use amadou_common_api::HTTP_PATH; // TODO add again when fix
 
 use crate::api_error::{ApiError, ApiResult};
+
+const HTTP_PATH: &str = "api/v1"; // TODO remove when fix
 
 #[derive(Debug)]
 pub struct ApiClient {
@@ -14,7 +16,7 @@ impl ApiClient {
   pub fn new(host: &str, port: u16) -> Self {
     Self {
       reqwest_client: reqwest::Client::new(),
-      url: format!("http://{host}:{port}/{HTTP_PATH}"),
+      url: format!("https://{host}:{port}/{HTTP_PATH}"),
     }
   }
 
