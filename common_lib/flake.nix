@@ -43,6 +43,10 @@
             components = [ "rustc" "cargo" "clippy" "rustfmt" "rust-analyzer" "rust-src" "rustc-codegen-cranelift-preview"];
           };
         };
+
+        enterShell = ''
+          export RUSTFLAGS="$RUSTFLAGS -Z threads=8 --cfg tokio_unstable" # not in env option to not replace existing flags
+        '';
       };
     };
   };
