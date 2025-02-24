@@ -1,5 +1,5 @@
 import 'package:amadou/providers/rust_client.dart';
-import 'package:amadou/rust_ffi/third_party/amadou_common_api.dart';
+import 'package:amadou/rust_ffi/third_party/amadou_api.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 

@@ -8,8 +8,8 @@ crate-type = ["cdylib", "staticlib"]
 
 [dependencies]
 flutter_rust_bridge = "=2.8.0"
-amadou_common_client = { path = "../../common/client", default-features = false }
-amadou_common_api = { path = "../../common/api", default-features = false }
+amadou_client_lib = { path = "../../client_lib", default-features = false }
+amadou_api = { path = "../../api", default-features = false }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

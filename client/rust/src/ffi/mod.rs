@@ -1,5 +1,5 @@
-use amadou_common_api::{Greet, RpcError};
-use amadou_common_client::api_client::ApiClient;
+use amadou_api::{Greet, RpcError};
+use amadou_client_lib::api_client::ApiClient;
 use flutter_rust_bridge::{frb, DartFnFuture};
 
 #[frb(init)]
