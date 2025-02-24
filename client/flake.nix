@@ -7,7 +7,7 @@
   };
 
   inputs = {
-    nixpkgs = "nixpkgs";
+    nixpkgs.url = "nixpkgs";
     nixos-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     android-nixpkgs = {
       url = "github:tadfisher/android-nixpkgs/stable";
@@ -89,8 +89,6 @@
         #]);
         #androidSdkSubPath="share/android-sdk";
 
-        };
-
       in {
         packages = with pkgs; [
           #androidStudioPackages.stable
@@ -158,7 +156,7 @@
 
           # Also remove some other crazy files persisting SDK paths
           rm -rf $HOME/.dartServer
-          rm $DEVENV_ROOT/android/local.properties
+          rm -f $DEVENV_ROOT/android/local.properties $DEVENV_ROOT/client/android/local.properties
         '';
 
         env = rec {
