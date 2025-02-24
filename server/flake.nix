@@ -121,8 +121,9 @@
         '';
 
         env = {
-          LIBCLANG_PATH="${pkgs.libclang.lib}/lib/"; # for foundationdb-sys crate
+          LIBCLANG_PATH = "${pkgs.libclang.lib}/lib/"; # for foundationdb-sys crate
           #LD_LIBRARY_PATH="${inputs.paulg.legacyPackages.${system}.foundationdb-bin.lib}/lib/";
+          CARGO_NET_GIT_FETCH_WITH_CLI = "true";
         };
       };
     };
