@@ -37,7 +37,7 @@ fn setup_logger() -> eyre::Result<()> {
     .with(format_layer);
 
   #[cfg(tokio_unstable)]
-  let r = r.with(console_subscriber::spawn());
+  let subscriber = subscriber.with(console_subscriber::spawn());
   
   subscriber.init();
 

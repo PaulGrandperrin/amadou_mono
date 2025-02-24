@@ -1,6 +1,6 @@
 use core::panic;
 
-use amadou_common_api::{ErrorAction, Greet, GreetRet, RpcError, RpcTrait};
+use amadou_api::{ErrorAction, Greet, GreetRet, RpcError, RpcTrait};
 
 use crate::{core::{Core, RpcImpl}, error::{ServerError, ServerResult, ResultExt}};
 

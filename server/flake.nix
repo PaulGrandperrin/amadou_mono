@@ -21,20 +21,90 @@
       url = "github:nix-community/fenix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    crane = { # eventually, use dream2nix when it's more stable
+      url = "github:ipetkov/crane";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = inputs @ {nixpkgs, flake-parts, devenv, ...}: flake-parts.lib.mkFlake { inherit inputs; } {
+  outputs = inputs @ {nixpkgs, flake-parts, devenv, fenix, ...}: flake-parts.lib.mkFlake { inherit inputs; } {
     imports = [
       devenv.flakeModule
     ];
     systems = nixpkgs.lib.systems.flakeExposed;
 
-    perSystem = {pkgs, system, ...}: {
+    flake = {
+      nixosModules = {
+        amadouServer = { config, lib, pkgs, ... }: with lib; let 
+          cfg = config.services.amadouServer;
+        in {
+          options = {
+            services.amadouServer = {
+              enable = mkEnableOption "amadou server";
+              port = mkOption {
+                type = types.int;
+                default = 8080;
+                description = "port to listen on";
+              };
+            };
+          };
+          config = mkIf cfg.enable {
+            users.users.amadou-server = {
+              isSystemUser = true;
+              group = "amadou-server";
+              createHome = true;
+              home = "/var/lib/amadou-server";
+              #shell = pkgs.bashInteractive;
+            };
+            users.groups.amadou-server = {};
+
+
+            systemd.services."amadou-server" = {
+              description = "Amadou Server";
+              wantedBy = ["multi-user.target"];
+              wants = [ "network.target"];
+              after = [ "network.target"];
+
+              serviceConfig = {
+                ExecStart = "${inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.amadou_server}/bin/amadou_server --port ${toString cfg.port}";
+                Restart = "always";
+                RestartSec = "5";
+                User = "amadou-server";
+                Group = "amadou-server";
+                WorkingDirectory = config.users.users.amadou-server.home;
+              };
+            };
+          };
+        };
+      };
+    };
+
+    perSystem = {pkgs, system, ...}: let
+      #fdb = fdbPackages.foundationdb73;
+      fdb = inputs.paulg.legacyPackages.${system}.foundationdb-bin.override { version = "7.3.59"; };
+    in {
+      packages = {
+        amadou_server = pkgs.callPackage (
+          {pkgs, ...}: let
+            pkgs = import nixpkgs {
+              inherit system;
+              overlays = [ fenix.overlays.default ];
+            };
+            craneLib = (inputs.crane.mkLib pkgs).overrideToolchain (p: p.fenix.minimal.toolchain); # override necessary because we need nightly
+          in craneLib.buildPackage {
+            src = craneLib.cleanCargoSource (craneLib.path ./.);
+            buildInputs = with pkgs; [
+              fdb
+              clang # for foundationdb-sys crate
+            ];
+            LIBCLANG_PATH="${pkgs.libclang.lib}/lib/"; # for foundationdb-sys crate
+          }
+        ) {};
+      };
 
       devenv.shells.default = {
         packages = with pkgs; [
-          #fdbPackages.foundationdb73
-          inputs.paulg.legacyPackages.${system}.foundationdb-bin
+          fdb
         ];
 
         languages = {
@@ -46,8 +116,9 @@
           };
         };
 
-        #enterShell = ''
-        #'';
+        enterShell = ''
+          export RUSTFLAGS="$RUSTFLAGS -Z threads=8 --cfg tokio_unstable" # not in env option to not replace existing flags
+        '';
 
         env = {
           LIBCLANG_PATH="${pkgs.libclang.lib}/lib/"; # for foundationdb-sys crate

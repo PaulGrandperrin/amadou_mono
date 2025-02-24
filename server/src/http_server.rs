@@ -7,6 +7,8 @@ use tracing::warn;
 
 use crate::core::Core;
 
+const HTTP_PATH: &str = "api/v1";
+
 #[handler]
 async fn api_endpoint(core: Data<&Arc<Core>>, body: Vec<u8>) -> Vec<u8> {
   core.api_dispatcher(&body).await
@@ -14,7 +16,7 @@ async fn api_endpoint(core: Data<&Arc<Core>>, body: Vec<u8>) -> Vec<u8> {
 
 pub async fn http_server(core: Arc<Core>, port: u16) -> eyre::Result<()> {
   let app = Route::new()
-    .at(amadou_common_api::HTTP_PATH, post(api_endpoint))
+    .at(HTTP_PATH, post(api_endpoint))
     .with(poem::middleware::Tracing)
     //.with(poem::middleware::OpenTelemetryTracing::new(opentelemetry::global::tracer("apiserver")))
     .data(core);

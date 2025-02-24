@@ -1,5 +1,5 @@
 
-use amadou_common_api::{ErrorAction, Request, Response, RpcEnum::Greet, RpcError, RpcTrait};
+use amadou_api::{ErrorAction, Request, Response, RpcEnum::Greet, RpcError, RpcTrait};
 use color_eyre::eyre::{self, Context};
 use futures::{FutureExt, TryFutureExt};
 use tracing::{field, Instrument};

@@ -4,8 +4,8 @@
 #[profile.dev]
 #codegen-backend = "cranelift"
 
-[build]
-rustflags = [
-  "-Z", "threads=8",
-  "--cfg", "tokio_unstable",
-]
+#[build]
+#rustflags = [
+#  "-Z", "threads=8",
+#  "--cfg", "tokio_unstable",
+#]
