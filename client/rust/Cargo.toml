@@ -20,3 +20,11 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
 [target.'cfg(target_os = "android")'.dependencies]
 tracing-android = "0.2"
 #tracing_android_trace = { version = "0.1.1", features = ["api_level_29"] } # fails at runtime, not finding symbol
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+#wasm-tracing = "1" # already done by FRB
+#console_error_panic_hook = "0.1" # already done by FRB
+
+# required to use tracing in wasm because std::time is not available on wasm
+time = { version = "0.3", features = ["wasm-bindgen"] }
+tracing-subscriber = { version = "0.3", features = [ "time" ]}

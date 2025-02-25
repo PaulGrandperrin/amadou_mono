@@ -7,7 +7,12 @@ use tracing_subscriber::{fmt::format::FmtSpan, layer::SubscriberExt, util::Subsc
 
 #[frb(init)]
 pub fn init_app() {
-  let format_layer = tracing_subscriber::fmt::layer()
+  let format_layer = tracing_subscriber::fmt::layer();
+
+  #[cfg(target_family = "wasm")]
+  let format_layer = format_layer.with_timer(tracing_subscriber::fmt::time::UtcTime::rfc_3339()); // std::time is not available in wasm
+  
+  let format_layer = format_layer
     .with_span_events(FmtSpan::NONE)
     .with_filter(
       EnvFilter::from_default_env()
@@ -23,7 +28,10 @@ pub fn init_app() {
     // .with(tracing_android_trace::AndroidTraceLayer::new()) // fails at running, not finding symbol
     // .with(tracing_android_trace::AndroidTraceAsyncLayer::new())
     .with(tracing_android::layer("org.cachou.amadou").unwrap()) // TODO handle error
-    ;
+  ;
+
+  // #[cfg(target_family = "wasm")]
+  // let subscriber  = subscriber.with(wasm_tracing::WasmLayer::default()); // already done by FRB
 
   subscriber.init();
 
