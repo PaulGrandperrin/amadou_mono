@@ -13,10 +13,10 @@ pub struct ApiClient {
 }
 
 impl ApiClient {
-  pub fn new(host: &str, port: u16) -> Self {
+  pub fn new(host: &str, port: u16, ssl: bool) -> Self {
     Self {
       reqwest_client: reqwest::Client::new(),
-      url: format!("https://{host}:{port}/{HTTP_PATH}"),
+      url: format!("http{}://{host}:{port}/{HTTP_PATH}", if ssl { "s" } else { "" }),
     }
   }
 
