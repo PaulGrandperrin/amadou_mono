@@ -157,6 +157,9 @@
           # Also remove some other crazy files persisting SDK paths
           rm -rf $HOME/.dartServer
           rm -f $DEVENV_ROOT/android/local.properties $DEVENV_ROOT/client/android/local.properties
+
+          # and this one persists the path of the current shell
+          rm -f $DEVENV_ROOT/android/gradlew $DEVENV_ROOT/client/android/gradlew
         '';
 
         env = rec {

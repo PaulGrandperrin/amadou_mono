@@ -7,9 +7,16 @@ edition = "2021"
 crate-type = ["cdylib", "staticlib"]
 
 [dependencies]
+tracing = "0.1"
+tracing-error = "0.2"
+tracing-subscriber = { version = "0.3", features = [ "env-filter" ]}
 flutter_rust_bridge = "=2.8.0"
 amadou_client_lib = { path = "../../client_lib", default-features = false }
 amadou_api = { path = "../../api", default-features = false }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+tracing-android = "0.2"
+#tracing_android_trace = { version = "0.1.1", features = ["api_level_29"] } # fails at runtime, not finding symbol

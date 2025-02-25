@@ -1,9 +1,32 @@
 use amadou_api::{Greet, RpcError};
 use amadou_client_lib::api_client::ApiClient;
 use flutter_rust_bridge::{frb, DartFnFuture};
+use tracing::{error, info};
+use tracing_error::ErrorLayer;
+use tracing_subscriber::{fmt::format::FmtSpan, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter, Layer, Registry};
 
 #[frb(init)]
 pub fn init_app() {
+  let format_layer = tracing_subscriber::fmt::layer()
+    .with_span_events(FmtSpan::NONE)
+    .with_filter(
+      EnvFilter::from_default_env()
+        .add_directive("info".parse().unwrap()) // TODO handle error
+    );
+  
+  let subscriber = Registry::default()
+    .with(ErrorLayer::default())
+    .with(format_layer);
+
+  #[cfg(target_os = "android")]
+  let subscriber  = subscriber
+    // .with(tracing_android_trace::AndroidTraceLayer::new()) // fails at running, not finding symbol
+    // .with(tracing_android_trace::AndroidTraceAsyncLayer::new())
+    .with(tracing_android::layer("org.cachou.amadou").unwrap()) // TODO handle error
+    ;
+
+  subscriber.init();
+
   flutter_rust_bridge::setup_default_user_utils();
 }
 
@@ -11,9 +34,9 @@ pub struct FfiApiClient(ApiClient, Box<dyn Fn(String) -> DartFnFuture<u32> + Sen
 
 impl FfiApiClient {
   #[frb(sync)]
-  pub fn new(host: String, port: u16, cb: impl Fn(String) -> DartFnFuture<u32> + Send + Sync + 'static) -> Self {
-    println!("Connecting to {}:{}", host, port);
-    FfiApiClient(ApiClient::new(&host, port), Box::new(cb))
+  pub fn new(host: String, port: u16, ssl: bool, cb: impl Fn(String) -> DartFnFuture<u32> + Send + Sync + 'static) -> Self {
+    info!("Connecting to {}:{} {} SSL", host, port, if ssl { "with" } else { "without" });
+    FfiApiClient(ApiClient::new(&host, port, ssl), Box::new(cb))
   }
 
   pub async fn greet(&self, name: String) -> Result<String, RpcError> {
@@ -21,6 +44,11 @@ impl FfiApiClient {
     self.0.call(Greet { name })
       .await
       .map(|m| format!("{}, {} times", m.message, count))
-      .map_err(|e| e.rpc_error)
+      .map_err(|e| {
+        if let Some(e) = e.eyre_error {
+          error!("Greet call failed: {:?}", e);
+        }
+        e.rpc_error
+      })
   }
 }
