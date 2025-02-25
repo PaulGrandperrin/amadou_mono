@@ -23,7 +23,11 @@ pub async fn http_server(core: Arc<Core>, port: u16) -> eyre::Result<()> {
 
   #[cfg(debug_assertions)]
   let app = app.with(
-    Cors::new() //.allow_origin(format!("http://localhost:{}", port)).
+    Cors::new() // by default allows all
+  );
+  #[cfg(not(debug_assertions))]
+  let app = app.with(
+    Cors::new().allow_origin("https://amadou.grandperrin.fr")
   );
 
   poem::Server::new(TcpListener::bind(format!("0.0.0.0:{}", port)))
