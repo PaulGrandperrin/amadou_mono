@@ -1,6 +1,6 @@
+import 'package:amadou/providers/kv.dart';
 import 'package:amadou/widgets/frosted_glass.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -14,7 +14,6 @@ class HomePage extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final counter = useState(200);
     return Scaffold(
       extendBodyBehindAppBar: true,
       extendBody: true,
@@ -71,16 +70,13 @@ class HomePage extends HookConsumerWidget {
           );
         }
       ),
-      // floatingActionButton: FloatingActionButton(
-      //   onPressed: () async {
-      //     // ref.read(counterProvider('a').notifier).increment();
-      //     counter.value = counter.value + 1;
-      //     await ref.read(dbProvider).addUser(drift.User(id: "${counter.value}", name: 'Jane Doe ${counter.value}'));
-      //     await ref.read(conversationsProvider.notifier).add(Conversation(userId: "${counter.value}", messages: []));
-      //   },
-      //   tooltip: 'Increment',
-      //   child: const Icon(Icons.add),
-      // ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () async {
+          ref.read(kVProvider("isLoggedIn").notifier).set(false);
+        },
+        tooltip: 'Logout',
+        child: const Icon(Icons.logout),
+      ),
       bottomNavigationBar: NavigationBar(
         backgroundColor: Colors.transparent,
         selectedIndex: navigationShell.currentIndex,

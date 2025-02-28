@@ -1,3 +1,4 @@
+import 'package:amadou/pages/login.dart';
 import 'package:amadou/widgets/animated_navigator_container.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -9,12 +10,27 @@ import 'widgets/eager_init.dart';
 import 'widgets/search.dart';
 import 'widgets/settings.dart';
 
-final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+// final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 
-final router = GoRouter( // alternatives are auto_route and beamer
-    onException: (context, state, router) => router.go('/search'), // TODO show error page ?
+GoRouter buildRouterLoggedOut() => GoRouter( // alternatives are auto_route and beamer
+    onException: (context, state, router) => router.go('/login'), // TODO show error page ?
     
-    navigatorKey: _rootNavigatorKey,
+    // navigatorKey: _rootNavigatorKey,
+    initialLocation: '/login',
+    debugLogDiagnostics: true,
+    routes: [
+      GoRoute(
+        path: '/login',
+        pageBuilder: (context, state) => const MaterialPage(child: Login()),
+      ),
+    ],
+  );
+
+GoRouter buildRouterLoggedIn() => GoRouter( // alternatives are auto_route and beamer
+    onException: (context, state, router) => router.go('/search'), // TODO show error page ?
+
+    
+    // navigatorKey: _rootNavigatorKey,
     initialLocation: '/search',
     debugLogDiagnostics: true,
     routes: [
