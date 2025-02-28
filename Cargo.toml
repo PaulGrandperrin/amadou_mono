@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+
+members = ["server/rust", "common_lib/rust", "client_lib/rust", "client/rust"]
+
+#[patch.crates-io]
+#foundationdb-tuple = {path = "../foundationdb-rs/foundationdb-tuple"}
+
+# when using this workspace, force the use of the local crates
+[patch."ssh://git@github.com/PaulGrandperrin/amadou_common_lib.git"]
+amadou_common_lib = { path = "common_lib/rust" }
+[patch."ssh://git@github.com/PaulGrandperrin/amadou_client_lib.git"]
+amadou_client_lib = { path = "client_lib/rust" }

@@ -1,0 +1,88 @@
+{
+  // Use IntelliSense to learn about possible attributes.
+  // Hover to view descriptions of existing attributes.
+  // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "lldb",
+      "request": "launch",
+      "name": "Cargo launch",
+      "cargo": {
+        "args": [
+          "build",
+          "--bin",
+          "server"
+        ]
+      },
+      "args": [],
+    },
+
+    {
+      "name": "client",
+      "cwd": "client",
+      "request": "launch",
+      "type": "dart"
+    },
+    {
+      "name": "client (profile mode)",
+      "cwd": "client",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "profile"
+    },
+    {
+      "name": "client (release mode)",
+      "cwd": "client",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "release"
+    },
+    {
+      "name": "rust_builder",
+      "cwd": "client/rust_builder",
+      "request": "launch",
+      "type": "dart"
+    },
+    {
+      "name": "rust_builder (profile mode)",
+      "cwd": "client/rust_builder",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "profile"
+    },
+    {
+      "name": "rust_builder (release mode)",
+      "cwd": "client/rust_builder",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "release"
+    },
+    {
+      "name": "material_floating_search_bar",
+      "cwd": "client/lib/tutos/material_floating_search_bar",
+      "request": "launch",
+      "type": "dart"
+    },
+    {
+      "name": "material_floating_search_bar (profile mode)",
+      "cwd": "client/lib/tutos/material_floating_search_bar",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "profile"
+    },
+    {
+      "name": "material_floating_search_bar (release mode)",
+      "cwd": "client/lib/tutos/material_floating_search_bar",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "release"
+    },
+    {
+      "name": "build_tool",
+      "cwd": "client/rust_builder/cargokit/build_tool",
+      "request": "launch",
+      "type": "dart"
+    }
+  ]
+}

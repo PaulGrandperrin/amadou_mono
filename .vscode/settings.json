@@ -1,0 +1,43 @@
+{
+  "editor.tabSize": 2,
+  "editor.detectIndentation": false,
+  "git.ignoreLimitWarning": true,
+  // "dart.analysisExcludedFolders": [
+  //   "../common_lib",
+  //   "../common_lib/direnv",
+  //   "../common_lib",
+  //   "../common_lib/.direnv",
+  //   "../common_lib/**",
+  //   "../common_lib/direnv/**",
+  //   "../common_lib/**",
+  //   "../common_lib/.direnv/**",
+  // ],
+  // "files.exclude": {
+  //  "**/.cargo": true,
+  //  "**/.devenv": true,
+  //  "**/.direnv": true,
+  //  "**/.envrc": true,
+  //  "common_lib": true,
+  //  "/common_lib": true,
+  //  "common_lib/": true,
+  //  "/common_lib/": true,
+  //  "common_lib/**": true,
+  //  "/common_lib/**": true,
+  // },
+  // "files.watcherExclude": {
+  //  "**/.cargo/**": true,
+  //  "**/.devenv/**": true,
+  //  "**/.direnv/**": true,
+  //  "common_lib": true,
+  //  "/common_lib": true,
+  //  "common_lib/": true,
+  //  "/common_lib/": true,
+  //  "common_lib/**": true,
+  //  "/common_lib/**": true,
+  // },
+  // "dart.analyzerDiagnosticsPort": 4545,
+  // "dart.analyzerAdditionalArgs": [
+  //   "--instrumentation-log-file=/home/paulg/vscode-dart.log"
+  // ],
+  // "dart.onlyAnalyzeProjectsWithOpenFiles": true,
+}
