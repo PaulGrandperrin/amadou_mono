@@ -1,0 +1,32 @@
+import 'dart:typed_data';
+
+import 'package:logging/logging.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:msgpack_dart/msgpack_dart.dart' as msgpack;
+
+import 'db.dart';
+
+part 'kv.g.dart';
+
+final log = Logger('KV');
+
+@Riverpod(keepAlive: true)  
+class KV extends _$KV {
+  late final Uint8List _k;
+
+  @override
+  Stream<dynamic?> build(dynamic k) {
+    _k = msgpack.serialize(k);
+    final db = ref.watch(dbProvider);
+    return db.watchKV(_k).map((m) {
+      final v = m != null ? msgpack.deserialize(m) : null; 
+      log.info("streaming $k=$v");
+      return v;
+    });
+  }
+
+  Future<void> set(dynamic v) async {
+    final db = ref.read(dbProvider);
+    await db.setKV(_k, msgpack.serialize(v));
+  }
+}

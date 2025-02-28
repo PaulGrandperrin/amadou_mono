@@ -33,6 +33,7 @@ dependencies:
   rust_lib_amadou:
     path: rust_builder
   flutter_rust_bridge: ^2.8.0
+  msgpack_dart: ^1.0.1
 
 dev_dependencies:
   flutter_test:

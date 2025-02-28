@@ -32,8 +32,16 @@ class Users extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+class KV extends Table {
+  BlobColumn get k => blob()();
+  BlobColumn get v => blob()();
 
-@DriftDatabase(tables: [Counters, Conversations, Users])
+  @override
+  Set<Column> get primaryKey => {k};
+}
+
+
+@DriftDatabase(tables: [Counters, Conversations, Users, KV])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(): super(driftDatabase(name: 'amadou', web: DriftWebOptions(
     sqlite3Wasm: Uri.parse('sqlite3.wasm'),
@@ -48,11 +56,14 @@ class AppDatabase extends _$AppDatabase {
   )));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration {
     return MigrationStrategy(
+      onUpgrade: (m, from, to) async {
+        await m.createAll(); // create all tables
+      },
       onCreate: (m) async {
         await m.createAll(); // create all tables
 
@@ -278,4 +289,13 @@ class AppDatabase extends _$AppDatabase {
     return into(users).insertOnConflictUpdate(user);
   }
 
+  Stream<Uint8List?> watchKV(Uint8List k) {
+    log.info('watchKV');
+    return (select(kv)..where((c) => c.k.equals(k))).watchSingleOrNull().map((c) => c?.v);
+  }
+
+  Future<void> setKV(Uint8List k, Uint8List v) async {
+    log.info('setKV: $v');
+    into(kv).insertOnConflictUpdate(KVCompanion(k: Value(k), v: Value(v)));
+  }
 }
