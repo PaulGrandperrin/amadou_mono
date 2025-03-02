@@ -1,4 +1,4 @@
-#![forbid(unsafe_code)]
+// #![forbid(unsafe_code)]
 #![allow(
   dead_code,
   unused_imports,
@@ -15,6 +15,7 @@ mod http_server;
 mod core;
 mod rpc;
 mod error;
+mod db;
 
 use core::Core;
 use std::sync::Arc;
@@ -28,8 +29,7 @@ fn setup_logger() -> eyre::Result<()> {
   let format_layer = tracing_subscriber::fmt::layer()
     .with_span_events(FmtSpan::NONE)
     .with_filter(
-      EnvFilter::from_default_env()
-        .add_directive("trace".parse()?)
+      EnvFilter::try_from_default_env().or_else(|_| EnvFilter::try_new("warn,amadou_server=info")).expect("Failed to create EnvFilter")
     );
   
   let subscriber = Registry::default()
@@ -59,14 +59,14 @@ fn main() -> eyre::Result<()> {
   setup_logger()?;
 
 
-  let core = Arc::new(Core);
+  let core = Arc::new(Core::new()?);
 
   tokio::runtime::Builder::new_multi_thread()
     .enable_all()
     .build()
     .unwrap()
     .block_on(async {
-      http_server::http_server(core.clone(), 8080).await
+      http_server::http_server(core, 8080).await
     })?;
 
   Ok(())
