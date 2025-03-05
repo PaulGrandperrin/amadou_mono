@@ -1,3 +1,5 @@
+pub mod opaque;
+
 use borsh::{BorshDeserialize, BorshSerialize};
 use std::fmt::{Debug, Display};
 use nestify::nest;
@@ -10,11 +12,11 @@ use std::error::Error as StdError;
 
 pub trait RpcTrait: Debug + BorshDeserialize{
   // const DISPLAY_NAME: &'static str;
-  type Ret: BorshSerialize + BorshDeserialize;
+  type Ret: BorshSerialize + BorshDeserialize + Debug;
   fn into_enum(self) -> RpcEnum;
 }
 
-// --- Request type ---
+// --- Request types ---
 nest!{
   #[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]*
   pub struct Request {
@@ -22,12 +24,29 @@ nest!{
       Greet(pub struct Greet {
         pub name: String,
       }),
+      NewCredentials(pub struct NewCredentials {
+        pub opq_msg: Vec<u8>,
+        pub email: String,
+      }),
+      AddUser(pub struct AddUser {
+        pub secret_server_state: Vec<u8>,
+        pub opq_msg: Vec<u8>,
+      }),
+      LoginStart(pub struct LoginStart {
+        pub email: String,
+        pub opq_msg: Vec<u8>,
+      }),
+      LoginFinish(pub struct LoginFinish {
+        pub secret_server_state: Vec<u8>,
+        pub opq_msg: Vec<u8>,
+      }),
     },
     pub client_version: String, // TODO split into platform, api support and build
+    pub lang: String, // used for RpcError.message localization
   }
 }
 
-// --- Reponse type ---
+// --- Response types ---
 nest!{
   #[derive(BorshSerialize, BorshDeserialize, Debug)]*
   pub struct Response<RpcRet> {
@@ -72,4 +91,45 @@ pub struct GreetRet {
 impl RpcTrait for Greet {
     type Ret = GreetRet;
     fn into_enum(self) -> RpcEnum {RpcEnum::Greet(self)}
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug)]
+pub struct NewCredentialsRet {
+    pub secret_server_state: Vec<u8>,
+    pub opq_msg: Vec<u8>,
+}
+
+impl RpcTrait for NewCredentials {
+    type Ret = NewCredentialsRet;
+    fn into_enum(self) -> RpcEnum {RpcEnum::NewCredentials(self)}
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug)]
+pub struct AddUserRet {
+    pub authed_session_token: Vec<u8>,
+}
+
+impl RpcTrait for AddUser {
+    type Ret = AddUserRet;
+    fn into_enum(self) -> RpcEnum {RpcEnum::AddUser(self)}
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug)]
+pub struct LoginStartRet {
+    pub secret_server_state: Vec<u8>,
+    pub opq_msg: Vec<u8>,
+}
+impl RpcTrait for LoginStart {
+    type Ret = LoginStartRet;
+    fn into_enum(self) -> RpcEnum {RpcEnum::LoginStart(self)}
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug)]
+pub struct LoginFinishRet {
+    pub authed_session_token: Vec<u8>,
+    // secret_master_key
+}
+impl RpcTrait for LoginFinish {
+    type Ret = LoginFinishRet;
+    fn into_enum(self) -> RpcEnum {RpcEnum::LoginFinish(self)}
 }
