@@ -1,4 +1,5 @@
 import 'package:amadou/pages/login.dart';
+import 'package:amadou/pages/signup.dart';
 import 'package:amadou/widgets/animated_navigator_container.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -22,6 +23,10 @@ GoRouter buildRouterLoggedOut() => GoRouter( // alternatives are auto_route and 
       GoRoute(
         path: '/login',
         pageBuilder: (context, state) => const MaterialPage(child: Login()),
+      ),
+      GoRoute(
+        path: '/signup',
+        pageBuilder: (context, state) => const MaterialPage(child: SignUp()),
       ),
     ],
   );

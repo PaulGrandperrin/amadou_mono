@@ -15,8 +15,7 @@ pub fn init_app() {
   let format_layer = format_layer
     .with_span_events(FmtSpan::NONE)
     .with_filter(
-      EnvFilter::from_default_env()
-        .add_directive("info".parse().unwrap()) // TODO handle error
+      EnvFilter::try_from_default_env().or_else(|_| EnvFilter::try_new("info")).expect("Failed to create EnvFilter")
     );
   
   let subscriber = Registry::default()

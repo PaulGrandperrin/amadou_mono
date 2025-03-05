@@ -1,6 +1,7 @@
 import 'package:amadou/providers/kv.dart';
 import 'package:amadou/widgets/media_query_padding.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:logging/logging.dart';
 
@@ -24,6 +25,13 @@ class Login extends HookConsumerWidget {
                   ref.read(kVProvider("isLoggedIn").notifier).set(true);
                 },
                 child: const Text("Login"),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  log.info("Sign Up button pressed");
+                  GoRouter.of(context).go("/signup");
+                },
+                child: const Text("Sign Up"),
               ),
             ],
           ),
