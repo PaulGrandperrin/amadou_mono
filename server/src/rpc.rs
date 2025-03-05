@@ -1,27 +1,186 @@
-use core::panic;
+use amadou_api::{opaque::{OpaqueConf, OPAQUE_SERVER_IDENTIFIER}, AddUser, ErrorAction, Greet, GreetRet, LoginFinish, LoginStart, NewCredentials, RpcError, RpcTrait};
+use borsh::{BorshDeserialize, BorshSerialize};
+use color_eyre::eyre::eyre;
+use opaque_ke::{rand::{self, rngs::{OsRng, StdRng}, Rng, SeedableRng}, CredentialFinalization, CredentialRequest, Identifiers, RegistrationRequest, RegistrationUpload, ServerLogin, ServerLoginFinishResult, ServerLoginStartParameters, ServerLoginStartResult, ServerRegistration, ServerSetup};
+use tracing::Level;
 
-use amadou_api::{ErrorAction, Greet, GreetRet, RpcError, RpcTrait};
+use crate::{constants::FDB_KEY_OPAQUE_SETUP, core::{Core, RpcImpl}, db::txn::CreateUserRet, error::{ResultExt, ServerError, ServerResult}, server_bail, server_err};
 
-use crate::{core::{Core, RpcImpl}, error::{ServerError, ServerResult, ResultExt}};
+#[derive(BorshSerialize, BorshDeserialize, Debug)]
+struct RegistrationSecretState {
+  email: String,
+  user_id: Vec<u8>,
+}
 
 impl RpcImpl for Greet {
   async fn call(&self, core: &Core) -> ServerResult<<Greet as RpcTrait>::Ret> {
     let txn = core.db.create_txn()?;
-    let counter = txn.get(self.name.as_bytes()).await?;
-    let counter = if let Some(counter) = counter {
-      let counter = u64::from_le_bytes(counter.try_into().unwrap());
-      counter + 1
-    } else {
-      0
-    };
-    txn.insert(self.name.as_bytes(), &counter.to_le_bytes()).await?;
+    let counter = txn.get_counter(&self.name).await?.unwrap_or_default();
+    txn.set_counter(&self.name, counter + 1);
     txn.commit().await?;
-    // panic!("Greet panic");
-    // return Err(ServerError::new().with_msg("Greet not implemented"));
-    // tokio::fs::File::open("/nonexistant").await?;
-    // tokio::fs::File::open("/nonexistant").await.with_msg("File not found")?;
     Ok(GreetRet {
       message: format!("Hello, {}, for the {} times!", self.name, counter),
+    })
+  }
+}
+
+impl RpcImpl for NewCredentials {
+  async fn call(&self, core: &Core) -> ServerResult<<NewCredentials as RpcTrait>::Ret> {
+    let opq_msg = RegistrationRequest::deserialize(&self.opq_msg)?;
+    let email = self.email.to_owned();
+
+    // TODO we should first check that the user has access to the email address
+    // in order to prevent leaking if an email is registered or not
+
+    let (reg_start, user_id) = loop {
+      // gen random user_id
+      let user_id: Vec<_> = rand::thread_rng().gen::<[u8; 16]>().into(); // 128bits
+
+
+      match ServerRegistration::<OpaqueConf>::start(
+        &core.opaque_setup,
+        opq_msg.clone(),
+        &user_id, // as per spec should be identifier used by server to store the credentials
+      ) // can fail with negligible probability (5.2.2) => choose a new credential_identifier and retry
+      {
+        Ok(reg_start) => break (reg_start, user_id),
+        Err(e) => {
+          tracing::error!(?e, "failed to start registration");
+        }
+      }
+    };
+
+    let secret_server_state = borsh::to_vec(&RegistrationSecretState {
+      email,
+      user_id,
+    })?; //TODO seal
+
+    let opq_msg = reg_start.message.serialize().to_vec();
+
+    Ok(Self::Ret {
+      secret_server_state,
+      opq_msg,
+    })
+  }
+}
+
+impl RpcImpl for AddUser {
+  async fn call(&self, core: &Core) -> ServerResult<<AddUser as RpcTrait>::Ret> {
+    let opq_msg = RegistrationUpload::deserialize(&self.opq_msg)?;
+    let RegistrationSecretState {
+      email,
+      user_id,
+    } = borsh::from_slice(&self.secret_server_state)?;
+
+    let reg_finish = ServerRegistration::<OpaqueConf>::finish(opq_msg);
+    let opaque_registration = reg_finish.serialize().to_vec();
+
+    let txn = core.db.create_txn()?;
+    match txn.create_user(&user_id, &email).await? {
+      CreateUserRet::Created => {
+        tracing::info!(?user_id, ?email, "user created");
+      }
+      CreateUserRet::EMailAlreadyRegistered => {
+        server_bail!("email already registered");
+      }
+      CreateUserRet::UserIDAlreaderRegistered => {
+        server_bail!("user_id already registered");
+      }
+    }
+    txn.set_user_opaque_registration(&user_id, &opaque_registration);
+    txn.commit().await?;
+
+    Ok(Self::Ret {
+      authed_session_token: b"logged in".to_vec(), // TODO
+    })
+  }
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug)]
+struct ServerLoginState {
+    opq_state: Vec<u8>,
+    // user_id: Vec<u8>,
+    // secret_master_key: SecretBox<MasterKey>,
+    // version_master_key: u32,
+}
+
+impl RpcImpl for LoginStart {
+  async fn call(&self, core: &Core) -> ServerResult<<LoginStart as RpcTrait>::Ret> {
+    let email = self.email.to_owned();
+    let opq_msg = CredentialRequest::deserialize(&self.opq_msg)?;
+
+    let txn = core.db.create_txn()?;
+    let user_id = txn.get_user_id(&email)
+      .await?
+      .unwrap_or({ // not using `unwrap_or_else` to mitigate timing attack
+        // create a fake, but deterministic, user_id if the user is not registered
+
+        let key = core.secret_key.as_slice().try_into().unwrap();
+        blake3::keyed_hash(key, email.as_bytes()).as_bytes()[..16].to_vec() // generate a cryptographic hash of the email keyed with the server secret key
+        // let mut h = blake3::Hasher::new_keyed(key);
+        // h.update(email.as_bytes());
+        // let mut r = h.finalize_xof();
+        // let mut b = [0u8; 16];
+        // r.fill(&mut b);
+        // b.to_vec()
+      });
+
+    // with a fake or real user_id, we look for its registration in the db to mitigate timing attacks
+    // see section 6.3.2.2
+    let optional_opaque_registration =
+      txn.get_user_opaque_registration(&user_id)
+        .await?.map(|v| {
+          ServerRegistration::<OpaqueConf>::deserialize(&v)
+        }).transpose()?;
+
+    let mut rng = OsRng;
+    let ServerLoginStartResult {
+      message,
+      state,
+    } = ServerLogin::<OpaqueConf>::start(
+      &mut rng,
+      &core.opaque_setup,
+      optional_opaque_registration, // NOTE it is important to pass None if the user is not registered to avoid leaking registration status
+      opq_msg,
+      &user_id,
+      ServerLoginStartParameters {
+        context: None,
+        identifiers: Identifiers {
+          client: Some(self.email.as_bytes()),
+          server: Some(OPAQUE_SERVER_IDENTIFIER),
+        },
+      },
+    )?;
+
+    let opq_msg = message.serialize().to_vec();
+    let opq_state = state.serialize().to_vec();
+
+    let secret_server_state = borsh::to_vec(&ServerLoginState {
+      opq_state,
+    })?; // TODO seal
+
+    Ok(Self::Ret {
+      secret_server_state,
+      opq_msg,
+    })
+  }
+}
+
+impl RpcImpl for LoginFinish {
+  async fn call(&self, core: &Core) -> ServerResult<<LoginFinish as RpcTrait>::Ret> {
+    let opq_msg = CredentialFinalization::deserialize(&self.opq_msg)?;
+    let ServerLoginState {
+      opq_state
+    } = borsh::from_slice::<ServerLoginState>(&self.secret_server_state)?;
+
+    let opq_state = ServerLogin::<OpaqueConf>::deserialize(&opq_state)?;
+
+    let ServerLoginFinishResult {
+      session_key
+    } = opq_state.finish(opq_msg)?;
+
+    Ok(Self::Ret {
+      authed_session_token: b"logged in".to_vec(), // TODO
     })
   }
 }

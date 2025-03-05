@@ -10,26 +10,26 @@
   // unused_assignments,
   // unused_doc_comments
 )]
-
-mod http_server;
-mod core;
-mod rpc;
-mod error;
-mod db;
-
-use core::Core;
-use std::sync::Arc;
+#![deny(
+  unused_must_use
+)]
 
 use color_eyre::eyre;
 use tracing_error::ErrorLayer;
 use tracing_subscriber::{fmt::format::FmtSpan, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter, Layer, Registry};
 
+pub mod error;
+pub mod db;
+pub mod constants;
+pub mod core;
+pub mod rpc;
+pub mod http_server;
 
-fn setup_logger() -> eyre::Result<()> {
+pub fn setup_logger() -> eyre::Result<()> {
   let format_layer = tracing_subscriber::fmt::layer()
     .with_span_events(FmtSpan::NONE)
     .with_filter(
-      EnvFilter::try_from_default_env().or_else(|_| EnvFilter::try_new("warn,amadou_server=info")).expect("Failed to create EnvFilter")
+      EnvFilter::try_from_default_env().or_else(|_| EnvFilter::try_new("warn,amadou_server=info,server=info,admin=info")).expect("Failed to create EnvFilter")
     );
   
   let subscriber = Registry::default()
@@ -53,23 +53,3 @@ fn setup_logger() -> eyre::Result<()> {
 
   Ok(())
 }
-
-fn main() -> eyre::Result<()> {
-  color_eyre::install()?;
-  setup_logger()?;
-
-
-  let core = Arc::new(Core::new()?);
-
-  tokio::runtime::Builder::new_multi_thread()
-    .enable_all()
-    .build()
-    .unwrap()
-    .block_on(async {
-      http_server::http_server(core, 8080).await
-    })?;
-
-  Ok(())
-}
-
-

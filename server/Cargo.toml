@@ -2,7 +2,20 @@
 name = "amadou_server"
 version = "0.1.0"
 edition = "2021"
-default-run = "amadou_server"
+default-run = "server"
+
+[[bin]]
+name = "server"
+
+[[bin]]
+name = "admin"
+required-features = ["admin"]
+
+[features]
+default = [ "admin" ]
+admin = [
+  "clap"
+]
 
 [dependencies]
 color-eyre = "0.6"
@@ -21,7 +34,13 @@ poem = { version = "3.0", features = [ "opentelemetry", "eyre06" ]}
 foundationdb = { version = "0.9.2", features = ["embedded-fdb-include", "fdb-7_3"] }
 borsh = { version = "1.5.5", features = [ "derive" ]}
 
+opaque-ke = { version = "3", features = ["std", "argon2"] }
+blake3 = "1"
+
 amadou_api = { git = "ssh://git@github.com/PaulGrandperrin/amadou_api.git"}
+
+# admin only
+clap = { version = "4", optional = true, features = ["derive"] }
 
 [target.'cfg(tokio_unstable)'.dependencies] # enabled in .cargo/config.toml
 console-subscriber = "0.4"

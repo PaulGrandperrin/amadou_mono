@@ -21,6 +21,7 @@ impl ServerError {
       unexpected_error: None,
     }
   }
+
   pub fn with_msg(mut self, message: impl Into<String>) -> Self {
     self.rpc_error.message = Some(message.into());
     self
@@ -73,3 +74,34 @@ impl <E: Into<EyreError>> From<E> for ServerError
 }
 
 pub type ServerResult<T> = StdResult<T, ServerError>;
+
+#[macro_export]
+macro_rules! server_err {
+    ($msg:literal $(,)?) => ({
+        let error = color_eyre::eyre::private::format_err(color_eyre::eyre::private::format_args!($msg));
+        error
+    });
+    ($err:expr $(,)?) => ({
+        use color_eyre::eyre::private::kind::*;
+        let error = match $err {
+            error => (&error).eyre_kind().new(error),
+        };
+        error
+    });
+    ($fmt:expr, $($arg:tt)*) => {
+        color_eyre::eyre::private::new_adhoc(color_eyre::eyre::private::format!($fmt, $($arg)*))
+    };
+}
+
+#[macro_export]
+macro_rules! server_bail {
+  ($msg:literal $(,)?) => {
+    return color_eyre::eyre::private::Err(color_eyre::eyre::eyre!($msg).into());
+  };
+  ($err:expr $(,)?) => {
+    return color_eyre::eyre::private::Err(color_eyre::eyre::eyre!($err).into());
+  };
+  ($fmt:expr, $($arg:tt)*) => {
+    return color_eyre::eyre::private::Err(color_eyre::eyre::eyre!($fmt, $($arg)*).into());
+  };
+}

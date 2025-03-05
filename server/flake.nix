@@ -122,7 +122,7 @@
 
         env = {
           LIBCLANG_PATH = "${pkgs.libclang.lib}/lib/"; # for foundationdb-sys crate
-          #LD_LIBRARY_PATH="${inputs.paulg.legacyPackages.${system}.foundationdb-bin.lib}/lib/";
+          LD_LIBRARY_PATH="${fdb.lib}/lib/"; # needed when debugging in vscode
           CARGO_NET_GIT_FETCH_WITH_CLI = "true";
         };
       };

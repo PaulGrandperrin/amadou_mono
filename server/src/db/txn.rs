@@ -1,53 +1,156 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::fmt::Debug;
+
 use color_eyre::eyre;
+use foundationdb::{directory::DirectorySubspace, tuple::{Subspace, TuplePack}};
+
+use crate::constants::{FDB_KEY_OPAQUE_SETUP, FDB_KEY_SERVER_SECRET};
 
 
 pub struct Txn {
   inner: Option<foundationdb::Transaction>,
+  dss: DirectorySubspace,
+  dirty: AtomicBool,
 }
 
 impl Drop for Txn {
   fn drop(&mut self) {
-    if self.inner.is_some() {
-      tracing::error!("Transaction neither committed nor canceled");
+    if self.inner.is_some() && self.dirty.load(Ordering::SeqCst) {
+      tracing::error!("Dirty transaction neither committed nor canceled");
     }
   }
 }
 
-impl From<foundationdb::Transaction> for Txn {
-  fn from(inner: foundationdb::Transaction) -> Self {
-    Self { inner: Some(inner) }
-  }
+#[must_use]
+pub enum CreateUserRet {
+  Created,
+  EMailAlreadyRegistered,
+  UserIDAlreaderRegistered,
 }
 
 impl Txn {
-  fn ref_inner(&self) -> eyre::Result<&foundationdb::Transaction> {
-    self.inner.as_ref().ok_or_else(|| eyre::eyre!("Transaction has already been committed or canceled"))
+  pub fn from_parts(inner: foundationdb::Transaction, dss: DirectorySubspace) -> Self {
+    Self {
+      inner: Some(inner),
+      dss,
+      dirty: AtomicBool::new(false),
+    }
   }
 
-  fn take_inner(&mut self) -> eyre::Result<foundationdb::Transaction> {
-    self.inner.take().ok_or_else(|| eyre::eyre!("Transaction has already been committed or canceled"))
+  fn ref_inner(&self) -> &foundationdb::Transaction {
+    self.inner.as_ref().unwrap() // can't logically be empty
+  }
+
+  fn take_inner(&mut self) -> foundationdb::Transaction {
+    self.inner.take().unwrap() // can't logically be empty
+  }
+
+  fn dirty(&self) {
+    self.dirty.store(true, Ordering::SeqCst);
   }
 
   pub async fn commit(mut self) -> eyre::Result<()> {
-    self.take_inner()?.commit().await.map_err(|e| eyre::eyre!("Transaction failed: {}", e))?;
+    if self.dirty.load(Ordering::SeqCst) {
+      self.take_inner().commit().await.map_err(|e| eyre::eyre!("Transaction failed: {}", e))?;
+    } else {
+      tracing::error!("Commit on clean transaction");
+    }
     Ok(())
   }
 
-  pub fn cancel(mut self) -> eyre::Result<()> {
-    self.take_inner()?.cancel();
-    Ok(())
+  pub fn cancel(mut self) {
+    if self.dirty.load(Ordering::SeqCst) {
+      self.take_inner().cancel();
+    } else {
+      tracing::error!("Cancel on clean transaction");
+    }
   }
 
-  pub async fn insert(&self, key: &[u8], value: &[u8]) -> eyre::Result<()> {
+  fn set(&self, key: &(impl TuplePack + Debug), value: &[u8]) {
     tracing::trace!("Inserting key: {:?}, value: {:?}", key, value);
-    self.ref_inner()?.set(key, value);
-    Ok(())
+    self.dirty();
+    self.ref_inner().set(&self.dss.pack(key), value);
   }
 
-  pub async fn get(&self, key: &[u8]) -> eyre::Result<Option<Vec<u8>>> {
-    let value = self.ref_inner()?.get(key, false).await.map_err(|e| eyre::eyre!("Transaction failed: {}", e))?;
+  async fn get(&self, key: &(impl TuplePack + Debug)) -> eyre::Result<Option<Vec<u8>>> {
+    let value = self.ref_inner().get(&self.dss.pack(key), false).await.map_err(|e| eyre::eyre!("Transaction failed: {}", e))?;
     let value = value.map(|v| v.to_vec());
     tracing::trace!("Retrieved key: {:?}, value: {:?}", key, value);
     Ok(value)
+  }
+
+  /// returns true if the key was empty and the value was set
+  /// a shame we can't do this in a single transaction: https://github.com/apple/foundationdb/wiki/Proposal:-compare_and_set-mutation
+  async fn set_if_empty(&self, key: &(impl TuplePack + Debug), value: &[u8]) -> eyre::Result<bool> {
+    if self.get(key).await?.is_none() {
+      self.set(key, value);
+      Ok(true)
+    } else {
+      Ok(false)
+    }
+  }
+
+  // public api
+
+  pub fn drop_database(&self) {
+    #[cfg(not(debug_assertions))]
+    panic!("Attempted to drop database in release mode !!!");
+    self.dirty();
+    self.ref_inner().clear_range(&self.dss.range().0, &self.dss.range().1);
+  }
+
+  pub async fn insert_opaque_setup(&self, key: &[u8]) -> eyre::Result<bool> {
+    self.set_if_empty(&FDB_KEY_OPAQUE_SETUP, key).await
+  }
+
+  pub async fn get_opaque_setup(&self) -> eyre::Result<Option<Vec<u8>>> {
+    self.get(&FDB_KEY_OPAQUE_SETUP).await
+  }
+
+  pub async fn insert_server_secret_key(&self, key: &[u8]) -> eyre::Result<bool> {
+    self.set_if_empty(&FDB_KEY_SERVER_SECRET, key).await
+  }
+
+  pub async fn get_server_secret_key(&self) -> eyre::Result<Option<Vec<u8>>> {
+    self.get(&FDB_KEY_SERVER_SECRET).await
+  }
+
+  pub async fn get_counter(&self, name: &str) -> eyre::Result<Option<u64>> {
+    let value = self.get(&("counter", &name)).await?
+      .map(|v| v.try_into().map(u64::from_le_bytes))
+      .transpose()
+      .map_err(|_| eyre::eyre!("Invalid counter format"))?;
+
+    Ok(value)
+  }
+
+  pub fn set_counter(&self, name: &str, value: u64) {
+    self.set(&("counter", &name), &value.to_le_bytes());
+  }
+
+  pub async fn create_user(&self, user_id: &[u8], email: &str) -> eyre::Result<CreateUserRet> {
+    if self.get(&("email", email, "user_id")).await?.is_some() {
+      return Ok(CreateUserRet::EMailAlreadyRegistered);
+    }
+
+    if self.get(&("user_id", user_id, "email")).await?.is_some() {
+      return Ok(CreateUserRet::UserIDAlreaderRegistered);
+    }
+
+    self.set(&("email", email, "user_id"), user_id);
+    self.set(&("user_id", user_id, "email"), email.as_bytes());
+    Ok(CreateUserRet::Created)
+  }
+
+  pub async fn get_user_id(&self, email: &str) -> eyre::Result<Option<Vec<u8>>> {
+    self.get(&("email", email, "user_id")).await
+  }
+
+  pub async fn get_user_opaque_registration(&self, user_id: &[u8]) -> eyre::Result<Option<Vec<u8>>> {
+    self.get(&("user_id", user_id, "opaque_registration")).await
+  }
+
+  pub fn set_user_opaque_registration(&self, user_id: &[u8], opaque_registration: &[u8]) {
+    self.set(&("user_id", user_id, "opaque_registration"), opaque_registration);
   }
 }

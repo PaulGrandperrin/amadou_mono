@@ -1,24 +1,36 @@
 
-use amadou_api::{ErrorAction, Request, Response, RpcEnum::Greet, RpcError, RpcTrait};
-use color_eyre::eyre::{self, Context};
+use amadou_api::{opaque::OpaqueConf, ErrorAction, Request, Response, RpcEnum::{AddUser, Greet, LoginFinish, LoginStart, NewCredentials}, RpcError, RpcTrait};
+use color_eyre::eyre::{self, Context, eyre};
 use futures::{FutureExt, TryFutureExt};
+use opaque_ke::ServerSetup;
 use tracing::{field, Instrument};
 
-use crate::{db::Db, error::{EyreError, ServerError, ServerResult}};
+use crate::{constants::FDB_DIRECTORY, db::Db, error::{EyreError, ServerError, ServerResult}};
 
 pub trait RpcImpl: RpcTrait {
-  async fn call(&self, core: &Core) -> ServerResult<Self::Ret>;
+  fn call(&self, core: &Core) -> impl std::future::Future<Output = ServerResult<Self::Ret>> + Send;
 }
 
 pub struct Core {
   pub db: Db,
+  pub opaque_setup: ServerSetup<OpaqueConf>,
+  pub secret_key: Vec<u8>,
 }
 
 impl Core {
 
-  pub fn new() -> eyre::Result<Self> {
+  pub async fn new() -> eyre::Result<Self> {
+    let db = Db::new(&vec![String::from(FDB_DIRECTORY)]).await?;
+    let txn = db.create_txn()?;
+    let opaque_setup = txn.get_opaque_setup().await?.ok_or_else(|| eyre!("Opaque setup not found"))?;
+    let opaque_setup = ServerSetup::deserialize(&opaque_setup).wrap_err("Opaque setup deserialization error")?;
+
+    let secret_key = txn.get_server_secret_key().await?.ok_or_else(|| eyre!("Server secret key not found"))?;
+
     Ok(Self {
-      db: Db::new()?,
+      db,
+      opaque_setup,
+      secret_key,
     })
   }
 
@@ -58,7 +70,11 @@ impl Core {
 
     // dispatch and serialize response
     let r = match req.rpc {
-      Greet(meth) => self.call_meth_and_serialize(meth).await?,
+        Greet(args) => self.call_meth_and_serialize(args).await?,
+        NewCredentials(args) => self.call_meth_and_serialize(args).await?,
+        AddUser(args) => self.call_meth_and_serialize(args).await?,
+        LoginStart(args) => self.call_meth_and_serialize(args).await?,
+        LoginFinish(args) => self.call_meth_and_serialize(args).await?,
     };
 
     Ok(r)
@@ -69,10 +85,10 @@ impl Core {
     let server_result = meth.call(&self).await;
 
     let rpc_result = server_result
-      .map(|r| {
-          tracing::info!("Response: {:?}", r);
-          r
-      })
+      // .map(|r| {
+      //     tracing::info!("Response: {:?}", r);
+      //     r
+      // })
       .map_err(|ServerError{rpc_error, unexpected_error}| {
         if let Some(e) = unexpected_error {
           tracing::error!("Unexpected rpc error: {}", e);
@@ -82,6 +98,7 @@ impl Core {
       });
 
     let resp = Response { rpc_result };
+    tracing::info!("{:?}", resp);
     Ok(borsh::to_vec(&resp)?)
   }
 }
