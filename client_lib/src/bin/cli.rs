@@ -1,5 +1,5 @@
 use amadou_api::Greet;
-use amadou_client_lib::api_client::ApiClient;
+use amadou_client_lib::core::client::Client;
 use rustyline::{error::ReadlineError, DefaultEditor};
 use tracing::{info, error};
 use tracing_error::ErrorLayer;
@@ -9,8 +9,7 @@ pub fn setup_logger() -> eyre::Result<()> {
   let format_layer = tracing_subscriber::fmt::layer()
     .with_span_events(FmtSpan::NONE)
     .with_filter(
-      EnvFilter::from_default_env()
-        .add_directive("info".parse()?)
+      EnvFilter::try_from_default_env().or_else(|_| EnvFilter::try_new("info")).expect("Failed to create EnvFilter")
     );
   
   let r = Registry::default()
@@ -30,7 +29,7 @@ fn main() -> eyre::Result<()> {
 
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     
-    let client = ApiClient::new("localhost", 8080, false);
+    let client = Client::new("localhost", 8080, false, "en_US".to_string());
     // let client = ApiClient::new("api.amadou.grandperrin.fr", 443, true);
 
     let mut rl = DefaultEditor::new()?;
@@ -44,13 +43,9 @@ fn main() -> eyre::Result<()> {
             Ok(line) => {
                 rl.add_history_entry(line.as_str())?;
                 let f = async { match *line.split_ascii_whitespace().collect::<Vec<_>>().as_slice() {
-                    ["greet", name] => {
-                      client.call(Greet {name: name.to_owned() })
-                        .await
-                        // .and_then(|r| r.map_err(|e| eyre::eyre!("rpc error: {:?}", e)))
-                    },
-                    // ["signup", username, password] => client.signup(username, password).await.map(|e| format!("{:?}", e)),
-                    // ["login", username, password] => client.login(username, password, false, false).await.map(|e| format!("{:?}", e)),
+                    ["greet", name] => client.greet(name).await,
+                    ["signup", username, password] => client.signup(username, password).await.map(|e| format!("{:?}", e)),
+                    ["login", username, password] => client.login(username, password).await.map(|e| format!("{:?}", e)),
                     // ["login_uber", username, password] => client.login(username, password, true, false).await.map(|e| format!("{:?}", e)),
                     // ["login_recovery", recovery_key] => client.login_recovery(recovery_key, false, false).await.map(|e| format!("{:?}", e)),
                     // ["login_recovery_uber", recovery_key] => client.login_recovery(recovery_key, true, false).await.map(|e| format!("{:?}", e)),

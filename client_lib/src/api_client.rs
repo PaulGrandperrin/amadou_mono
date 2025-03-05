@@ -10,13 +10,15 @@ const HTTP_PATH: &str = "api/v1"; // TODO remove when fix
 pub struct ApiClient {
   reqwest_client: reqwest::Client,
   url: String,
+  lang: String,
 }
 
 impl ApiClient {
-  pub fn new(host: &str, port: u16, ssl: bool) -> Self {
+  pub fn new(host: &str, port: u16, ssl: bool, lang: String) -> Self {
     Self {
       reqwest_client: reqwest::Client::new(),
       url: format!("http{}://{host}:{port}/{HTTP_PATH}", if ssl { "s" } else { "" }),
+      lang,
     }
   }
 
@@ -24,6 +26,7 @@ impl ApiClient {
     let req = Request {
       rpc: c.into_enum(),
       client_version: "0.0.0".to_owned(),
+      lang: self.lang.clone(),
     };
     let body = borsh::to_vec(&req)?;
 

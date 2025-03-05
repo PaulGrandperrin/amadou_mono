@@ -1,0 +1,137 @@
+use amadou_api::{opaque::OPAQUE_SERVER_IDENTIFIER, AddUser, AddUserRet, Greet, LoginFinish, LoginFinishRet, LoginStart, LoginStartRet, NewCredentials, NewCredentialsRet};
+use opaque_ke::{rand::rngs::OsRng, ClientLogin, ClientLoginFinishParameters, ClientLoginFinishResult, ClientLoginStartResult, ClientRegistration, ClientRegistrationFinishParameters, ClientRegistrationFinishResult, ClientRegistrationStartResult, CredentialResponse, Identifiers, RegistrationResponse};
+use eyre::eyre;
+use crate::{api_client::ApiClient, api_error::{ApiResult, ResultExt}, opaque::OpaqueConf};
+
+
+pub struct Client {
+  pub api_client: ApiClient,
+}
+
+impl Client {
+  pub fn new(host: &str, port: u16, ssl: bool, lang: String) -> Self {
+    Self {
+      api_client: ApiClient::new(host, port, ssl, lang),
+    }
+  }
+
+  pub async fn greet(&self, name: &str) -> ApiResult<String> {
+    self.api_client.call(Greet { name: name.to_string() }).await.map(|r| r.message)
+  }
+
+  pub async fn signup(&self, email: &str, password: &str) -> ApiResult<()> {
+    let mut rng = OsRng;
+
+    // construct registration request
+    let ClientRegistrationStartResult {
+      state,
+      message,
+    } = ClientRegistration::<OpaqueConf>::start(
+      &mut rng,
+      password.as_bytes()
+    )?; // TODO can fail with negligible probability because of the blinding step (5.2.1) => ask for another password
+
+    // send registration request
+    let NewCredentialsRet {
+      secret_server_state,
+      opq_msg,
+    } = self.api_client.call(NewCredentials {
+        opq_msg: message.serialize().to_vec(),
+        email: email.to_owned(),
+    }).await?;
+
+    // construct registration 
+    let opq_msg = RegistrationResponse::deserialize(&opq_msg)?;
+    let ClientRegistrationFinishResult {
+        message: opq_msg,
+        export_key,
+        server_s_pk: _,
+    } = state.finish(
+      &mut rng,
+      password.as_bytes(),
+      opq_msg,
+      ClientRegistrationFinishParameters::new(
+        Identifiers {
+          client: Some(email.as_bytes()),
+          server: Some(OPAQUE_SERVER_IDENTIFIER),
+        },
+        None, // TODO ???
+      ),
+    ).map_err(|e| eyre!(e)).with_msg("TODO")?;
+
+    let export_key = export_key[0..32].to_vec();
+    let opq_msg = opq_msg.serialize().to_vec();
+
+    // send registration
+    let AddUserRet {
+      authed_session_token
+    } = self.api_client.call(AddUser {
+      secret_server_state,
+      opq_msg,
+    }).await?;
+
+    // NOTE dont use export_key before here
+
+    tracing::info!(?authed_session_token, "Signup successful");
+
+    Ok(())
+  }
+
+  pub async fn login(&self, email: &str, password: &str) -> ApiResult<()> {
+    let mut rng = OsRng;
+
+    let ClientLoginStartResult{
+      message: opq_msg,
+      state: opq_state,
+    } = ClientLogin::<OpaqueConf>::start(
+      &mut rng,
+      password.as_bytes(),
+    )?; // NOTE can fail with negligible probability but then must have failed at registration too (6.3.2.1)
+
+    let opq_msg = opq_msg.serialize().to_vec();
+
+    let LoginStartRet {
+      secret_server_state,
+      opq_msg
+    } = self.api_client.call(LoginStart {
+      email: email.to_owned(),
+      opq_msg,
+    }).await?;
+
+    let opq_msg = CredentialResponse::deserialize(&opq_msg)?;
+
+    let ClientLoginFinishResult {
+      message: opq_msg,
+      session_key,
+      export_key,
+      server_s_pk: _,
+    } = opq_state.finish(
+      password.as_bytes(),
+      opq_msg,
+      ClientLoginFinishParameters::new(
+        None,
+        Identifiers {
+          client: Some(email.as_bytes()),
+          server: Some(OPAQUE_SERVER_IDENTIFIER),
+        },
+        None, // TODO ???
+      ),
+    )?;
+
+    let opq_msg = opq_msg.serialize().to_vec();
+
+    let LoginFinishRet {
+      authed_session_token,
+     } = self.api_client.call(LoginFinish {
+      secret_server_state,
+      opq_msg,
+    }).await?;
+
+    // NOTE dont use export_key before here
+
+    tracing::info!(?authed_session_token, "Login successful");
+
+    Ok(())
+  }
+}
+
