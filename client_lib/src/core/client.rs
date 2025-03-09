@@ -1,4 +1,4 @@
-use amadou_api::{opaque::OPAQUE_SERVER_IDENTIFIER, AddUser, AddUserRet, Greet, LoginFinish, LoginFinishRet, LoginStart, LoginStartRet, NewCredentials, NewCredentialsRet};
+use amadou_api::{opaque::OPAQUE_SERVER_IDENTIFIER, rpc::{AddUser, AddUserRet, Greet, LoginFinish, LoginFinishRet, LoginStart, LoginStartRet, NewCredentials, NewCredentialsRet}};
 use opaque_ke::{rand::rngs::OsRng, ClientLogin, ClientLoginFinishParameters, ClientLoginFinishResult, ClientLoginStartResult, ClientRegistration, ClientRegistrationFinishParameters, ClientRegistrationFinishResult, ClientRegistrationStartResult, CredentialResponse, Identifiers, RegistrationResponse};
 use eyre::eyre;
 use crate::{api_client::ApiClient, api_error::{ApiResult, ResultExt}, opaque::OpaqueConf};
@@ -47,7 +47,7 @@ impl Client {
       secret_server_state,
       opq_msg,
     } = self.api_client.call(NewCredentials {
-        opq_msg: message.serialize().to_vec(),
+        opq_msg: message.serialize().to_vec().into(),
         email: email.to_owned(),
     }).await?;
 
@@ -71,7 +71,7 @@ impl Client {
     ).map_err(|e| eyre!(e)).with_msg("TODO")?;
 
     let export_key = export_key[0..32].to_vec();
-    let opq_msg = opq_msg.serialize().to_vec();
+    let opq_msg = opq_msg.serialize().to_vec().into();
 
     // send registration
     let AddUserRet {
@@ -99,7 +99,7 @@ impl Client {
       password.as_bytes(),
     )?; // NOTE can fail with negligible probability but then must have failed at registration too (6.3.2.1)
 
-    let opq_msg = opq_msg.serialize().to_vec();
+    let opq_msg = opq_msg.serialize().to_vec().into();
 
     let LoginStartRet {
       secret_server_state,
@@ -129,7 +129,7 @@ impl Client {
       ),
     )?;
 
-    let opq_msg = opq_msg.serialize().to_vec();
+    let opq_msg = opq_msg.serialize().to_vec().into();
 
     let LoginFinishRet {
       authed_session_token,

@@ -1,4 +1,3 @@
-use amadou_api::Greet;
 use amadou_client_lib::core::client::Client;
 use rustyline::{error::ReadlineError, DefaultEditor};
 use tracing::{info, error};
