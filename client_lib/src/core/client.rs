@@ -19,6 +19,17 @@ impl Client {
     self.api_client.call(Greet { name: name.to_string() }).await.map(|r| r.message)
   }
 
+  fn argon2_params() -> argon2::Argon2<'static> {
+    // https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#argon2id
+    let argon2_params = argon2::Params::new(19456, 2, 1, None).unwrap();
+    let argon2_params = argon2::Argon2::new(
+        argon2::Algorithm::Argon2id,
+        argon2::Version::V0x13,
+        argon2_params,
+    );
+    argon2_params
+  }
+
   pub async fn signup(&self, email: &str, password: &str) -> ApiResult<()> {
     let mut rng = OsRng;
 
@@ -55,7 +66,7 @@ impl Client {
           client: Some(email.as_bytes()),
           server: Some(OPAQUE_SERVER_IDENTIFIER),
         },
-        None, // TODO ???
+        Some(&Self::argon2_params()),
       ),
     ).map_err(|e| eyre!(e)).with_msg("TODO")?;
 
@@ -114,7 +125,7 @@ impl Client {
           client: Some(email.as_bytes()),
           server: Some(OPAQUE_SERVER_IDENTIFIER),
         },
-        None, // TODO ???
+        Some(&Self::argon2_params()),
       ),
     )?;
 

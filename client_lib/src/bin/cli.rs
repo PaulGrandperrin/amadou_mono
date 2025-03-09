@@ -30,7 +30,6 @@ fn main() -> eyre::Result<()> {
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     
     let client = Client::new("localhost", 8080, false, "en_US".to_string());
-    // let client = ApiClient::new("api.amadou.grandperrin.fr", 443, true);
 
     let mut rl = DefaultEditor::new()?;
     if rl.load_history("history.txt").is_err() {
