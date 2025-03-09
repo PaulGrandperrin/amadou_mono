@@ -1,5 +1,5 @@
 use amadou_api::{Greet, RpcError};
-use amadou_client_lib::api_client::ApiClient;
+use amadou_client_lib::{api_client::ApiClient, core::client::Client};
 use flutter_rust_bridge::{frb, DartFnFuture};
 use tracing::{error, info};
 use tracing_error::ErrorLayer;
@@ -37,20 +37,26 @@ pub fn init_app() {
   flutter_rust_bridge::setup_default_user_utils();
 }
 
-pub struct FfiApiClient(ApiClient, Box<dyn Fn(String) -> DartFnFuture<u32> + Send + Sync>);
+pub struct FfiApiClient {
+  client: Client,
+  db: Box<dyn Fn(String) -> DartFnFuture<u32> + Send + Sync>,
+}
 
 impl FfiApiClient {
   #[frb(sync)]
   pub fn new(host: String, port: u16, ssl: bool, cb: impl Fn(String) -> DartFnFuture<u32> + Send + Sync + 'static) -> Self {
     info!("Connecting to {}:{} {} SSL", host, port, if ssl { "with" } else { "without" });
-    FfiApiClient(ApiClient::new(&host, port, ssl), Box::new(cb))
+    FfiApiClient{
+      client: Client::new(&host, port, ssl, "en_US".to_owned()),
+      db: Box::new(cb),
+    }
   }
 
   pub async fn greet(&self, name: String) -> Result<String, RpcError> {
-    let count = self.1(name.clone()).await;
-    self.0.call(Greet { name })
+    let count = (self.db)(name.clone()).await;
+    self.client.greet(&name)
       .await
-      .map(|m| format!("{}, {} times", m.message, count))
+      .map(|m| format!("{}, {} times", m, count))
       .map_err(|e| {
         if let Some(e) = e.eyre_error {
           error!("Greet call failed: {:?}", e);
