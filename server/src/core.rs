@@ -1,5 +1,5 @@
 
-use amadou_api::{opaque::OpaqueConf, ErrorAction, Request, Response, RpcEnum::{AddUser, Greet, LoginFinish, LoginStart, NewCredentials}, RpcError, RpcTrait};
+use amadou_api::{opaque::OpaqueConf, rpc::{ErrorAction, Request, Response, RpcEnum::{AddUser, Greet, LoginFinish, LoginStart, NewCredentials}, RpcError, RpcTrait}};
 use color_eyre::eyre::{self, Context, eyre};
 use futures::{FutureExt, TryFutureExt};
 use opaque_ke::ServerSetup;

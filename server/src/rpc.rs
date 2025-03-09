@@ -1,10 +1,12 @@
-use amadou_api::{opaque::{OpaqueConf, OPAQUE_SERVER_IDENTIFIER}, AddUser, ErrorAction, Greet, GreetRet, LoginFinish, LoginStart, NewCredentials, RpcError, RpcTrait};
+use amadou_api::{opaque::{OpaqueConf, OPAQUE_SERVER_IDENTIFIER}, rpc::{AddUser, ErrorAction, Greet, GreetRet, LoginFinish, LoginStart, NewCredentials, RpcError, RpcTrait}};
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::eyre;
 use opaque_ke::{rand::{self, rngs::{OsRng, StdRng}, Rng, SeedableRng}, CredentialFinalization, CredentialRequest, Identifiers, RegistrationRequest, RegistrationUpload, ServerLogin, ServerLoginFinishResult, ServerLoginStartParameters, ServerLoginStartResult, ServerRegistration, ServerSetup};
 use tracing::Level;
 
 use crate::{constants::FDB_KEY_OPAQUE_SETUP, core::{Core, RpcImpl}, db::txn::CreateUserRet, error::{ResultExt, ServerError, ServerResult}, server_bail, server_err};
+
+// TODO if OsRand performance becomes an issue, we can use a seeded RNG per thread, like ThreadRng. Unfortunately, ThreadRng is based on Chacha12 which might not be secure enough. Maybe build a custom one.
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
 struct RegistrationSecretState {
@@ -55,7 +57,7 @@ impl RpcImpl for NewCredentials {
       user_id,
     })?; //TODO seal
 
-    let opq_msg = reg_start.message.serialize().to_vec();
+    let opq_msg = reg_start.message.serialize().to_vec().into();
 
     Ok(Self::Ret {
       secret_server_state,
@@ -91,7 +93,7 @@ impl RpcImpl for AddUser {
     txn.commit().await?;
 
     Ok(Self::Ret {
-      authed_session_token: b"logged in".to_vec(), // TODO
+      authed_session_token: b"logged in".to_vec().into(), // TODO
     })
   }
 }
@@ -152,12 +154,12 @@ impl RpcImpl for LoginStart {
       },
     )?;
 
-    let opq_msg = message.serialize().to_vec();
+    let opq_msg = message.serialize().to_vec().into();
     let opq_state = state.serialize().to_vec();
 
     let secret_server_state = borsh::to_vec(&ServerLoginState {
       opq_state,
-    })?; // TODO seal
+    })?.into(); // TODO seal
 
     Ok(Self::Ret {
       secret_server_state,
@@ -180,7 +182,7 @@ impl RpcImpl for LoginFinish {
     } = opq_state.finish(opq_msg)?;
 
     Ok(Self::Ret {
-      authed_session_token: b"logged in".to_vec(), // TODO
+      authed_session_token: b"logged in".to_vec().into(), // TODO
     })
   }
 }
