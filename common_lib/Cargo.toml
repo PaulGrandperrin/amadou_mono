@@ -6,4 +6,5 @@ edition = "2021"
 [dependencies]
 borsh = { version = "1", features = [ "derive" ]}
 nestify = "0.3"
-opaque-ke = "3"
+opaque-ke = { version = "3", features = ["argon2"] }
+argon2 = "0.5"
