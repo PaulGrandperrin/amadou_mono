@@ -1,4 +1,4 @@
-rust_input: crate::ffi,amadou_api # amadou_client_lib makes FRB generate invalid rust code
+rust_input: crate::ffi #,amadou_api # amadou_client_lib makes FRB generate invalid rust code
 rust_root: rust/
 dart_output: lib/rust_ffi
 enable_lifetime: true # experimental feature

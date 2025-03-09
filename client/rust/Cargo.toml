@@ -12,7 +12,7 @@ tracing-error = "0.2"
 tracing-subscriber = { version = "0.3", features = [ "env-filter" ]}
 flutter_rust_bridge = "=2.8.0"
 amadou_client_lib = { path = "../../client_lib", default-features = false }
-amadou_api = { path = "../../api", default-features = false }
+amadou_api = { path = "../../api" }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
