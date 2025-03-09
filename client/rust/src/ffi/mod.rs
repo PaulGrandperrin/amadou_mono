@@ -1,4 +1,4 @@
-use amadou_api::RpcError;
+use amadou_api::rpc::RpcError;
 use amadou_client_lib::core::client::Client;
 use flutter_rust_bridge::{frb, DartFnFuture};
 use tracing::{error, info};
