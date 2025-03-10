@@ -20,7 +20,7 @@ class SettingsWidget extends HookConsumerWidget {
           CounterWidget(name: "c"),
           FutureBuilder(
             future: () async {
-              final c = ref.watch(ffiApiClientProvider);
+              final c = ref.watch(apiClientProvider);
               return await c.greet(name: "Paul");
             }(),
             builder: (context, snapshot) {

@@ -8,7 +8,7 @@ part 'user.g.dart';
 
 final log = Logger('UserProvider');
 
-@Riverpod(keepAlive: true)
+@Riverpod() // automatic disposal
 class User extends _$User {
   late final String _userId;
 

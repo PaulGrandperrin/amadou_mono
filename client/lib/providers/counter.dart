@@ -7,7 +7,7 @@ part 'counter.g.dart';
 
 final log = Logger('CounterProvider');
 
-@Riverpod(keepAlive: true)  
+@Riverpod() // automatic disposal
 class Counter extends _$Counter {
   late final String _id;
 

@@ -8,7 +8,7 @@ part 'conversation.g.dart';
 
 final log = Logger('ConversationProvider');
 
-@Riverpod(keepAlive: true)
+@Riverpod() // automatic disposal
 class Conversation extends _$Conversation {
   late final String _userId;
 

@@ -32,7 +32,7 @@ pub fn init_app() {
   // #[cfg(target_family = "wasm")]
   // let subscriber  = subscriber.with(wasm_tracing::WasmLayer::default()); // already done by FRB
 
-  subscriber.init();
+  let _ = subscriber.try_init();
 
   flutter_rust_bridge::setup_default_user_utils();
 }
@@ -60,6 +60,17 @@ impl FfiApiClient {
       .map_err(|e| {
         if let Some(e) = e.eyre_error {
           error!("Greet call failed: {:?}", e);
+        }
+        e.rpc_error
+      })
+  }
+
+  pub async fn login(&self, email: String, password: String) -> Result<(), RpcError> {
+    self.client.login(&email, &password)
+      .await
+      .map_err(|e| {
+        if let Some(e) = e.eyre_error {
+          error!("Login call failed: {:?}", e);
         }
         e.rpc_error
       })
