@@ -3,10 +3,11 @@ use std::{cmp::{self, Ordering}, fmt, hash::{Hash, Hasher}, marker::PhantomData,
 
 use borsh::{BorshDeserialize, BorshSerialize};
 
-// NOTE look into derive_more, nutype and newtype_derive_2018
+// NOTE look into derive_more, nutype, synonym and newtype_derive_2018
+// TODO read https://www.howtocodeit.com/articles/ultimate-guide-rust-newtypes
 
 // #[derive(Default, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-#[derive(BorshSerialize, BorshDeserialize)]
+// #[derive(BorshSerialize, BorshDeserialize)]
 pub struct Bytes<P: ?Sized>(Vec<u8>, PhantomData<P>);
 
 // maybe that's too generic
@@ -146,6 +147,19 @@ impl<'a, P> IntoIterator for &'a mut Bytes<P> {
   }
 }
 
+impl<P> BorshSerialize for Bytes<P> {
+  fn serialize<W: std::io::Write>(&self, writer: &mut W) -> std::io::Result<()> {
+    self.0.serialize(writer)
+  }
+}
+
+impl<P> BorshDeserialize for Bytes<P> {
+  fn deserialize_reader<R: std::io::Read>(reader: &mut R) -> std::io::Result<Self> {
+    let v = BorshDeserialize::deserialize_reader(reader)?;
+    Ok(Self(v, PhantomData))
+  }
+}
+
 // impl<P> Serialize for Bytes<P> {
 //   fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
 //   where
@@ -215,3 +229,27 @@ impl<'a, P> IntoIterator for &'a mut Bytes<P> {
 //     deserializer.deserialize_byte_buf(BytesVisitor(PhantomData))
 //   }
 // }
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  enum _Test {}
+  type TestBytes = Bytes<_Test>;
+
+  #[test]
+  fn borsh() {
+    let plain_type = vec![1, 2, 3];
+    let new_type = TestBytes::from(plain_type.clone());
+
+    let plain_type_ser = borsh::to_vec(&plain_type).unwrap();
+    let new_type_ser = borsh::to_vec(&new_type).unwrap();
+    
+    assert_eq!(plain_type_ser, new_type_ser);
+
+    let plain_type = borsh::from_slice::<Vec<u8>>(&plain_type_ser).unwrap();
+    let new_type = borsh::from_slice::<TestBytes>(&new_type_ser).unwrap();
+
+    assert_eq!(plain_type, new_type.into_vec());
+  }
+}
