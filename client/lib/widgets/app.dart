@@ -1,8 +1,11 @@
-import 'package:amadou/providers/kv.dart';
+import 'package:amadou/providers/authed_client.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:logging/logging.dart';
 import '../router.dart';
+
+final log = Logger('App');
 
 class App extends HookConsumerWidget {
   const App({super.key});
@@ -28,8 +31,9 @@ class App extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isLoggedIn = ref.watch(kVProvider("isLoggedIn"));
-    return isLoggedIn.when(
+    final authedClient = ref.watch(authedClientProvider);
+    log.info("Authentication status: $authedClient");
+    return authedClient.when(
         loading: () => const Center(
           child: SizedBox(
             width: 50,
@@ -38,8 +42,7 @@ class App extends HookConsumerWidget {
           ),
         ),
         data: (data) {
-          final isLoggedIn = data as bool? ?? false;
-          final router = isLoggedIn ? buildRouterLoggedIn() : buildRouterLoggedOut();
+          final router = data == null ? buildRouterLoggedOut() : buildRouterLoggedIn();
           return buildApp(router);
         },
         error: (error, stack) => throw error,

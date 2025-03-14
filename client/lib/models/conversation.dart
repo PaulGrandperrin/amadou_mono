@@ -20,7 +20,7 @@ class Conversation with _$Conversation {
     return Conversation(
       userId: c.userId,
       messages: (jsonDecode(c.messagesJson) as List<dynamic>)
-        .map((e) => Message.fromJson(e))
+        .map((e) => Message.fromJson(e as Map<String, Object?>))
         .toList(),
     );
   }

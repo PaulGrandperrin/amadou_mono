@@ -1,5 +1,4 @@
-import 'package:amadou/providers/rust_client.dart';
-import 'package:amadou/rust_ffi/mirrors.dart';
+import 'package:amadou/providers/greetings.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -18,28 +17,36 @@ class SettingsWidget extends HookConsumerWidget {
           CounterWidget(name: "b"),
           CounterWidget(name: "c"),
           CounterWidget(name: "c"),
-          FutureBuilder(
-            future: () async {
-              final c = ref.watch(apiClientProvider);
-              return await c.greet(name: "Paul");
-            }(),
-            builder: (context, snapshot) {
-              if (snapshot.hasData) {
-                final data = snapshot.data!;
-                return Text(data);
-              } else if (snapshot.hasError) {
-                final e = snapshot.error;
-                  switch (e) {
-                    case RpcError():
-                      return Text('message: ${e.message ?? '-'}, action: ${e.action}');
-                    default:
-                      return Text(e.toString());
-                  }
-              } else {
-                return const CircularProgressIndicator();
-              }
-            },
-          ),
+          Consumer(builder: (_, ref, __) {
+            final c = ref.watch(greetingsProvider("Paul"));
+            return Text(c.when(
+              data: (data) => data,
+              loading: () => 'Loading...',
+              error: (error, _) => 'Error: $error',
+            ));
+          }),
+          // FutureBuilder(
+          //   future: () async {
+          //     final c = ref.watch(rustClientProvider);
+          //     return await c.greet(name: "Paul");
+          //   }(),
+          //   builder: (context, snapshot) {
+          //     if (snapshot.hasData) {
+          //       final data = snapshot.data!;
+          //       return Text(data);
+          //     } else if (snapshot.hasError) {
+          //       final e = snapshot.error;
+          //         switch (e) {
+          //           case RpcError():
+          //             return Text('message: ${e.message ?? '-'}, action: ${e.action}');
+          //           default:
+          //             return Text(e.toString());
+          //         }
+          //     } else {
+          //       return const CircularProgressIndicator();
+          //     }
+          //   },
+          // ),
         ],
       ),
     );

@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:vibration/vibration.dart';
 import 'package:vector_math/vector_math_64.dart' hide Colors;
 
 class SearchWidget extends StatefulWidget {

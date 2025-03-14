@@ -11,7 +11,7 @@ part 'conversations.g.dart';
 
 final log = Logger('ConversationsProvider');
 
-@Riverpod(keepAlive: true)
+@Riverpod(keepAlive: false)
 class Conversations extends _$Conversations {
 
   @override

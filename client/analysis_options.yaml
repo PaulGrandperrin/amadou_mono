@@ -7,6 +7,6 @@ analyzer:
   exclude:
     - build/**
     - .dart_tool/**
-    # - lib/rust_ffi/frb_generated.dart
+    - lib/rust_ffi/frb_generated.dart
   plugins:
     - custom_lint

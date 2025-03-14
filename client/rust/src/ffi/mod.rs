@@ -1,5 +1,5 @@
 use amadou_api::rpc::RpcError;
-use amadou_client_lib::core::client::Client;
+use amadou_client_lib::core::client::Client as RustClient;
 use flutter_rust_bridge::{frb, DartFnFuture};
 use tracing::{error, info};
 use tracing_error::ErrorLayer;
@@ -37,18 +37,21 @@ pub fn init_app() {
   flutter_rust_bridge::setup_default_user_utils();
 }
 
-pub struct FfiApiClient {
-  client: Client,
+pub struct Client {
+  client: RustClient,
   // db: Box<dyn Fn(String) -> DartFnFuture<u32> + Send + Sync>,
 }
 
-impl FfiApiClient {
+pub struct AuthedClient {
+  client: RustClient,
+  // db: Box<dyn Fn(String) -> DartFnFuture<u32> + Send + Sync>,
+}
+
+impl AuthedClient {
   #[frb(sync)]
-  pub fn new(host: String, port: u16, ssl: bool /*, cb: impl Fn(String) -> DartFnFuture<u32> + Send + Sync + 'static */) -> Self {
-    info!("Connecting to {}:{} {} SSL", host, port, if ssl { "with" } else { "without" });
-    FfiApiClient{
-      client: Client::new(&host, port, ssl, "en_US".to_owned()),
-      // db: Box::new(cb),
+  pub fn new(client: Client) -> Self {
+    Self {
+      client: client.client,
     }
   }
 
@@ -64,8 +67,20 @@ impl FfiApiClient {
         e.rpc_error
       })
   }
+}
 
-  pub async fn login(&self, email: String, password: String) -> Result<(), RpcError> {
+impl Client {
+  #[frb(sync)]
+  pub fn new(host: String, port: u16, ssl: bool /*, cb: impl Fn(String) -> DartFnFuture<u32> + Send + Sync + 'static */) -> Self {
+    info!(host, port, ssl, "Creating FfiClient");
+    Self{
+      client: RustClient::new(&host, port, ssl, "en_US".to_owned()),
+      // db: Box::new(cb),
+    }
+  }
+
+
+  pub async fn login(&mut self, email: String, password: String) -> Result<(), RpcError> {
     self.client.login(&email, &password)
       .await
       .map_err(|e| {

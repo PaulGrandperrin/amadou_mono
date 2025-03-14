@@ -1,4 +1,4 @@
-import 'package:amadou/providers/kv.dart';
+import 'package:amadou/providers/authed_client.dart';
 import 'package:amadou/widgets/frosted_glass.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -72,7 +72,7 @@ class HomePage extends HookConsumerWidget {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
-          ref.read(kVProvider("isLoggedIn").notifier).set(false);
+          await ref.read(authedClientProvider.notifier).logout();
         },
         tooltip: 'Logout',
         child: const Icon(Icons.logout),

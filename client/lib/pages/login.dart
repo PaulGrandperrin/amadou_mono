@@ -1,5 +1,4 @@
-import 'package:amadou/providers/kv.dart';
-import 'package:amadou/providers/rust_client.dart';
+import 'package:amadou/providers/authed_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
@@ -56,35 +55,20 @@ class Login extends HookConsumerWidget {
               onPressed: () async {
                 if (formKey.currentState!.validate()) {
                   formKey.currentState!.save();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('email: ${email.value}, password: ${password.value}')),
-                  );
 
-                  ref.read(apiClientProvider.notifier).login(
-                    email.value!,
-                    password.value!,
-                  ).then((result) {
-                    // if (result.isError) {
-                    //   ScaffoldMessenger.of(context).showSnackBar(
-                    //     SnackBar(content: Text('Login failed: ${result.error}')),
-                    //   );
-                    //   return;
-                    // }
-                    // final token = result.value;
+                  try {
+                    final c = ref.read(authedClientProvider.notifier);
+                    await c.login(email.value!, password.value!);
                     log.info("Login successful");
-                    ref.read(kVProvider("isLoggedIn").notifier).set(true);
-                  }).catchError((error) {
-                    log.severe("Login error: $error");
-                    // ScaffoldMessenger.of(context).showSnackBar(
-                    //   SnackBar(content: Text('Login error: $error')),
-                    // );
-                  });
+                  } catch (e) {
+                    log.severe("Login failed: $e");
+                  }
                 }
               },
               child: const Text("Login"),
             ),
             ElevatedButton(
-              onPressed: () async {
+              onPressed: () {
                 GoRouter.of(context).go("/signup");
               },
               child: const Text("Sign Up"),

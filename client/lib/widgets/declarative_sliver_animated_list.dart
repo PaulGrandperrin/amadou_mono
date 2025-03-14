@@ -26,8 +26,8 @@ class _DeclarativeSliverAnimatedListState<T> extends State<DeclarativeSliverAnim
   final GlobalKey<SliverAnimatedListState> _listKey = GlobalKey<SliverAnimatedListState>();
 
   @override
-  void didUpdateWidget(DeclarativeSliverAnimatedList oldWidget) {
-    super.didUpdateWidget(oldWidget as DeclarativeSliverAnimatedList<T>);
+  void didUpdateWidget(DeclarativeSliverAnimatedList<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
 
     final newItems = widget.items;
     final oldItems = oldWidget.items;
