@@ -5,7 +5,7 @@ use crate::{api_client::ApiClient, api_error::{ApiResult, ResultExt}, opaque::Op
 
 
 pub struct Client {
-  pub api_client: ApiClient,
+  api_client: ApiClient,
 }
 
 impl Client {
