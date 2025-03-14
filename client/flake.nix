@@ -7,7 +7,10 @@
   };
 
   inputs = {
-    nixpkgs.url = "nixpkgs";
+    nixpkgs = {
+      type = "indirect"; # take it from the registry
+      id   = "nixpkgs";
+    };
     nixos-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     android-nixpkgs = {
       url = "github:tadfisher/android-nixpkgs/stable";
