@@ -7,27 +7,31 @@
   };
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    nixpkgs = {
+      type = "indirect"; # take it from the registry
+      id   = "nixpkgs";
+    };
+    nixos-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     devenv = {
       url = "github:cachix/devenv";
       # don't override deps to be able to use the cache
     };
     flake-parts = {
       url = "github:hercules-ci/flake-parts";
-      inputs.nixpkgs-lib.follows = "nixpkgs";
+      inputs.nixpkgs-lib.follows = "nixos-unstable";
     };
     paulg.url = "github:PaulGrandperrin/nix-systems";
     fenix = {
       url = "github:nix-community/fenix";
-      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs.follows = "nixos-unstable";
     };
   };
 
-  outputs = inputs @ {nixpkgs, flake-parts, devenv, ...}: flake-parts.lib.mkFlake { inherit inputs; } {
+  outputs = inputs @ {nixpkgs, nixos-unstable, flake-parts, devenv, ...}: flake-parts.lib.mkFlake { inherit inputs; } {
     imports = [
       devenv.flakeModule
     ];
-    systems = nixpkgs.lib.systems.flakeExposed;
+    systems = nixos-unstable.lib.systems.flakeExposed;
 
     perSystem = {pkgs, ...}: {
 
