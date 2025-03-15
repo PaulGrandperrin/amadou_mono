@@ -1,4 +1,5 @@
 import 'package:amadou/providers/user.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -30,4 +31,11 @@ class Conversations extends _$Conversations {
     final db = ref.read(dbProvider);
     await db.addConversation(conversation.toDrift());
   }
+}
+
+@riverpod
+Stream<List<models.Conversation>> filteredConversations(Ref ref, String filter) async* {
+  final convs = await ref.watch(conversationsProvider.future);
+  final filterNormalized = filter.toLowerCase();
+  yield convs.where((conv) => conv.correspondantName.toLowerCase().contains(filterNormalized)).toList();
 }
