@@ -9,11 +9,11 @@ part 'user.g.dart';
 final log = Logger('UserProvider');
 
 @Riverpod(keepAlive: false)
-class User extends _$User {
+class RawUser extends _$RawUser {
   late final String _userId;
 
   @override
-  Stream<drift.User> build(String userId) {
+  Raw<Stream<drift.User>> build(String userId) {
     _userId = userId;
     final db = ref.watch(dbProvider);
     return db.watchUser(userId).map((m) {
@@ -21,5 +21,15 @@ class User extends _$User {
       return m;
     });
   }
+}
 
+@Riverpod(keepAlive: false)
+class User extends _$User {
+  late final String _userId;
+
+  @override
+  Stream<drift.User> build(String userId) {
+    _userId = userId;
+    return ref.watch(rawUserProvider(userId));
+  }
 }

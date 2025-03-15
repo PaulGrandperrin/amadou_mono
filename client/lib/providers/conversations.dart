@@ -28,7 +28,7 @@ class Conversations extends _$Conversations {
     // Of course this could have been done with a join in SQL but we want to be able to replace SQL with 
     // a KV store in the future.
     return db.watchConversations().switchMap((l) => CombineLatestStream.list(
-      l.map((c) => db.watchUser(c.userId).map((u) => models.Conversation.fromDrift(c, u.name)))
+      l.map((c) => ref.read(rawUserProvider(c.userId)).map((u) => models.Conversation.fromDrift(c, u.name)))
     ));
   }
 

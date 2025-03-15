@@ -20,17 +20,15 @@ class Conversation extends _$Conversation {
     final db = ref.watch(dbProvider);
 
     final user = await ref.watch(userProvider(userId).future);
-
-    yield* db.watchConversation(userId).map((d) {
+    yield* db.watchConversation(userId).map((d) { // asyncMap?
       final m = models.Conversation.fromDrift(d, user.name);
       log.info("streaming $userId=$m");
       return m;
     });
 
-    // equivalent code using rxdart
+    // final user = ref.watch(userProvider(userId));
     // return db.watchConversation(userId)
-    //   .switchMap((c) => db
-    //     .watchUser(c.userId)
+    //   .switchMap((c) => user
     //     .map((u) => models.Conversation.fromDrift(c, u.name))
     //   );
   }
