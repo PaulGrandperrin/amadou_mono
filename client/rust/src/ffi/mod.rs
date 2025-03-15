@@ -90,4 +90,15 @@ impl Client {
         e.rpc_error
       })
   }
+
+  pub async fn signup(&mut self, email: String, password: String) -> Result<(), RpcError> {
+    self.client.signup(&email, &password)
+      .await
+      .map_err(|e| {
+        if let Some(e) = e.eyre_error {
+          error!("Signup call failed: {:?}", e);
+        }
+        e.rpc_error
+      })
+  }
 }

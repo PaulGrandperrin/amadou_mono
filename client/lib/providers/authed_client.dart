@@ -30,11 +30,17 @@ class AuthedClient extends _$AuthedClient {
     await client.login(email: email, password: password);
     final db = ref.read(kVProvider("authed").notifier);
     await db.set(true);
-    await future; // wait for the authed_client to be built
   }
+
+  Future<void> signup(String email, String password) async {
+    final client = ref.read(clientProvider);
+    await client.signup(email: email, password: password);
+    final db = ref.read(kVProvider("authed").notifier);
+    await db.set(true);
+  }
+
 
   Future<void> logout() async {
     await ref.read(kVProvider("authed").notifier).set(false);
-    await future; // wait for the authed_client to be removed
   }
 }
