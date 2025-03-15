@@ -70,7 +70,7 @@
               after = [ "network.target"];
 
               serviceConfig = {
-                ExecStart = "${inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.amadou_server}/bin/amadou_server --port ${toString cfg.port}";
+                ExecStart = "${inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.amadou_server}/bin/server --port ${toString cfg.port}";
                 Restart = "always";
                 RestartSec = "5";
                 User = "amadou-server";
