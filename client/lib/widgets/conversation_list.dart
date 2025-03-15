@@ -3,11 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:tuple/tuple.dart';
 
 import '../models/conversation.dart';
 import '../providers/conversations.dart';
-import '../services/drift.dart' as drift;
 import 'animated_filter.dart';
 import 'declarative_sliver_animated_list.dart';
 

@@ -1,7 +1,6 @@
 import 'package:amadou/providers/user.dart';
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:rxdart/rxdart.dart';
 
 import '../models/conversation.dart' as models;
 import 'db.dart';
@@ -25,11 +24,5 @@ class Conversation extends _$Conversation {
       log.info("streaming $userId=$m");
       return m;
     });
-
-    // final user = ref.watch(userProvider(userId));
-    // return db.watchConversation(userId)
-    //   .switchMap((c) => user
-    //     .map((u) => models.Conversation.fromDrift(c, u.name))
-    //   );
   }
 }

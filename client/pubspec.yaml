@@ -34,7 +34,6 @@ dependencies:
     path: rust_builder
   flutter_rust_bridge: ^2.8.0
   msgpack_dart: ^1.0.1
-  rxdart: ^0.28.0
 
 dev_dependencies:
   flutter_test:
