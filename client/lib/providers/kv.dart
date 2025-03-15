@@ -10,7 +10,7 @@ part 'kv.g.dart';
 
 final log = Logger('KV');
 
-@Riverpod(keepAlive: true)  
+@Riverpod(keepAlive: false)  
 class KV extends _$KV {
   late final Uint8List _k;
 

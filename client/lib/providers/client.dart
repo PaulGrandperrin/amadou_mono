@@ -7,7 +7,7 @@ part 'client.g.dart';
 
 final log = Logger('Client');
 
-// @Riverpod(keepAlive: true) 
+@Riverpod(keepAlive: false) 
 @riverpod
 class Client extends _$Client {
   late ffi.Client _client;

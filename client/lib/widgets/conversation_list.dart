@@ -26,7 +26,7 @@ class ConversationListWidget extends HookConsumerWidget {
     final convs = ref.watch(conversationsProvider).valueOrNull ?? [];
 
     final filterNormalized = filterText.value.toLowerCase();
-    final filteredConvs = convs.where((conv) => conv.item2.name.toLowerCase().contains(filterNormalized)).toList();
+    final filteredConvs = convs;//.where((conv) => conv.item2.name.toLowerCase().contains(filterNormalized)).toList();
 
     return Stack(
       children: [
@@ -50,7 +50,7 @@ class ConversationListWidget extends HookConsumerWidget {
                   sliver: DeclarativeSliverAnimatedList(
                     findChildIndexCallback: (key) {  // for items to have local state, see related issue: https://github.com/flutter/flutter/issues/153922
                       final k = (key as ValueKey<String>).value;
-                      final i = convs.indexWhere((conv) => conv.item1.userId == k);
+                      final i = convs.indexWhere((conv) => conv.userId == k);
                       return i == -1 ? null : i;
                     },
                     itemBuilder: _buildConversationTile,
@@ -82,9 +82,9 @@ class ConversationListWidget extends HookConsumerWidget {
     );
   }
 
-  Widget _buildConversationTile(Tuple2<Conversation, drift.User> conv, BuildContext context, Animation<double> animation, bool inserting) {
+  Widget _buildConversationTile(Conversation conv, BuildContext context, Animation<double> animation, bool inserting) {
     return SizeTransition(
-      key: inserting ? ValueKey(conv.item1.userId) : null,
+      key: inserting ? ValueKey(conv.userId) : null,
       sizeFactor: animation.drive(CurveTween(curve: Curves.easeInOutCubic)),
       child: SlideTransition(
         position: Tween<Offset>(begin: const Offset(1,0), end: const Offset(0,0)).animate(CurvedAnimation(
@@ -97,12 +97,12 @@ class ConversationListWidget extends HookConsumerWidget {
             curve: const Interval(0.5, 1.0),
           )),
           child: ListTile(
-            key: ValueKey(conv.item1.userId),
+            key: ValueKey(conv.userId),
             leading: const Icon(Icons.person),
-            title: Text(conv.item2.name),
-            subtitle: conv.item1.messages.isNotEmpty
+            title: Text(conv.correspondantName),
+            subtitle: conv.messages.isNotEmpty
                 ? Text(
-                    "${conv.item1.messages.last.isFromMe ? "You" : conv.item2.name}: ${conv.item1.messages.last.text}",
+                    "${conv.messages.last.isFromMe ? "You" : conv.correspondantName}: ${conv.messages.last.text}",
                     style: TextStyle(color: Colors.grey[400]),
                   )
                 : null,
@@ -112,7 +112,7 @@ class ConversationListWidget extends HookConsumerWidget {
             enabled: true,
             selected: false,
             onTap: () {
-              GoRouter.of(context).go('/conversation/${conv.item1.userId}');
+              GoRouter.of(context).go('/conversation/${conv.userId}');
             },
             // onLongPress: () {},
           ),

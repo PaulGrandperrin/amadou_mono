@@ -13,12 +13,14 @@ class Conversation with _$Conversation {
 
   const factory Conversation ({
     required String userId,
+    required String correspondantName,
     required List<Message> messages,
   }) = _Conversation;
 
-  factory Conversation.fromDrift(drift.Conversation c) {
+  factory Conversation.fromDrift(drift.Conversation c, String correspondantName) {
     return Conversation(
       userId: c.userId,
+      correspondantName: correspondantName,
       messages: (jsonDecode(c.messagesJson) as List<dynamic>)
         .map((e) => Message.fromJson(e as Map<String, Object?>))
         .toList(),

@@ -8,7 +8,7 @@ part 'user.g.dart';
 
 final log = Logger('UserProvider');
 
-@Riverpod(keepAlive: true) // TODO check why removing the keepalive cause the provider to be rebuilt in a loop
+@Riverpod(keepAlive: false)
 class User extends _$User {
   late final String _userId;
 

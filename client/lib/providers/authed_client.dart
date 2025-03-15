@@ -8,7 +8,7 @@ part 'authed_client.g.dart';
 
 final log = Logger('AuthedClient');
 
-// @Riverpod(keepAlive: true) 
+@Riverpod(keepAlive: false) 
 @riverpod
 class AuthedClient extends _$AuthedClient {
   late ffi.AuthedClient? _client;
