@@ -19,61 +19,63 @@ class Login extends HookConsumerWidget {
     return Scaffold(
       body: Form(
         key: formKey,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            TextFormField(
-              decoration: const InputDecoration(labelText: "Email"),
-              keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
-              onSaved: (value) {
-                email.value = value;
-              },
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Please enter your email';
-                }
-                return null;
-              },
-            ),
-            TextFormField(
-              decoration: const InputDecoration(labelText: "Password"),
-              obscureText: true,
-              keyboardType: TextInputType.visiblePassword,
-              autofillHints: const [AutofillHints.password],
-              onSaved: (value) {
-                password.value = value;
-              },
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Please enter your password';
-                }
-                return null;
-              },
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                if (formKey.currentState!.validate()) {
-                  formKey.currentState!.save();
-
-                  try {
-                    final c = ref.read(authedClientProvider.notifier);
-                    await c.login(email.value!, password.value!);
-                    log.info("Login successful");
-                  } catch (e) {
-                    log.severe("Login failed: $e");
+        child: AutofillGroup(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              TextFormField(
+                decoration: const InputDecoration(labelText: "Email"),
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email, AutofillHints.username],
+                onSaved: (value) {
+                  email.value = value;
+                },
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Please enter your email';
                   }
-                }
-              },
-              child: const Text("Login"),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                GoRouter.of(context).go("/signup");
-              },
-              child: const Text("Sign Up"),
-            ),
-          ],
+                  return null;
+                },
+              ),
+              TextFormField(
+                decoration: const InputDecoration(labelText: "Password"),
+                obscureText: true,
+                keyboardType: TextInputType.visiblePassword,
+                autofillHints: const [AutofillHints.password],
+                onSaved: (value) {
+                  password.value = value;
+                },
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Please enter your password';
+                  }
+                  return null;
+                },
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  if (formKey.currentState!.validate()) {
+                    formKey.currentState!.save();
+          
+                    try {
+                      final c = ref.read(authedClientProvider.notifier);
+                      await c.login(email.value!, password.value!);
+                      log.info("Login successful");
+                    } catch (e) {
+                      log.severe("Login failed: $e");
+                    }
+                  }
+                },
+                child: const Text("Login"),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  GoRouter.of(context).go("/signup");
+                },
+                child: const Text("Sign Up"),
+              ),
+            ],
+          ),
         ),
       ),
     );

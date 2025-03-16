@@ -27,7 +27,7 @@ class Client extends _$Client {
 
     log.info("building client");
 
-    _client = kReleaseMode && false ? ffi.Client(
+    _client = kReleaseMode ? ffi.Client(
       host: "api.amadou.grandperrin.fr",
       port: 443,
       ssl: true,
