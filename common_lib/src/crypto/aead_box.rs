@@ -7,15 +7,6 @@ use color_eyre::eyre::{self};
 use deoxys::{DeoxysII256, Key, Nonce};
 use deoxys::aead::KeyInit;
 
-#[derive(BorshSerialize, BorshDeserialize, Debug)]
-pub struct AeadBox<C, A> {
-  cipher_data: Vec<u8>,
-  associated_data: Vec<u8>,
-  tag: Vec<u8>,
-  nonce: Vec<u8>,
-  _type: PhantomData<(C, A)>,
-}
-
 /*
  * Here we have a triple protection against nonce reuse:
  * - Deoxys-II is nonce misuse resistant by design and will only leak the potential equality of 2 messages
@@ -28,19 +19,28 @@ pub const KEY_SIZE: usize = <<AeadAlgo as aead::KeySizeUser>::KeySize as Unsigne
 pub const NONCE_SIZE: usize = <<AeadAlgo as AeadCore>::NonceSize as Unsigned>::USIZE;
 pub const TAG_SIZE: usize = <<AeadAlgo as AeadCore>::TagSize as Unsigned>::USIZE;
 
+#[derive(BorshSerialize, BorshDeserialize, Debug)]
+pub struct AeadBox<C, A> {
+  cipher_data: Vec<u8>,
+  associated_data: Vec<u8>,
+  tag: [u8; TAG_SIZE],
+  nonce: [u8; NONCE_SIZE],
+  _type: PhantomData<(C, A)>,
+}
+
 impl<C, A> AeadBox<C, A>
 where 
     C: borsh::BorshSerialize + borsh::BorshDeserialize,
     A: borsh::BorshSerialize + borsh::BorshDeserialize,
 {
-  pub fn seal(key: &[u8], plain_data: &C, associated_data: &A, nonce: Option<u128>) -> eyre::Result<Vec<u8>> {
-    let cipher = AeadAlgo::new(Key::<AeadAlgo>::from_slice(key));
+  pub fn seal(key: &[u8; KEY_SIZE], plain_data: &C, associated_data: &A, nonce: Option<u128>) -> eyre::Result<Vec<u8>> {
+    let cipher = AeadAlgo::new_from_slice(key).unwrap(); // can't fail
     let mut random_nonce = rand::random::<[u8; NONCE_SIZE]>();
     
     // If user provided a nonce, XOR it with our random nonce
     if let Some(user_nonce) = nonce {
       let user_bytes = user_nonce.to_le_bytes();
-      for i in 0..std::cmp::min(user_bytes.len(), random_nonce.len()) {
+      for i in 0..std::cmp::min(user_bytes.len(), random_nonce.len()) { // TODO make it const when possible
         random_nonce[i] ^= user_bytes[i];
       }
     }
@@ -56,13 +56,13 @@ where
     Ok(borsh::to_vec(&Self {
       cipher_data: plain_data,
       associated_data,
-      tag: tag.to_vec(),
-      nonce: nonce.to_vec(),
+      tag: tag.into(),
+      nonce: nonce.into(),
       _type: PhantomData,
     })?)
   }
 
-  pub fn unseal(key: &[u8], this: &[u8]) -> eyre::Result<(C, A)> {
+  pub fn unseal(key: &[u8; KEY_SIZE], this: &[u8]) -> eyre::Result<(C, A)> {
     let mut me = borsh::from_slice::<Self>(this)?;
     let cipher = DeoxysII256::new(Key::<AeadAlgo>::from_slice(key));
     let tag = Tag::<AeadAlgo>::from_slice(&me.tag);

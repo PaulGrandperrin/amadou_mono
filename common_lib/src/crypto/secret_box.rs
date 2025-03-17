@@ -5,13 +5,13 @@ use color_eyre::eyre;
 
 use crate::newtypes::Bytes;
 
-use super::aead_box::AeadBox;
+use super::aead_box::{self, AeadBox};
 
 
 pub struct SecretBox<T>(PhantomData<T>); // used to mark the type
 
 pub trait Sealable: BorshSerialize + BorshDeserialize {
-  fn seal(&self, key: &[u8], nonce: Option<u128>) -> eyre::Result<Bytes<SecretBox<Self>>> {
+  fn seal(&self, key: &[u8; aead_box::KEY_SIZE], nonce: Option<u128>) -> eyre::Result<Bytes<SecretBox<Self>>> {
     Ok(AeadBox::seal(key, self, &(), nonce)?.into())
   }
 }
@@ -19,7 +19,7 @@ pub trait Sealable: BorshSerialize + BorshDeserialize {
 impl<T: BorshSerialize + BorshDeserialize> Sealable for T {}
 
 impl<T: BorshSerialize + BorshDeserialize> Bytes<SecretBox<T>> {
-  pub fn unseal(&self, key: &[u8]) -> eyre::Result<T> {
+  pub fn unseal(&self, key: &[u8; aead_box::KEY_SIZE]) -> eyre::Result<T> {
     Ok(
       AeadBox::<T, ()>::unseal(key, self.as_ref())?.0
     )
