@@ -5,7 +5,7 @@ use futures::{FutureExt, TryFutureExt};
 use opaque_ke::ServerSetup;
 use tracing::{field, Instrument};
 
-use crate::{constants::FDB_DIRECTORY, db::Db, error::{EyreError, ServerError, ServerResult}};
+use crate::{constants::{APP_ID, FDB_DIRECTORY}, db::Db, error::{EyreError, ServerError, ServerResult}};
 
 pub trait RpcImpl: RpcTrait {
   fn call(&self, core: &Core) -> impl std::future::Future<Output = ServerResult<Self::Ret>> + Send;
@@ -14,7 +14,10 @@ pub trait RpcImpl: RpcTrait {
 pub struct Core {
   pub db: Db,
   pub opaque_setup: ServerSetup<OpaqueConf>,
-  pub secret_key: Vec<u8>,
+  pub secret_key_opaque_fake_user_id_generation: [u8; 32],
+  pub secret_key_session_token: [u8; 32],
+  pub secret_key_registration_state: [u8; 32],
+  pub secret_key_login_state: [u8; 32],
 }
 
 impl Core {
@@ -22,15 +25,23 @@ impl Core {
   pub async fn new() -> eyre::Result<Self> {
     let db = Db::new(&vec![String::from(FDB_DIRECTORY)]).await?;
     let txn = db.create_txn()?;
-    let opaque_setup = txn.get_opaque_setup().await?.ok_or_else(|| eyre!("Opaque setup not found"))?;
+    let opaque_setup = txn.get_opaque_setup().await?.ok_or_else(|| eyre!("Opaque setup not found"))?; // TODO store in fdb but sealed with a secret key read from the env
     let opaque_setup = ServerSetup::deserialize(&opaque_setup).wrap_err("Opaque setup deserialization error")?;
 
-    let secret_key = txn.get_server_secret_key().await?.ok_or_else(|| eyre!("Server secret key not found"))?;
+    // derive all the crypto keys from the server secret key
+    let secret_key = txn.get_server_secret_key().await?.ok_or_else(|| eyre!("Server secret key not found"))?; // TODO store in fdb but sealed with a secret key read from the env
+    let secret_key_opaque_fake_user_id_generation = blake3::derive_key(&format!("{APP_ID} opaque_fake_user_id_generation"), &secret_key);
+    let secret_key_session_token = blake3::derive_key(&format!("{APP_ID} session_token"), &secret_key);
+    let secret_key_registration_state = blake3::derive_key(&format!("{APP_ID} registration_state"), &secret_key);
+    let secret_key_login_state = blake3::derive_key(&format!("{APP_ID} login_state"), &secret_key);
 
     Ok(Self {
       db,
       opaque_setup,
-      secret_key,
+      secret_key_opaque_fake_user_id_generation,
+      secret_key_session_token,
+      secret_key_registration_state,
+      secret_key_login_state,
     })
   }
 

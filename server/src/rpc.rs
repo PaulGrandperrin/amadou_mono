@@ -1,4 +1,4 @@
-use amadou_api::{opaque::{OpaqueConf, OPAQUE_SERVER_IDENTIFIER}, rpc::{AddUser, ErrorAction, Greet, GreetRet, LoginFinish, LoginStart, NewCredentials, RpcError, RpcTrait}};
+use amadou_api::{crypto::{auth_tag_box::AuthTagable, secret_box::Sealable}, opaque::{OpaqueConf, OPAQUE_SERVER_IDENTIFIER}, rpc::{AddUser, ErrorAction, Greet, GreetRet, LoginFinish, LoginStart, NewCredentials, RpcError, RpcTrait}, session_token::SessionToken};
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::eyre;
 use opaque_ke::{rand::{self, rngs::{OsRng, StdRng}, Rng, SeedableRng}, CredentialFinalization, CredentialRequest, Identifiers, RegistrationRequest, RegistrationUpload, ServerLogin, ServerLoginFinishResult, ServerLoginStartParameters, ServerLoginStartResult, ServerRegistration, ServerSetup};
@@ -9,7 +9,7 @@ use crate::{constants::FDB_KEY_OPAQUE_SETUP, core::{Core, RpcImpl}, db::txn::Cre
 // TODO if OsRand performance becomes an issue, we can use a seeded RNG per thread, like ThreadRng. Unfortunately, ThreadRng is based on Chacha12 which might not be secure enough. Maybe build a custom one.
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
-struct RegistrationSecretState {
+struct ServerRegistrationState {
   email: String,
   user_id: Vec<u8>,
 }
@@ -52,10 +52,10 @@ impl RpcImpl for NewCredentials {
       }
     };
 
-    let secret_server_state = borsh::to_vec(&RegistrationSecretState {
+    let secret_server_state = ServerRegistrationState {
       email,
       user_id,
-    })?; //TODO seal
+    }.seal_erased(&core.secret_key_registration_state, None)?;
 
     let opq_msg = reg_start.message.serialize().to_vec().into();
 
@@ -69,10 +69,10 @@ impl RpcImpl for NewCredentials {
 impl RpcImpl for AddUser {
   async fn call(&self, core: &Core) -> ServerResult<<AddUser as RpcTrait>::Ret> {
     let opq_msg = RegistrationUpload::deserialize(&self.opq_msg)?;
-    let RegistrationSecretState {
+    let ServerRegistrationState {
       email,
       user_id,
-    } = borsh::from_slice(&self.secret_server_state)?;
+    } = self.secret_server_state.unseal_as(&core.secret_key_registration_state)?;
 
     let reg_finish = ServerRegistration::<OpaqueConf>::finish(opq_msg);
     let opaque_registration = reg_finish.serialize().to_vec();
@@ -92,8 +92,10 @@ impl RpcImpl for AddUser {
     txn.set_user_opaque_registration(&user_id, &opaque_registration);
     txn.commit().await?;
 
+    let session_token = SessionToken::new(user_id).auth_tag(&core.secret_key_session_token, None)?;
+
     Ok(Self::Ret {
-      authed_session_token: b"logged in".to_vec().into(), // TODO
+      session_token,
     })
   }
 }
@@ -101,7 +103,7 @@ impl RpcImpl for AddUser {
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
 struct ServerLoginState {
     opq_state: Vec<u8>,
-    // user_id: Vec<u8>,
+    user_id: Vec<u8>,
     // secret_master_key: SecretBox<MasterKey>,
     // version_master_key: u32,
 }
@@ -117,7 +119,7 @@ impl RpcImpl for LoginStart {
       .unwrap_or({ // not using `unwrap_or_else` to mitigate timing attack
         // create a fake, but deterministic, user_id if the user is not registered
 
-        let key = core.secret_key.as_slice().try_into().unwrap();
+        let key = core.secret_key_opaque_fake_user_id_generation.as_slice().try_into().unwrap();
         blake3::keyed_hash(key, email.as_bytes()).as_bytes()[..16].to_vec() // generate a cryptographic hash of the email keyed with the server secret key
         // let mut h = blake3::Hasher::new_keyed(key);
         // h.update(email.as_bytes());
@@ -157,9 +159,10 @@ impl RpcImpl for LoginStart {
     let opq_msg = message.serialize().to_vec().into();
     let opq_state = state.serialize().to_vec();
 
-    let secret_server_state = borsh::to_vec(&ServerLoginState {
+    let secret_server_state = ServerLoginState {
       opq_state,
-    })?.into(); // TODO seal
+      user_id,
+    }.seal_erased(&core.secret_key_login_state, None)?;
 
     Ok(Self::Ret {
       secret_server_state,
@@ -172,8 +175,9 @@ impl RpcImpl for LoginFinish {
   async fn call(&self, core: &Core) -> ServerResult<<LoginFinish as RpcTrait>::Ret> {
     let opq_msg = CredentialFinalization::deserialize(&self.opq_msg)?;
     let ServerLoginState {
-      opq_state
-    } = borsh::from_slice::<ServerLoginState>(&self.secret_server_state)?;
+      opq_state,
+      user_id,
+    } = self.secret_server_state.unseal_as(&core.secret_key_login_state)?;
 
     let opq_state = ServerLogin::<OpaqueConf>::deserialize(&opq_state)?;
 
@@ -181,8 +185,10 @@ impl RpcImpl for LoginFinish {
       session_key
     } = opq_state.finish(opq_msg)?;
 
+    let session_token = SessionToken::new(user_id).auth_tag(&core.secret_key_session_token, None)?;
+
     Ok(Self::Ret {
-      authed_session_token: b"logged in".to_vec().into(), // TODO
+      session_token,
     })
   }
 }
