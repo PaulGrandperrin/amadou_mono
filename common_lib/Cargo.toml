@@ -8,3 +8,8 @@ borsh = { version = "1", features = [ "derive" ]}
 nestify = "0.3"
 opaque-ke = { version = "3", features = ["argon2"] }
 argon2 = "0.5"
+deoxys = { version = "0.1" }
+color-eyre = "0.6"
+chrono = "0.4"
+rand = "0.9"
+aead = "0.5"

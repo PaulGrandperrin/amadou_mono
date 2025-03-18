@@ -3,7 +3,7 @@ use std::fmt::{Debug, Display};
 use nestify::nest;
 use std::error::Error as StdError;
 
-use crate::newtypes::Bytes;
+use crate::{crypto::{auth_tag_box::AuthTagBox, secret_box::{ErasedSecretBox, SecretBox}}, newtypes::Bytes, session_token::SessionToken};
 
 // -- Newtypes --
 
@@ -24,12 +24,6 @@ pub type OpqMsgRegStartRet = Bytes<_OpqMsgRegStartRet>;
 
 pub enum _OpqMsgLogStartRet {}
 pub type OpqMsgLogStartRet = Bytes<_OpqMsgLogStartRet>;
-
-pub enum _SecretServerState {}
-pub type SecretServerState = Bytes<_SecretServerState>;
-
-pub enum _AuthSessionToken {}
-pub type AuthSessionToken = Bytes<_AuthSessionToken>;
 
 // -- traits -- 
 
@@ -52,7 +46,7 @@ nest!{
         pub email: String,
       }),
       AddUser(pub struct AddUser {
-        pub secret_server_state: Vec<u8>,
+        pub secret_server_state: Bytes<ErasedSecretBox>,
         pub opq_msg: OpqMsgRegFinish,
       }),
       LoginStart(pub struct LoginStart {
@@ -60,7 +54,7 @@ nest!{
         pub opq_msg: OpqMsgLogStart,
       }),
       LoginFinish(pub struct LoginFinish {
-        pub secret_server_state: SecretServerState,
+        pub secret_server_state: Bytes<ErasedSecretBox>,
         pub opq_msg: OpqMsgLogFinish,
       }),
     },
@@ -118,7 +112,7 @@ impl RpcTrait for Greet {
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
 pub struct NewCredentialsRet {
-    pub secret_server_state: Vec<u8>,
+    pub secret_server_state: Bytes<ErasedSecretBox>,
     pub opq_msg: OpqMsgRegStartRet,
 }
 
@@ -129,7 +123,7 @@ impl RpcTrait for NewCredentials {
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
 pub struct AddUserRet {
-    pub authed_session_token: AuthSessionToken,
+    pub session_token: Bytes<AuthTagBox<SessionToken>>,
 }
 
 impl RpcTrait for AddUser {
@@ -139,7 +133,7 @@ impl RpcTrait for AddUser {
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
 pub struct LoginStartRet {
-    pub secret_server_state: SecretServerState,
+    pub secret_server_state: Bytes<ErasedSecretBox>,
     pub opq_msg: OpqMsgLogStartRet,
 }
 impl RpcTrait for LoginStart {
@@ -149,7 +143,7 @@ impl RpcTrait for LoginStart {
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
 pub struct LoginFinishRet {
-    pub authed_session_token: AuthSessionToken,
+    pub session_token: Bytes<AuthTagBox<SessionToken>>,
     // secret_master_key
 }
 impl RpcTrait for LoginFinish {
