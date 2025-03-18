@@ -1,6 +1,6 @@
 use amadou_api::{opaque::OPAQUE_SERVER_IDENTIFIER, rpc::{AddUser, AddUserRet, Greet, LoginFinish, LoginFinishRet, LoginStart, LoginStartRet, NewCredentials, NewCredentialsRet}};
+use color_eyre::eyre::eyre;
 use opaque_ke::{rand::rngs::OsRng, ClientLogin, ClientLoginFinishParameters, ClientLoginFinishResult, ClientLoginStartResult, ClientRegistration, ClientRegistrationFinishParameters, ClientRegistrationFinishResult, ClientRegistrationStartResult, CredentialResponse, Identifiers, RegistrationResponse};
-use eyre::eyre;
 use crate::{api_client::ApiClient, api_error::{ApiResult, ResultExt}, opaque::OpaqueConf};
 
 
@@ -68,14 +68,14 @@ impl Client {
         },
         Some(&Self::argon2_params()),
       ),
-    ).map_err(|e| eyre!(e)).with_msg("TODO")?;
+    ).map_err(|e| eyre!(e)).with_msg("TODO #1")?;
 
     let export_key = export_key[0..32].to_vec();
     let opq_msg = opq_msg.serialize().to_vec().into();
 
     // send registration
     let AddUserRet {
-      authed_session_token
+      session_token: authed_session_token
     } = self.api_client.call(AddUser {
       secret_server_state,
       opq_msg,
@@ -132,7 +132,7 @@ impl Client {
     let opq_msg = opq_msg.serialize().to_vec().into();
 
     let LoginFinishRet {
-      authed_session_token,
+      session_token: authed_session_token,
      } = self.api_client.call(LoginFinish {
       secret_server_state,
       opq_msg,

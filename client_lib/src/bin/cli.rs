@@ -1,4 +1,5 @@
 use amadou_client_lib::core::client::Client;
+use color_eyre::eyre;
 use rustyline::{error::ReadlineError, DefaultEditor};
 use tracing::{info, error};
 use tracing_error::ErrorLayer;
