@@ -3,7 +3,7 @@ use std::fmt::{Debug, Display};
 use nestify::nest;
 use std::error::Error as StdError;
 
-use crate::{crypto::{auth_tag_box::AuthTagBox, secret_box::{ErasedSecretBox, SecretBox}}, newtypes::Bytes, session_token::SessionToken};
+use crate::{crypto::{auth_tag_box::AuthTagBox, secret_box::{ErasedSecretBox, SecretBox}}, newtypes::Bytes, session_token::{SealedSessionToken, SessionToken}};
 
 // -- Newtypes --
 
@@ -123,7 +123,7 @@ impl RpcTrait for NewCredentials {
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
 pub struct AddUserRet {
-    pub session_token: Bytes<AuthTagBox<SessionToken>>,
+    pub session_token: Bytes<SealedSessionToken>,
 }
 
 impl RpcTrait for AddUser {
@@ -143,7 +143,7 @@ impl RpcTrait for LoginStart {
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
 pub struct LoginFinishRet {
-    pub session_token: Bytes<AuthTagBox<SessionToken>>,
+    pub session_token: Bytes<SealedSessionToken>,
     // secret_master_key
 }
 impl RpcTrait for LoginFinish {
