@@ -92,7 +92,7 @@ impl RpcImpl for AddUser {
     txn.set_user_opaque_registration(&user_id, &opaque_registration);
     txn.commit().await?;
 
-    let session_token = SessionToken::new(user_id).auth_tag(&core.secret_key_session_token, None)?;
+    let session_token = SessionToken::new(user_id).seal(&core.secret_key_session_token, None)?;
 
     Ok(Self::Ret {
       session_token,
@@ -185,7 +185,7 @@ impl RpcImpl for LoginFinish {
       session_key
     } = opq_state.finish(opq_msg)?;
 
-    let session_token = SessionToken::new(user_id).auth_tag(&core.secret_key_session_token, None)?;
+    let session_token = SessionToken::new(user_id).seal(&core.secret_key_session_token, None)?;
 
     Ok(Self::Ret {
       session_token,
