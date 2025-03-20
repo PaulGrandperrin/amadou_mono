@@ -102,7 +102,7 @@
           
           androidSdk
 
-          flutter_rust_bridge_codegen
+          flutter_rust_bridge_codegen cargo-expand
           wasm-pack # required by flutter_rust_bridge on web
           rustup # required by cargokit, used by flutter_rust_brigdge: https://github.com/irondash/cargokit/issues/86
         ];
@@ -163,6 +163,9 @@
 
           # and this one persists the path of the current shell
           rm -f $DEVENV_ROOT/android/gradlew $DEVENV_ROOT/client/android/gradlew
+
+          # remove build dir which contains path to the nix store that might go stale
+          rm -rf $DEVENV_ROOT/build
         '';
 
         env = rec {
