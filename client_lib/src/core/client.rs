@@ -1,4 +1,4 @@
-use amadou_api::{opaque::OPAQUE_SERVER_IDENTIFIER, rpc::{AddUser, AddUserRet, Greet, LoginFinish, LoginFinishRet, LoginStart, LoginStartRet, NewCredentials, NewCredentialsRet}};
+use amadou_api::{newtypes::Bytes, opaque::OPAQUE_SERVER_IDENTIFIER, rpc::{AddUser, AddUserRet, Greet, LoginFinish, LoginFinishRet, LoginStart, LoginStartRet, NewCredentials, NewCredentialsRet}, session_token::{self, SealedSessionToken, SessionToken}};
 use color_eyre::eyre::eyre;
 use opaque_ke::{rand::rngs::OsRng, ClientLogin, ClientLoginFinishParameters, ClientLoginFinishResult, ClientLoginStartResult, ClientRegistration, ClientRegistrationFinishParameters, ClientRegistrationFinishResult, ClientRegistrationStartResult, CredentialResponse, Identifiers, RegistrationResponse};
 use crate::{api_client::ApiClient, api_error::{ApiResult, ResultExt}, opaque::OpaqueConf};
@@ -15,8 +15,8 @@ impl Client {
     }
   }
 
-  pub async fn greet(&self, name: &str) -> ApiResult<String> {
-    self.api_client.call(Greet { name: name.to_string() }).await.map(|r| r.message)
+  pub async fn greet(&self, session_token: Bytes<SealedSessionToken>, name: &str) -> ApiResult<String> {
+    self.api_client.call(Greet { name: name.to_string(), session_token }).await.map(|r| r.message)
   }
 
   fn argon2_params() -> argon2::Argon2<'static> {
@@ -30,7 +30,7 @@ impl Client {
     argon2_params
   }
 
-  pub async fn signup(&self, email: &str, password: &str) -> ApiResult<()> {
+  pub async fn signup(&self, email: &str, password: &str) -> ApiResult<Bytes<SealedSessionToken>> {
     let mut rng = OsRng;
 
     // construct registration request
@@ -75,7 +75,7 @@ impl Client {
 
     // send registration
     let AddUserRet {
-      session_token: authed_session_token
+      session_token
     } = self.api_client.call(AddUser {
       secret_server_state,
       opq_msg,
@@ -83,12 +83,12 @@ impl Client {
 
     // NOTE dont use export_key before here
 
-    tracing::info!(?authed_session_token, "Signup successful");
+    tracing::info!(?session_token, "Signup successful");
 
-    Ok(())
+    Ok(session_token)
   }
 
-  pub async fn login(&self, email: &str, password: &str) -> ApiResult<()> {
+  pub async fn login(&self, email: &str, password: &str) -> ApiResult<Bytes<SealedSessionToken>> {
     let mut rng = OsRng;
 
     let ClientLoginStartResult{
@@ -132,7 +132,7 @@ impl Client {
     let opq_msg = opq_msg.serialize().to_vec().into();
 
     let LoginFinishRet {
-      session_token: authed_session_token,
+      session_token,
      } = self.api_client.call(LoginFinish {
       secret_server_state,
       opq_msg,
@@ -140,9 +140,9 @@ impl Client {
 
     // NOTE dont use export_key before here
 
-    tracing::info!(?authed_session_token, "Login successful");
+    tracing::info!(?session_token, "Login successful");
 
-    Ok(())
+    Ok(session_token)
   }
 }
 

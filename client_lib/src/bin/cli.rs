@@ -1,3 +1,4 @@
+use amadou_api::session_token;
 use amadou_client_lib::core::client::Client;
 use color_eyre::eyre;
 use rustyline::{error::ReadlineError, DefaultEditor};
@@ -30,6 +31,7 @@ fn main() -> eyre::Result<()> {
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     
     let client = Client::new("localhost", 8080, false, "en_US".to_string());
+    let mut session_token = None;
 
     let mut rl = DefaultEditor::new()?;
     if rl.load_history("history.txt").is_err() {
@@ -42,16 +44,27 @@ fn main() -> eyre::Result<()> {
             Ok(line) => {
                 rl.add_history_entry(line.as_str())?;
                 let f = async { match *line.split_ascii_whitespace().collect::<Vec<_>>().as_slice() {
-                    ["greet", name] => client.greet(name).await,
-                    ["signup", username, password] => client.signup(username, password).await.map(|e| format!("{:?}", e)),
-                    ["login", username, password] => client.login(username, password).await.map(|e| format!("{:?}", e)),
+                    ["greet", name] => if let Some(s) = session_token.clone() { client.greet(s, name).await} else {Err(eyre::eyre!("not logged in").into())},
+                    ["signup", username, password] => client.signup(username, password).await.map(|e| {
+                      let o = format!("{:?}", e);
+                      session_token = Some(e);
+                      o
+                    }),
+                    ["login", username, password] => client.login(username, password).await.map(|e| {
+                      let o = format!("{:?}", e);
+                      session_token = Some(e);
+                      o
+                    }),
+                    ["logout"] => {
+                      session_token = None;
+                      Ok("Logged out".to_string())
+                    },
                     // ["login_uber", username, password] => client.login(username, password, true, false).await.map(|e| format!("{:?}", e)),
                     // ["login_recovery", recovery_key] => client.login_recovery(recovery_key, false, false).await.map(|e| format!("{:?}", e)),
                     // ["login_recovery_uber", recovery_key] => client.login_recovery(recovery_key, true, false).await.map(|e| format!("{:?}", e)),
                     // ["set_username_password", username, password] => client.set_username_password(username, password).await.map(|e| format!("{:?}", e)),
                     // ["change_recovery_key"] => client.change_recovery_key().await.map(|e| format!("{:?}", e)),
                     // ["rotate_master_key"] => client.rotate_master_key().await.map(|e| format!("{:?}", e)),
-                    // ["logout"] => Ok(format!("{:?}", client.logout())),
                     // ["hibp", password] => client_common::hibp(password).await.map(|e| format!("{:?}", e)),
                     // ["set_totp", uri] => {
                     //     let (secret, digits, algo, period) = parse_totp_uri(uri)?;
