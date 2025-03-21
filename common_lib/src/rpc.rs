@@ -42,11 +42,14 @@ nest!{
         pub session_token: Bytes<SealedSessionToken>,
         pub name: String,
       }),
-      NewCredentials(pub struct NewCredentials {
+      NewCredentials(pub struct NewCredentials { // first step of both AddUser and SetPassword
         pub opq_msg: OpqMsgRegStart,
-        pub email: String,
+        pub action: pub enum NewCredentialsAction {
+          AddUser(String), // email
+          SetPassword(Bytes<SealedSessionToken>),
+        },
       }),
-      AddUser(pub struct AddUser {
+      SetCredentials(pub struct SetCredentials {
         pub secret_server_state: Bytes<ErasedSecretBox>,
         pub opq_msg: OpqMsgRegFinish,
       }),
@@ -115,6 +118,7 @@ impl RpcTrait for Greet {
 pub struct NewCredentialsRet {
     pub secret_server_state: Bytes<ErasedSecretBox>,
     pub opq_msg: OpqMsgRegStartRet,
+    pub email: String,
 }
 
 impl RpcTrait for NewCredentials {
@@ -123,13 +127,13 @@ impl RpcTrait for NewCredentials {
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
-pub struct AddUserRet {
+pub struct SetCredentialsRet {
     pub session_token: Bytes<SealedSessionToken>,
 }
 
-impl RpcTrait for AddUser {
-    type Ret = AddUserRet;
-    fn into_enum(self) -> RpcEnum {RpcEnum::AddUser(self)}
+impl RpcTrait for SetCredentials {
+    type Ret = SetCredentialsRet;
+    fn into_enum(self) -> RpcEnum {RpcEnum::SetCredentials(self)}
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
