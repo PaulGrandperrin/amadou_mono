@@ -2,6 +2,7 @@
 use std::{cmp::{self, Ordering}, fmt, hash::{Hash, Hasher}, marker::PhantomData, ops::{Deref, DerefMut}};
 
 use borsh::{BorshDeserialize, BorshSerialize};
+use color_eyre::eyre;
 
 // NOTE look into derive_more, nutype, synonym and newtype_derive_2018
 // TODO read https://www.howtocodeit.com/articles/ultimate-guide-rust-newtypes
@@ -16,6 +17,22 @@ impl<T: Into<Vec<u8>>, P> From<T> for Bytes<P> {
     Bytes(b.into(), PhantomData)
   }
 }
+
+// pub trait ApiSerialize<T> {
+//   fn api_serialize(&self) -> eyre::Result<Bytes<T>>;
+// }
+
+// impl <T: BorshSerialize + BorshDeserialize> ApiSerialize<T> for T {
+//   fn api_serialize(&self) -> eyre::Result<Bytes<T>> {
+//     Ok(Bytes(borsh::to_vec(self)?, PhantomData))
+//   }
+// }
+
+// impl<T: BorshSerialize + BorshDeserialize> Bytes<T> {
+//   pub fn api_deserialize(&self) -> eyre::Result<T> {
+//     Ok(borsh::from_slice(&self.0)?)
+//   }
+// }
 
 impl<P> Clone for Bytes<P> {
   fn clone(&self) -> Self {
