@@ -16,6 +16,8 @@ struct ServerRegistrationState {
 
 impl RpcImpl for Greet {
   async fn call(&self, core: &Core) -> ServerResult<<Greet as RpcTrait>::Ret> {
+    let _session_token = self.session_token.unseal_and_check(&core.secret_key_session_token)?;
+
     let txn = core.db.create_txn()?;
     let counter = txn.get_counter(&self.name).await?.unwrap_or_default();
     txn.set_counter(&self.name, counter + 1);
