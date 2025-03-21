@@ -39,6 +39,7 @@ nest!{
   pub struct Request {
     pub rpc: pub enum RpcEnum {
       Greet(pub struct Greet {
+        pub session_token: Bytes<SealedSessionToken>,
         pub name: String,
       }),
       NewCredentials(pub struct NewCredentials {

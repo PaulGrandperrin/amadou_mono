@@ -40,8 +40,15 @@ impl SessionToken {
 }
 
 impl Bytes<SealedSessionToken> {
-  pub fn unseal(&self, key: &[u8; 32]) -> eyre::Result<SessionToken> {
+  pub fn unseal_and_check(&self, key: &[u8; 32]) -> eyre::Result<SessionToken> {
     let (public, secret) = AeadBox::<SessionTokenPublic, SessionTokenSecret>::unseal(key, self.as_ref())?;
+  
+    // Check the timestamp
+    let now = chrono::Utc::now().timestamp() as u64;
+    if secret.timestamp < now - 10 { //60 * 60 * 24 * 14 { // 14 days, TODO make this configurable
+      return Err(eyre::eyre!("Session token expired")); // TODO return correct ApiError type
+    }
+
     Ok(SessionToken { public, secret })
   }
 }
