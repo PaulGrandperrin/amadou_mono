@@ -1,4 +1,4 @@
-use amadou_api::{newtypes::Bytes, opaque::OPAQUE_SERVER_IDENTIFIER, rpc::{AddUser, AddUserRet, Greet, LoginFinish, LoginFinishRet, LoginStart, LoginStartRet, NewCredentials, NewCredentialsRet}, session_token::{self, SealedSessionToken, SessionToken}};
+use amadou_api::{newtypes::Bytes, opaque::OPAQUE_SERVER_IDENTIFIER, rpc::{Greet, LoginFinish, LoginFinishRet, LoginStart, LoginStartRet, NewCredentials, NewCredentialsAction, NewCredentialsRet, SetCredentials, SetCredentialsRet}, session_token::{self, SealedSessionToken, SessionToken}};
 use color_eyre::eyre::eyre;
 use opaque_ke::{rand::rngs::OsRng, ClientLogin, ClientLoginFinishParameters, ClientLoginFinishResult, ClientLoginStartResult, ClientRegistration, ClientRegistrationFinishParameters, ClientRegistrationFinishResult, ClientRegistrationStartResult, CredentialResponse, Identifiers, RegistrationResponse};
 use crate::{api_client::ApiClient, api_error::{ApiResult, ResultExt}, opaque::OpaqueConf};
@@ -30,7 +30,8 @@ impl Client {
     argon2_params
   }
 
-  pub async fn signup(&self, email: &str, password: &str) -> ApiResult<Bytes<SealedSessionToken>> {
+
+  async fn set_credentials(&self, action: NewCredentialsAction, password: &str) -> ApiResult<Bytes<SealedSessionToken>> {
     let mut rng = OsRng;
 
     // construct registration request
@@ -46,9 +47,10 @@ impl Client {
     let NewCredentialsRet {
       secret_server_state,
       opq_msg,
+      email,
     } = self.api_client.call(NewCredentials {
         opq_msg: message.serialize().to_vec().into(),
-        email: email.to_owned(),
+        action,
     }).await?;
 
     // construct registration 
@@ -74,18 +76,29 @@ impl Client {
     let opq_msg = opq_msg.serialize().to_vec().into();
 
     // send registration
-    let AddUserRet {
+    let SetCredentialsRet {
       session_token
-    } = self.api_client.call(AddUser {
+    } = self.api_client.call(SetCredentials {
       secret_server_state,
       opq_msg,
     }).await?;
 
     // NOTE dont use export_key before here
 
-    tracing::info!(?session_token, "Signup successful");
 
     Ok(session_token)
+  }
+
+  pub async fn signup(&self, email: &str, password: &str) -> ApiResult<Bytes<SealedSessionToken>> {
+    let res = self.set_credentials(NewCredentialsAction::AddUser(email.to_string()), password).await?;
+    tracing::info!("Signup successful");
+    Ok(res)
+  }
+
+  pub async fn set_password(&self, session_token: Bytes<SealedSessionToken>, password: &str) -> ApiResult<Bytes<SealedSessionToken>> {
+    let res = self.set_credentials(NewCredentialsAction::SetPassword(session_token), password).await?;
+    tracing::info!("Password set successfully");
+    Ok(res) 
   }
 
   pub async fn login(&self, email: &str, password: &str) -> ApiResult<Bytes<SealedSessionToken>> {
