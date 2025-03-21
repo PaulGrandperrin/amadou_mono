@@ -102,7 +102,8 @@
           
           androidSdk
 
-          flutter_rust_bridge_codegen cargo-expand
+          flutter_rust_bridge_codegen
+          cargo-expand # required by flutter_rust_brodge
           wasm-pack # required by flutter_rust_bridge on web
           rustup # required by cargokit, used by flutter_rust_brigdge: https://github.com/irondash/cargokit/issues/86
         ];
