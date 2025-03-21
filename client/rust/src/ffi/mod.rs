@@ -1,4 +1,4 @@
-use amadou_api::rpc::RpcError;
+use amadou_api::{newtypes::Bytes, rpc::RpcError, session_token::SealedSessionToken};
 use amadou_client_lib::core::client::Client as RustClient;
 use flutter_rust_bridge::{frb, DartFnFuture};
 use tracing::{error, info};
@@ -44,20 +44,22 @@ pub struct Client {
 
 pub struct AuthedClient {
   client: RustClient,
+  session_token: Bytes<SealedSessionToken>,
   // db: Box<dyn Fn(String) -> DartFnFuture<u32> + Send + Sync>,
 }
 
 impl AuthedClient {
   #[frb(sync)]
-  pub fn new(client: Client) -> Self {
+  pub fn new(client: Client, session_token: Vec<u8>) -> Self {
     Self {
       client: client.client,
+      session_token: session_token.into(),
     }
   }
 
   pub async fn greet(&self, name: String) -> Result<String, RpcError> {
     // let count = (self.db)(name.clone()).await;
-    self.client.greet(&name)
+    self.client.greet(self.session_token.clone(), &name)
       .await
       // .map(|m| format!("{}, {} times", m, count))
       .map_err(|e| {
@@ -73,16 +75,17 @@ impl Client {
   #[frb(sync)]
   pub fn new(host: String, port: u16, ssl: bool /*, cb: impl Fn(String) -> DartFnFuture<u32> + Send + Sync + 'static */) -> Self {
     info!(host, port, ssl, "Creating FfiClient");
-    Self{
+    Self {
       client: RustClient::new(&host, port, ssl, "en_US".to_owned()),
       // db: Box::new(cb),
     }
   }
 
 
-  pub async fn login(&mut self, email: String, password: String) -> Result<(), RpcError> {
+  pub async fn login(&mut self, email: String, password: String) -> Result<Vec<u8>, RpcError> {
     self.client.login(&email, &password)
       .await
+      .map(|s| s.into_vec())
       .map_err(|e| {
         if let Some(e) = e.eyre_error {
           error!("Login call failed: {:?}", e);
@@ -91,9 +94,10 @@ impl Client {
       })
   }
 
-  pub async fn signup(&mut self, email: String, password: String) -> Result<(), RpcError> {
+  pub async fn signup(&mut self, email: String, password: String) -> Result<Vec<u8>, RpcError> {
     self.client.signup(&email, &password)
       .await
+      .map(|s| s.into_vec())
       .map_err(|e| {
         if let Some(e) = e.eyre_error {
           error!("Signup call failed: {:?}", e);

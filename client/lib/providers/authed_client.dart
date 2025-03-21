@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:amadou/providers/client.dart';
 import 'package:amadou/providers/kv.dart';
 import 'package:logging/logging.dart';
@@ -16,31 +18,31 @@ class AuthedClient extends _$AuthedClient {
   @override
   Future<ffi.AuthedClient?> build() async {
     log.info("building authed client");
-    final authed = await ref.watch(kVProvider("authed").future) as bool? ?? false;
-    if (!authed) {
+    final sessionToken = await ref.watch(kVProvider("session_token").future) as Uint8List?;
+    if (sessionToken == null) {
       _client = null;
     } else {
-      _client = ffi.AuthedClient(client: ref.watch(clientProvider));
+      _client = ffi.AuthedClient(sessionToken: sessionToken, client: ref.watch(clientProvider));
     }
     return _client;
   }
 
   Future<void> login(String email, String password) async {
     final client = ref.read(clientProvider);
-    await client.login(email: email, password: password);
-    final db = ref.read(kVProvider("authed").notifier);
-    await db.set(true);
+    final sessionToken = await client.login(email: email, password: password);
+    final db = ref.read(kVProvider("session_token").notifier);
+    await db.set(sessionToken);
   }
 
   Future<void> signup(String email, String password) async {
     final client = ref.read(clientProvider);
-    await client.signup(email: email, password: password);
-    final db = ref.read(kVProvider("authed").notifier);
-    await db.set(true);
+    final sessionToken = await client.signup(email: email, password: password);
+    final db = ref.read(kVProvider("session_token").notifier);
+    await db.set(sessionToken);
   }
 
 
   Future<void> logout() async {
-    await ref.read(kVProvider("authed").notifier).set(false);
+    await ref.read(kVProvider("session_token").notifier).set(null);
   }
 }
