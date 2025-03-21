@@ -1,5 +1,5 @@
 
-use amadou_api::{opaque::OpaqueConf, rpc::{ErrorAction, Request, Response, RpcEnum::{AddUser, Greet, LoginFinish, LoginStart, NewCredentials}, RpcError, RpcTrait}};
+use amadou_api::{opaque::OpaqueConf, rpc::{ErrorAction, Request, Response, RpcEnum, RpcError, RpcTrait}};
 use color_eyre::eyre::{self, Context, eyre};
 use futures::{FutureExt, TryFutureExt};
 use opaque_ke::ServerSetup;
@@ -81,11 +81,11 @@ impl Core {
 
     // dispatch and serialize response
     let r = match req.rpc {
-        Greet(args) => self.call_meth_and_serialize(args).await?,
-        NewCredentials(args) => self.call_meth_and_serialize(args).await?,
-        AddUser(args) => self.call_meth_and_serialize(args).await?,
-        LoginStart(args) => self.call_meth_and_serialize(args).await?,
-        LoginFinish(args) => self.call_meth_and_serialize(args).await?,
+        RpcEnum::Greet(args) => self.call_meth_and_serialize(args).await?,
+        RpcEnum::NewCredentials(args) => self.call_meth_and_serialize(args).await?,
+        RpcEnum::SetCredentials(args) => self.call_meth_and_serialize(args).await?,
+        RpcEnum::LoginStart(args) => self.call_meth_and_serialize(args).await?,
+        RpcEnum::LoginFinish(args) => self.call_meth_and_serialize(args).await?,
     };
 
     Ok(r)

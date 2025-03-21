@@ -145,6 +145,12 @@ impl Txn {
   pub async fn get_user_id(&self, email: &str) -> eyre::Result<Option<Vec<u8>>> {
     self.get(&("email", email, "user_id")).await
   }
+  
+  pub async fn get_email(&self, user_id: &[u8]) -> eyre::Result<String> {
+    let value = self.get(&("user_id", user_id, "email")).await?;
+    let value = value.ok_or_else(|| eyre::eyre!("User ID not found"))?;
+    String::from_utf8(value).map_err(|_| eyre::eyre!("Invalid UTF-8"))
+  }
 
   pub async fn get_user_opaque_registration(&self, user_id: &[u8]) -> eyre::Result<Option<Vec<u8>>> {
     self.get(&("user_id", user_id, "opaque_registration")).await
