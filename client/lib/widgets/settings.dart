@@ -1,5 +1,6 @@
 import 'package:amadou/providers/greetings.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'counter.dart';
@@ -25,6 +26,12 @@ class SettingsWidget extends HookConsumerWidget {
               error: (error, _) => 'Error: $error',
             ));
           }),
+          ElevatedButton(
+            onPressed: () {
+              GoRouter.of(context).go("/settings/update_credentials");
+            },
+            child: const Text("Update credentials"),
+          ),
           // FutureBuilder(
           //   future: () async {
           //     final c = ref.watch(rustClientProvider);

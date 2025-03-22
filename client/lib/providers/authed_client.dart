@@ -41,6 +41,12 @@ class AuthedClient extends _$AuthedClient {
     await db.set(sessionToken);
   }
 
+  Future<void> updateCredentials(String email, String password) async {
+    final authedClient = await future;
+    final sessionToken = await authedClient?.updateCredentials(email: email, password: password); // TODO handle error
+    final db = ref.read(kVProvider("session_token").notifier);
+    await db.set(sessionToken);
+  }
 
   Future<void> logout() async {
     await ref.read(kVProvider("session_token").notifier).set(null);

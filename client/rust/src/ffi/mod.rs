@@ -69,6 +69,29 @@ impl AuthedClient {
         e.rpc_error
       })
   }
+
+  pub async fn get_email(&self) -> Result<String, RpcError> {
+    self.client.get_email(self.session_token.clone())
+      .await
+      .map_err(|e| {
+        if let Some(e) = e.eyre_error {
+          error!("Get email call failed: {:?}", e);
+        }
+        e.rpc_error
+      })
+  }
+
+  pub async fn update_credentials(&mut self, email: String, password: String) -> Result<Vec<u8>, RpcError> {
+    self.client.update_credentials(self.session_token.clone(), &email, &password)
+      .await
+      .map(|s| s.into_vec())
+      .map_err(|e| {
+        if let Some(e) = e.eyre_error {
+          error!("Update credentials call failed: {:?}", e);
+        }
+        e.rpc_error
+      })
+  }
 }
 
 impl Client {
