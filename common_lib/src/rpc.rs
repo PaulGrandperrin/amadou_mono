@@ -3,7 +3,7 @@ use std::fmt::{Debug, Display};
 use nestify::nest;
 use std::error::Error as StdError;
 
-use crate::{crypto::{auth_tag_box::AuthTagBox, secret_box::{ErasedSecretBox, SecretBox}}, newtypes::Bytes, session_token::{SealedSessionToken, SessionToken}};
+use crate::{crypto::secret_box::ErasedSecretBox, newtypes::Bytes, session_token::SealedSessionToken};
 
 // -- Newtypes --
 
@@ -62,6 +62,9 @@ nest!{
         pub secret_server_state: Bytes<ErasedSecretBox>,
         pub opq_msg: OpqMsgLogFinish,
       }),
+      GetEmail(pub struct GetEmail {
+        pub session_token: Bytes<SealedSessionToken>,
+      }),
     },
     pub client_version: String, // TODO split into platform, api support and build
     pub lang: String, // used for RpcError.message localization
@@ -107,51 +110,60 @@ impl StdError for RpcError {}
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
 pub struct GreetRet {
-    pub message: String,
+  pub message: String,
 }
 
 impl RpcTrait for Greet {
-    type Ret = GreetRet;
-    fn into_enum(self) -> RpcEnum {RpcEnum::Greet(self)}
+  type Ret = GreetRet;
+  fn into_enum(self) -> RpcEnum {RpcEnum::Greet(self)}
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
 pub struct NewCredentialsRet {
-    pub secret_server_state: Bytes<ErasedSecretBox>,
-    pub opq_msg: OpqMsgRegStartRet,
+  pub secret_server_state: Bytes<ErasedSecretBox>,
+  pub opq_msg: OpqMsgRegStartRet,
 }
 
 impl RpcTrait for NewCredentials {
-    type Ret = NewCredentialsRet;
-    fn into_enum(self) -> RpcEnum {RpcEnum::NewCredentials(self)}
+  type Ret = NewCredentialsRet;
+  fn into_enum(self) -> RpcEnum {RpcEnum::NewCredentials(self)}
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
 pub struct SetCredentialsRet {
-    pub session_token: Bytes<SealedSessionToken>,
+  pub session_token: Bytes<SealedSessionToken>,
 }
 
 impl RpcTrait for SetCredentials {
-    type Ret = SetCredentialsRet;
-    fn into_enum(self) -> RpcEnum {RpcEnum::SetCredentials(self)}
+  type Ret = SetCredentialsRet;
+  fn into_enum(self) -> RpcEnum {RpcEnum::SetCredentials(self)}
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
 pub struct LoginStartRet {
-    pub secret_server_state: Bytes<ErasedSecretBox>,
-    pub opq_msg: OpqMsgLogStartRet,
+  pub secret_server_state: Bytes<ErasedSecretBox>,
+  pub opq_msg: OpqMsgLogStartRet,
 }
 impl RpcTrait for LoginStart {
-    type Ret = LoginStartRet;
-    fn into_enum(self) -> RpcEnum {RpcEnum::LoginStart(self)}
+  type Ret = LoginStartRet;
+  fn into_enum(self) -> RpcEnum {RpcEnum::LoginStart(self)}
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
 pub struct LoginFinishRet {
-    pub session_token: Bytes<SealedSessionToken>,
-    // secret_master_key
+  pub session_token: Bytes<SealedSessionToken>,
+  // secret_master_key
 }
 impl RpcTrait for LoginFinish {
-    type Ret = LoginFinishRet;
-    fn into_enum(self) -> RpcEnum {RpcEnum::LoginFinish(self)}
+  type Ret = LoginFinishRet;
+  fn into_enum(self) -> RpcEnum {RpcEnum::LoginFinish(self)}
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug)]
+pub struct GetEmailRet {
+  pub email: String,
+}
+impl RpcTrait for GetEmail {
+  type Ret = GetEmailRet;
+  fn into_enum(self) -> RpcEnum {RpcEnum::GetEmail(self)}
 }
