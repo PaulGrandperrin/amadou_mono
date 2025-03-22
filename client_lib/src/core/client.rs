@@ -1,4 +1,4 @@
-use amadou_api::{newtypes::Bytes, opaque::OPAQUE_SERVER_IDENTIFIER, rpc::{Greet, LoginFinish, LoginFinishRet, LoginStart, LoginStartRet, NewCredentials, NewCredentialsAction, NewCredentialsRet, SetCredentials, SetCredentialsRet}, session_token::{self, SealedSessionToken, SessionToken}};
+use amadou_api::{newtypes::Bytes, opaque::OPAQUE_SERVER_IDENTIFIER, rpc::{GetEmail, GetEmailRet, Greet, LoginFinish, LoginFinishRet, LoginStart, LoginStartRet, NewCredentials, NewCredentialsAction, NewCredentialsRet, SetCredentials, SetCredentialsRet}, session_token::{self, SealedSessionToken, SessionToken}};
 use color_eyre::eyre::eyre;
 use opaque_ke::{rand::rngs::OsRng, ClientLogin, ClientLoginFinishParameters, ClientLoginFinishResult, ClientLoginStartResult, ClientRegistration, ClientRegistrationFinishParameters, ClientRegistrationFinishResult, ClientRegistrationStartResult, CredentialResponse, Identifiers, RegistrationResponse};
 use crate::{api_client::ApiClient, api_error::{ApiResult, ResultExt}, opaque::OpaqueConf};
@@ -156,6 +156,11 @@ impl Client {
     tracing::info!(?session_token, "Login successful");
 
     Ok(session_token)
+  }
+
+  pub async fn get_email(&self, session_token: Bytes<SealedSessionToken>) -> ApiResult<String> {
+    let GetEmailRet { email } = self.api_client.call(GetEmail { session_token }).await?;
+    Ok(email)
   }
 }
 

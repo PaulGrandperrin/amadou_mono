@@ -68,6 +68,11 @@ fn main() -> eyre::Result<()> {
                     } else {
                       Err(eyre::eyre!("not logged in").into())
                     },
+                    ["get_email"] => if let Some(s) = session_token.clone() {
+                      client.get_email(s).await.map(|e| format!("email is {}", e))
+                    } else {
+                      Err(eyre::eyre!("not logged in").into())
+                    },
                     // ["login_uber", username, password] => client.login(username, password, true, false).await.map(|e| format!("{:?}", e)),
                     // ["login_recovery", recovery_key] => client.login_recovery(recovery_key, false, false).await.map(|e| format!("{:?}", e)),
                     // ["login_recovery_uber", recovery_key] => client.login_recovery(recovery_key, true, false).await.map(|e| format!("{:?}", e)),
