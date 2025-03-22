@@ -31,7 +31,7 @@ impl Client {
   }
 
 
-  async fn set_credentials(&self, action: NewCredentialsAction, password: &str) -> ApiResult<Bytes<SealedSessionToken>> {
+  async fn set_credentials(&self, action: NewCredentialsAction, email: &str, password: &str) -> ApiResult<Bytes<SealedSessionToken>> {
     let mut rng = OsRng;
 
     // construct registration request
@@ -47,10 +47,10 @@ impl Client {
     let NewCredentialsRet {
       secret_server_state,
       opq_msg,
-      email,
     } = self.api_client.call(NewCredentials {
         opq_msg: message.serialize().to_vec().into(),
         action,
+        email: email.to_owned(),
     }).await?;
 
     // construct registration 
@@ -90,14 +90,14 @@ impl Client {
   }
 
   pub async fn signup(&self, email: &str, password: &str) -> ApiResult<Bytes<SealedSessionToken>> {
-    let res = self.set_credentials(NewCredentialsAction::AddUser(email.to_string()), password).await?;
+    let res = self.set_credentials(NewCredentialsAction::Create, email, password).await?;
     tracing::info!("Signup successful");
     Ok(res)
   }
 
-  pub async fn set_password(&self, session_token: Bytes<SealedSessionToken>, password: &str) -> ApiResult<Bytes<SealedSessionToken>> {
-    let res = self.set_credentials(NewCredentialsAction::SetPassword(session_token), password).await?;
-    tracing::info!("Password set successfully");
+  pub async fn update_credentials(&self, session_token: Bytes<SealedSessionToken>, email: &str, password: &str) -> ApiResult<Bytes<SealedSessionToken>> {
+    let res = self.set_credentials(NewCredentialsAction::Update(session_token), email, password).await?;
+    tracing::info!("Credentials updated successfully");
     Ok(res) 
   }
 

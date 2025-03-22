@@ -59,8 +59,8 @@ fn main() -> eyre::Result<()> {
                       session_token = None;
                       Ok("Logged out".to_string())
                     },
-                    ["set_password", password] => if let Some(s) = session_token.clone() {
-                      client.set_password(s, password).await.map(|e| {
+                    ["update_credentials", email, password] => if let Some(s) = session_token.clone() {
+                      client.update_credentials(s, email, password).await.map(|e| {
                         let o = format!("{:?}", e);
                         session_token = Some(e);
                         o
