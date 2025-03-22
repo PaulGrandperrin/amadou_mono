@@ -149,8 +149,15 @@ impl Txn {
   }
 
   pub async fn update_user_email(&self, user_id: &[u8], email: &str) -> eyre::Result<()> {
+    // check that the new email is not already in use
+    if self.get(&("email", email, "user_id")).await?.is_some() {
+      return Err(eyre::eyre!("Email already in use"));
+    }
+    // delete the old email association
     let old_email = self.get_user_email(user_id).await?;
     self.delete(&("email", old_email, "user_id"));
+
+    // create the new email association
     self.create(&("email", email, "user_id"), user_id).await?;
     self.set(&("user_id", user_id, "email"), email.as_bytes());
     Ok(())

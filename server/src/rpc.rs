@@ -250,7 +250,7 @@ impl RpcImpl for GetEmail {
 
     let txn = core.db.create_txn()?;
     let email = txn.get_user_email(&session_token.secret.user_id).await?;
-    
+
     Ok(Self::Ret {
       email,
     })
