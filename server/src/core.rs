@@ -86,6 +86,7 @@ impl Core {
         RpcEnum::SetCredentials(args) => self.call_meth_and_serialize(args).await?,
         RpcEnum::LoginStart(args) => self.call_meth_and_serialize(args).await?,
         RpcEnum::LoginFinish(args) => self.call_meth_and_serialize(args).await?,
+        RpcEnum::GetEmail(args) => self.call_meth_and_serialize(args).await?,
     };
 
     Ok(r)

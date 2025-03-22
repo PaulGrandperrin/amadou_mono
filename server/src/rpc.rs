@@ -1,4 +1,4 @@
-use amadou_api::{crypto::{auth_tag_box::AuthTagable, secret_box::Sealable}, opaque::{OpaqueConf, OPAQUE_SERVER_IDENTIFIER}, rpc::{ErrorAction, Greet, GreetRet, LoginFinish, LoginStart, NewCredentials, NewCredentialsAction, RpcError, RpcTrait, SetCredentials}, session_token::SessionToken};
+use amadou_api::{crypto::{auth_tag_box::AuthTagable, secret_box::Sealable}, opaque::{OpaqueConf, OPAQUE_SERVER_IDENTIFIER}, rpc::{ErrorAction, GetEmail, Greet, GreetRet, LoginFinish, LoginStart, NewCredentials, NewCredentialsAction, RpcError, RpcTrait, SetCredentials}, session_token::SessionToken};
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::eyre;
 use opaque_ke::{rand::{self, rngs::{OsRng, StdRng}, Rng, SeedableRng}, CredentialFinalization, CredentialRequest, Identifiers, RegistrationRequest, RegistrationUpload, ServerLogin, ServerLoginFinishResult, ServerLoginStartParameters, ServerLoginStartResult, ServerRegistration, ServerSetup};
@@ -236,6 +236,23 @@ impl RpcImpl for LoginFinish {
 
     Ok(Self::Ret {
       session_token,
+    })
+  }
+}
+
+impl RpcImpl for GetEmail {
+  async fn call(&self, core: &Core) -> ServerResult<Self::Ret> {
+    let Self {
+      session_token,
+    } = self;
+
+    let session_token = session_token.unseal_and_check(&core.secret_key_session_token)?;
+
+    let txn = core.db.create_txn()?;
+    let email = txn.get_user_email(&session_token.secret.user_id).await?;
+    
+    Ok(Self::Ret {
+      email,
     })
   }
 }

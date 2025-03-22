@@ -149,7 +149,7 @@ impl Txn {
   }
 
   pub async fn update_user_email(&self, user_id: &[u8], email: &str) -> eyre::Result<()> {
-    let old_email = self.get_email(user_id).await?;
+    let old_email = self.get_user_email(user_id).await?;
     self.delete(&("email", old_email, "user_id"));
     self.create(&("email", email, "user_id"), user_id).await?;
     self.set(&("user_id", user_id, "email"), email.as_bytes());
@@ -160,7 +160,7 @@ impl Txn {
     self.get(&("email", email, "user_id")).await
   }
   
-  pub async fn get_email(&self, user_id: &[u8]) -> eyre::Result<String> {
+  pub async fn get_user_email(&self, user_id: &[u8]) -> eyre::Result<String> {
     let value = self.get(&("user_id", user_id, "email")).await?;
     let value = value.ok_or_else(|| eyre::eyre!("User ID not found"))?;
     String::from_utf8(value).map_err(|_| eyre::eyre!("Invalid UTF-8"))
