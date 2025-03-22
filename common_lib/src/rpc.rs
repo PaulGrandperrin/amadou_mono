@@ -42,14 +42,15 @@ nest!{
         pub session_token: Bytes<SealedSessionToken>,
         pub name: String,
       }),
-      NewCredentials(pub struct NewCredentials { // first step of both AddUser and SetPassword
+      NewCredentials(pub struct NewCredentials { // used for registration, password change and email change. followed by SetCredentials
         pub opq_msg: OpqMsgRegStart,
+        pub email: String,
         pub action: pub enum NewCredentialsAction {
-          AddUser(String), // email
-          SetPassword(Bytes<SealedSessionToken>),
+          Create,
+          Update(Bytes<SealedSessionToken>),
         },
       }),
-      SetCredentials(pub struct SetCredentials {
+      SetCredentials(pub struct SetCredentials { // commits credentials after NewCredentials call
         pub secret_server_state: Bytes<ErasedSecretBox>,
         pub opq_msg: OpqMsgRegFinish,
       }),
@@ -118,7 +119,6 @@ impl RpcTrait for Greet {
 pub struct NewCredentialsRet {
     pub secret_server_state: Bytes<ErasedSecretBox>,
     pub opq_msg: OpqMsgRegStartRet,
-    pub email: String,
 }
 
 impl RpcTrait for NewCredentials {
