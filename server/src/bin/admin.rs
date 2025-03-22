@@ -34,7 +34,7 @@ async fn main() -> eyre::Result<()> {
         
         // TODO maybe store in config file instead or a vault
 
-        if ! txn.insert_opaque_setup(&opaque_setup_vec).await? {
+        if ! txn.create_opaque_setup(&opaque_setup_vec).await? {
           tracing::error!("Opaque setup already exists");
         } else {
           txn.commit().await?;
@@ -46,7 +46,7 @@ async fn main() -> eyre::Result<()> {
 
         // TODO maybe store in config file instead or a vault
 
-        if ! txn.insert_server_secret_key(&secret_key).await? {
+        if ! txn.create_server_secret_key(&secret_key).await? {
           tracing::error!("Secret key already exists");
         } else {
           txn.commit().await?;

@@ -72,6 +72,12 @@ impl Txn {
     self.ref_inner().set(&self.dss.pack(key), value);
   }
 
+  fn delete(&self, key: &(impl TuplePack + Debug)) {
+    tracing::trace!("Deleting key: {:?}", key);
+    self.dirty();
+    self.ref_inner().clear(&self.dss.pack(key));
+  }
+
   async fn get(&self, key: &(impl TuplePack + Debug)) -> eyre::Result<Option<Vec<u8>>> {
     let value = self.ref_inner().get(&self.dss.pack(key), false).await.map_err(|e| eyre::eyre!("Transaction failed: {}", e))?;
     let value = value.map(|v| v.to_vec());
@@ -79,9 +85,9 @@ impl Txn {
     Ok(value)
   }
 
-  /// returns true if the key was empty and the value was set
+  /// returns true if the key didn't exist yet and was created with the given value
   /// a shame we can't do this in a single transaction: https://github.com/apple/foundationdb/wiki/Proposal:-compare_and_set-mutation
-  async fn set_if_empty(&self, key: &(impl TuplePack + Debug), value: &[u8]) -> eyre::Result<bool> {
+  async fn create(&self, key: &(impl TuplePack + Debug), value: &[u8]) -> eyre::Result<bool> {
     if self.get(key).await?.is_none() {
       self.set(key, value);
       Ok(true)
@@ -99,16 +105,16 @@ impl Txn {
     self.ref_inner().clear_range(&self.dss.range().0, &self.dss.range().1);
   }
 
-  pub async fn insert_opaque_setup(&self, key: &[u8]) -> eyre::Result<bool> {
-    self.set_if_empty(&FDB_KEY_OPAQUE_SETUP, key).await
+  pub async fn create_opaque_setup(&self, key: &[u8]) -> eyre::Result<bool> {
+    self.create(&FDB_KEY_OPAQUE_SETUP, key).await
   }
 
   pub async fn get_opaque_setup(&self) -> eyre::Result<Option<Vec<u8>>> {
     self.get(&FDB_KEY_OPAQUE_SETUP).await
   }
 
-  pub async fn insert_server_secret_key(&self, key: &[u8]) -> eyre::Result<bool> {
-    self.set_if_empty(&FDB_KEY_SERVER_SECRET, key).await
+  pub async fn create_server_secret_key(&self, key: &[u8]) -> eyre::Result<bool> {
+    self.create(&FDB_KEY_SERVER_SECRET, key).await
   }
 
   pub async fn get_server_secret_key(&self) -> eyre::Result<Option<Vec<u8>>> {
@@ -140,6 +146,14 @@ impl Txn {
     self.set(&("email", email, "user_id"), user_id);
     self.set(&("user_id", user_id, "email"), email.as_bytes());
     Ok(CreateUserRet::Created)
+  }
+
+  pub async fn update_user_email(&self, user_id: &[u8], email: &str) -> eyre::Result<()> {
+    let old_email = self.get_email(user_id).await?;
+    self.delete(&("email", old_email, "user_id"));
+    self.create(&("email", email, "user_id"), user_id).await?;
+    self.set(&("user_id", user_id, "email"), email.as_bytes());
+    Ok(())
   }
 
   pub async fn get_user_id(&self, email: &str) -> eyre::Result<Option<Vec<u8>>> {

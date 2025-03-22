@@ -12,45 +12,55 @@ use crate::{constants::FDB_KEY_OPAQUE_SETUP, core::{Core, RpcImpl}, db::txn::Cre
 struct ServerRegistrationState { // TODO wrap in version enum
   user_id: Vec<u8>,
   email: String,
-  is_new_user: bool,
+  create_user: bool,
   // TODO add a timestamp to limit the lifetime
 }
 
 impl RpcImpl for Greet {
   async fn call(&self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
-    let _session_token = self.session_token.unseal_and_check(&core.secret_key_session_token)?;
+    let Self {
+      session_token,
+      name,
+    } = self;
+
+    let _session_token = session_token.unseal_and_check(&core.secret_key_session_token)?;
 
     let txn = core.db.create_txn()?;
-    let counter = txn.get_counter(&self.name).await?.unwrap_or_default();
-    txn.set_counter(&self.name, counter + 1);
+    let counter = txn.get_counter(name).await?.unwrap_or_default();
+    txn.set_counter(name, counter + 1);
     txn.commit().await?;
     Ok(GreetRet {
-      message: format!("Hello, {}, for the {} times!", self.name, counter),
+      message: format!("Hello, {}, for the {} times!", name, counter),
     })
   }
 }
 
 impl RpcImpl for NewCredentials {
   async fn call(&self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
-    let opq_msg = RegistrationRequest::deserialize(&self.opq_msg)?;
+    let Self {
+      opq_msg,
+      email,
+      action,
+    } = self;
 
-    let (reg_start, user_id, email, is_new_user) = loop {
-      let (user_id, email, is_new_user) = match &self.action {
-        NewCredentialsAction::SetPassword(bytes_session_token) => {
+    let opq_msg = RegistrationRequest::deserialize(opq_msg)?;
+
+    let (reg_start, user_id, create_user) = loop {
+      let (user_id, create_user) = match action {
+        NewCredentialsAction::Update(bytes_session_token) => {
           // if the action is to set a new password, we need to check that the session token is valid
           let session_token = bytes_session_token.unseal_and_check(&core.secret_key_session_token)?;
           let user_id = session_token.secret.user_id;
-          let email = core.db.create_txn()?.get_email(&user_id).await?;
 
-          (user_id, email, false)
+          (user_id, false)
         }
-        NewCredentialsAction::AddUser(email) => {
+        NewCredentialsAction::Create => {
           // TODO we should first check that the user has access to the email address
           // in order to prevent leaking if an email is registered or not
 
           // gen random user_id
           let user_id: Vec<_> = rand::thread_rng().gen::<[u8; 16]>().into(); // 128bits
-          (user_id, email.to_owned(), true)
+          (user_id, true)
         }
       };
 
@@ -60,7 +70,7 @@ impl RpcImpl for NewCredentials {
         user_id.as_ref(), // as per spec should be identifier used by server to store the credentials
       ) // can fail with negligible probability (5.2.2) => choose a new credential_identifier and retry
       {
-        Ok(reg_start) => break (reg_start, user_id, email, is_new_user),
+        Ok(reg_start) => break (reg_start, user_id, create_user),
         Err(e) => {
           tracing::error!(?e, "failed to start registration");
         }
@@ -70,7 +80,7 @@ impl RpcImpl for NewCredentials {
     let secret_server_state = ServerRegistrationState {
       user_id,
       email: email.clone(),
-      is_new_user,
+      create_user,
     }.seal_erased(&core.secret_key_registration_state, None)?;
 
     let opq_msg = reg_start.message.serialize().to_vec().into();
@@ -78,26 +88,30 @@ impl RpcImpl for NewCredentials {
     Ok(Self::Ret {
       secret_server_state,
       opq_msg,
-      email,
     })
   }
 }
 
 impl RpcImpl for SetCredentials {
   async fn call(&self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
-    let opq_msg = RegistrationUpload::deserialize(&self.opq_msg)?;
+    let Self {
+      secret_server_state,
+      opq_msg,
+    } = self;
+
+    let opq_msg = RegistrationUpload::deserialize(opq_msg)?;
 
     let ServerRegistrationState {
       user_id,
       email,
-      is_new_user,
-    } = self.secret_server_state.unseal_as(&core.secret_key_registration_state)?;
+      create_user,
+    } = secret_server_state.unseal_as(&core.secret_key_registration_state)?;
 
     let reg_finish = ServerRegistration::<OpaqueConf>::finish(opq_msg);
     let opaque_registration = reg_finish.serialize().to_vec();
 
     let txn = core.db.create_txn()?;
-    if is_new_user {
+    if create_user {
       match txn.create_user(&user_id, &email).await? {
         CreateUserRet::Created => {
           tracing::info!(?user_id, ?email, "user created");
@@ -106,9 +120,11 @@ impl RpcImpl for SetCredentials {
           server_bail!("email already registered");
         }
         CreateUserRet::UserIDAlreaderRegistered => {
-          server_bail!("user_id already registered"); // WTF if this happens
+          server_bail!("WTF user_id already registered"); // TODO make this error stand out as it would be a logic error
         }
       }
+    } else {
+      txn.update_user_email(&user_id, &email).await?;
     }
     txn.set_user_opaque_registration(&user_id, &opaque_registration);
     txn.commit().await?;
@@ -132,8 +148,12 @@ struct ServerLoginState { // TODO wrap in version enum
 
 impl RpcImpl for LoginStart {
   async fn call(&self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
-    let email = self.email.to_owned();
-    let opq_msg = CredentialRequest::deserialize(&self.opq_msg)?;
+    let Self {
+      opq_msg,
+      email,
+    } = self;
+
+    let opq_msg = CredentialRequest::deserialize(opq_msg)?;
 
     let txn = core.db.create_txn()?;
     let user_id = txn.get_user_id(&email)
@@ -172,7 +192,7 @@ impl RpcImpl for LoginStart {
       ServerLoginStartParameters {
         context: None,
         identifiers: Identifiers {
-          client: Some(self.email.as_bytes()),
+          client: Some(email.as_bytes()),
           server: Some(OPAQUE_SERVER_IDENTIFIER),
         },
       },
@@ -195,11 +215,16 @@ impl RpcImpl for LoginStart {
 
 impl RpcImpl for LoginFinish {
   async fn call(&self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
-    let opq_msg = CredentialFinalization::deserialize(&self.opq_msg)?;
+    let Self {
+      secret_server_state,
+      opq_msg,
+    } = self;
+
+    let opq_msg = CredentialFinalization::deserialize(opq_msg)?;
     let ServerLoginState {
       opq_state,
       user_id,
-    } = self.secret_server_state.unseal_as(&core.secret_key_login_state)?;
+    } = secret_server_state.unseal_as(&core.secret_key_login_state)?;
 
     let opq_state = ServerLogin::<OpaqueConf>::deserialize(&opq_state)?;
 
