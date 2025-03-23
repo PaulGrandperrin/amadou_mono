@@ -250,7 +250,7 @@ class AppDatabase extends _$AppDatabase {
 
   Stream<int> watchCounter(String id) {
     log.info('watchCounter');
-    return (select(counters)..where((c) => c.id.equals(id))).watchSingleOrNull().map((c) => c?.value ?? 0);
+    return (select(counters)..where((c) => c.id.equals(id))).watchSingleOrNull().map((c) => c?.value ?? 0).distinct();
   }
 
   Future<void> incrementCounter(String id) async {
@@ -266,12 +266,12 @@ class AppDatabase extends _$AppDatabase {
 
   Stream<List<Conversation>> watchConversations() {
     log.info('watchConversations');
-    return (select(conversations)..orderBy([(t) => OrderingTerm(expression: t.userId)])).watch();
+    return (select(conversations)..orderBy([(t) => OrderingTerm(expression: t.userId)])).watch().distinct();
   }
 
   Stream<Conversation> watchConversation(String userId) {
     log.info('watchConversation');
-    return (select(conversations)..where((c) => c.userId.equals(userId))).watchSingle();
+    return (select(conversations)..where((c) => c.userId.equals(userId))).watchSingle().distinct();
   }
 
   Future<void> addConversation(Conversation conversation) {
@@ -280,8 +280,8 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Stream<User> watchUser(String userId) {
-    log.info('watchUser');
-    return (select(users)..where((c) => c.id.equals(userId))).watchSingle();
+    // log.info('watchUser');
+    return (select(users)..where((c) => c.id.equals(userId))).watchSingle().distinct();
   }
 
   Future<void> addUser(User user) {
@@ -291,7 +291,7 @@ class AppDatabase extends _$AppDatabase {
 
   Stream<Uint8List?> watchKV(Uint8List k) {
     log.info('watchKV');
-    return (select(kv)..where((c) => c.k.equals(k))).watchSingleOrNull().map((c) => c?.v);
+    return (select(kv)..where((c) => c.k.equals(k))).watchSingleOrNull().map((c) => c?.v).distinct();
   }
 
   Future<void> setKV(Uint8List k, Uint8List v) async {

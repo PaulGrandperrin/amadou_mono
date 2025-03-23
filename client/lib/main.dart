@@ -8,7 +8,6 @@ import 'package:amadou/rust_ffi/frb_generated.dart';
 import 'widgets/app.dart';
 
 Future<void> main() async {
-
   Logger.root.clearListeners();
   Logger.root.onRecord.listen((record) {
     debugPrint('[${record.level.name}] ${record.time} [${record.loggerName}] ${record.message}');

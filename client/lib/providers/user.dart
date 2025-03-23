@@ -17,7 +17,7 @@ class User extends _$User {
     _userId = userId;
     final db = ref.watch(dbProvider);
     return db.watchUser(userId).map((m) {
-      log.info("streaming $userId=$m");
+      // log.info("streaming $userId=$m");
       return m;
     });
   }
