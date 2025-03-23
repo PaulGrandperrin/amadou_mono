@@ -25,7 +25,7 @@ impl RpcImpl for Greet {
 
     let _session_token = session_token.unseal_and_check(&core.secret_key_session_token)?;
 
-    let txn = core.db.create_txn()?;
+    let txn = core.db.create_txn().await?;
     let counter = txn.get_counter(name).await?.unwrap_or_default();
     txn.set_counter(name, counter + 1);
     txn.commit().await?;
@@ -107,10 +107,11 @@ impl RpcImpl for SetCredentials {
       create_user,
     } = secret_server_state.unseal_as(&core.secret_key_registration_state)?;
 
+
     let reg_finish = ServerRegistration::<OpaqueConf>::finish(opq_msg);
     let opaque_registration = reg_finish.serialize().to_vec();
 
-    let txn = core.db.create_txn()?;
+    let txn = core.db.create_txn().await?;
     if create_user {
       match txn.create_user(&user_id, &email).await? {
         CreateUserRet::Created => {
@@ -128,6 +129,8 @@ impl RpcImpl for SetCredentials {
     }
     txn.set_user_opaque_registration(&user_id, &opaque_registration);
     txn.commit().await?;
+
+    tracing::info!(?user_id, ?email);
 
     let session_token = SessionToken::new(user_id).seal(&core.secret_key_session_token, None)?;
 
@@ -155,7 +158,7 @@ impl RpcImpl for LoginStart {
 
     let opq_msg = CredentialRequest::deserialize(opq_msg)?;
 
-    let txn = core.db.create_txn()?;
+    let txn = core.db.create_txn().await?;
     let user_id = txn.get_user_id(&email)
       .await?
       .unwrap_or({ // not using `unwrap_or_else` to mitigate timing attack
@@ -248,7 +251,7 @@ impl RpcImpl for GetEmail {
 
     let session_token = session_token.unseal_and_check(&core.secret_key_session_token)?;
 
-    let txn = core.db.create_txn()?;
+    let txn = core.db.create_txn().await?;
     let email = txn.get_user_email(&session_token.secret.user_id).await?;
 
     Ok(Self::Ret {

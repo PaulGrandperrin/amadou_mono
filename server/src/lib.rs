@@ -42,7 +42,10 @@ pub fn setup_logger() -> eyre::Result<()> {
   subscriber.init();
 
   // set up a panic hook that logs panics to the tracing subscriber
-  std::panic::set_hook(Box::new(tracing_panic::panic_hook));
+  std::panic::set_hook(Box::new(|panic_info| {
+    tracing_panic::panic_hook(panic_info);
+    std::process::exit(1); // exit the process after logging the panic to make as much noise as possible
+  }));
 
   // NOTE: adds this hook instead of replacing the current one
   // let prev_hook = std::panic::take_hook();

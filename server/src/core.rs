@@ -24,7 +24,7 @@ impl Core {
 
   pub async fn new() -> eyre::Result<Self> {
     let db = Db::new(&vec![String::from(FDB_DIRECTORY)]).await?;
-    let txn = db.create_txn()?;
+    let txn = db.create_txn().await?;
     let opaque_setup = txn.get_opaque_setup().await?.ok_or_else(|| eyre!("Opaque setup not found"))?; // TODO store in fdb but sealed with a secret key read from the env
     let opaque_setup = ServerSetup::deserialize(&opaque_setup).wrap_err("Opaque setup deserialization error")?;
 
