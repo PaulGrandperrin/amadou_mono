@@ -64,14 +64,13 @@ impl<T, E: Into<EyreError>> ResultExt<T> for StdResult<T, E> {
   fn with_msg(self, message: impl Into<String>) -> ApiResult<T> {
     self.map_err(|e| ApiError::from(e).with_msg(message))
   }
-  
+
   fn with_action(self, action: ErrorAction) -> ApiResult<T> {
     self.map_err(|e| ApiError::from(e).with_action(action))
   }
 }
 
-impl <E: Into<EyreError>> From<E> for ApiError
-{
+impl<E: Into<EyreError>> From<E> for ApiError {
   fn from(e: E) -> Self {
     ApiError::new().with_eyre_err(e.into())
   }

@@ -17,7 +17,10 @@ impl ApiClient {
   pub fn new(host: &str, port: u16, ssl: bool, lang: String) -> Self {
     Self {
       reqwest_client: reqwest::Client::new(),
-      url: format!("http{}://{host}:{port}/{HTTP_PATH}", if ssl { "s" } else { "" }),
+      url: format!(
+        "http{}://{host}:{port}/{HTTP_PATH}",
+        if ssl { "s" } else { "" }
+      ),
       lang,
     }
   }
@@ -32,19 +35,21 @@ impl ApiClient {
 
     let mut retry = 1;
     let res = loop {
-      match self.reqwest_client
+      match self
+        .reqwest_client
         .post(&self.url)
         .body(body.clone())
         .send()
-        .await {
-          Err(e) if e.is_request() && retry != 0 => {
-            error!("request failed: {:#}", e);
-            retry -= 1;
-          },
-          e => break e,
+        .await
+      {
+        Err(e) if e.is_request() && retry != 0 => {
+          error!("request failed: {:#}", e);
+          retry -= 1;
         }
+        e => break e,
+      }
     }?;
-    
+
     // TODO handle 404 and similar
     let body = res.bytes().await?;
     let ret: Response<T::Ret> = borsh::from_slice(&body)?;
