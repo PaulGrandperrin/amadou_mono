@@ -1,9 +1,11 @@
 use borsh::{BorshDeserialize, BorshSerialize};
-use std::fmt::{Debug, Display};
 use nestify::nest;
 use std::error::Error as StdError;
+use std::fmt::{Debug, Display};
 
-use crate::{crypto::secret_box::ErasedSecretBox, newtypes::Bytes, session_token::SealedSessionToken};
+use crate::{
+  crypto::secret_box::ErasedSecretBox, newtypes::Bytes, session_token::SealedSessionToken,
+};
 
 // -- Newtypes --
 
@@ -25,16 +27,16 @@ pub type OpqMsgRegStartRet = Bytes<_OpqMsgRegStartRet>;
 pub enum _OpqMsgLogStartRet {}
 pub type OpqMsgLogStartRet = Bytes<_OpqMsgLogStartRet>;
 
-// -- traits -- 
+// -- traits --
 
-pub trait RpcTrait: Debug + BorshDeserialize{
+pub trait RpcTrait: Debug + BorshDeserialize {
   // const DISPLAY_NAME: &'static str;
   type Ret: BorshSerialize + BorshDeserialize + Debug;
   fn into_enum(self) -> RpcEnum;
 }
 
 // --- Request types ---
-nest!{
+nest! {
   #[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]*
   pub struct Request {
     pub rpc: pub enum RpcEnum {
@@ -72,7 +74,7 @@ nest!{
 }
 
 // --- Response types ---
-nest!{
+nest! {
   #[derive(BorshSerialize, BorshDeserialize, Debug)]*
   pub struct Response<RpcRet> {
     pub rpc_result: Result<
@@ -115,7 +117,9 @@ pub struct GreetRet {
 
 impl RpcTrait for Greet {
   type Ret = GreetRet;
-  fn into_enum(self) -> RpcEnum {RpcEnum::Greet(self)}
+  fn into_enum(self) -> RpcEnum {
+    RpcEnum::Greet(self)
+  }
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
@@ -126,7 +130,9 @@ pub struct NewCredentialsRet {
 
 impl RpcTrait for NewCredentials {
   type Ret = NewCredentialsRet;
-  fn into_enum(self) -> RpcEnum {RpcEnum::NewCredentials(self)}
+  fn into_enum(self) -> RpcEnum {
+    RpcEnum::NewCredentials(self)
+  }
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
@@ -136,7 +142,9 @@ pub struct SetCredentialsRet {
 
 impl RpcTrait for SetCredentials {
   type Ret = SetCredentialsRet;
-  fn into_enum(self) -> RpcEnum {RpcEnum::SetCredentials(self)}
+  fn into_enum(self) -> RpcEnum {
+    RpcEnum::SetCredentials(self)
+  }
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
@@ -146,7 +154,9 @@ pub struct LoginStartRet {
 }
 impl RpcTrait for LoginStart {
   type Ret = LoginStartRet;
-  fn into_enum(self) -> RpcEnum {RpcEnum::LoginStart(self)}
+  fn into_enum(self) -> RpcEnum {
+    RpcEnum::LoginStart(self)
+  }
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
@@ -156,7 +166,9 @@ pub struct LoginFinishRet {
 }
 impl RpcTrait for LoginFinish {
   type Ret = LoginFinishRet;
-  fn into_enum(self) -> RpcEnum {RpcEnum::LoginFinish(self)}
+  fn into_enum(self) -> RpcEnum {
+    RpcEnum::LoginFinish(self)
+  }
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
@@ -165,5 +177,7 @@ pub struct GetEmailRet {
 }
 impl RpcTrait for GetEmail {
   type Ret = GetEmailRet;
-  fn into_enum(self) -> RpcEnum {RpcEnum::GetEmail(self)}
+  fn into_enum(self) -> RpcEnum {
+    RpcEnum::GetEmail(self)
+  }
 }

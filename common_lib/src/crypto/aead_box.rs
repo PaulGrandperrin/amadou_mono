@@ -4,8 +4,8 @@ use aead::generic_array::typenum::Unsigned;
 use aead::{AeadCore, AeadInPlace, Tag};
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::{self};
-use deoxys::{DeoxysII256, Key, Nonce};
 use deoxys::aead::KeyInit;
+use deoxys::{DeoxysII256, Key, Nonce};
 
 /*
  * Here we have a triple protection against nonce reuse:
@@ -29,30 +29,37 @@ pub struct AeadBox<C, A> {
 }
 
 impl<C, A> AeadBox<C, A>
-where 
-    C: borsh::BorshSerialize + borsh::BorshDeserialize,
-    A: borsh::BorshSerialize + borsh::BorshDeserialize,
+where
+  C: borsh::BorshSerialize + borsh::BorshDeserialize,
+  A: borsh::BorshSerialize + borsh::BorshDeserialize,
 {
-  pub fn seal(key: &[u8; KEY_SIZE], plain_data: &C, associated_data: &A, nonce: Option<u128>) -> eyre::Result<Vec<u8>> {
+  pub fn seal(
+    key: &[u8; KEY_SIZE],
+    plain_data: &C,
+    associated_data: &A,
+    nonce: Option<u128>,
+  ) -> eyre::Result<Vec<u8>> {
     let cipher = AeadAlgo::new_from_slice(key).unwrap(); // can't fail
     let mut random_nonce = rand::random::<[u8; NONCE_SIZE]>();
-    
+
     // If user provided a nonce, XOR it with our random nonce
     if let Some(user_nonce) = nonce {
       let user_bytes = user_nonce.to_le_bytes();
-      for i in 0..std::cmp::min(user_bytes.len(), random_nonce.len()) { // TODO make it const when possible
+      for i in 0..std::cmp::min(user_bytes.len(), random_nonce.len()) {
+        // TODO make it const when possible
         random_nonce[i] ^= user_bytes[i];
       }
     }
-    
+
     let nonce = Nonce::from(random_nonce);
 
     let mut plain_data = borsh::to_vec(plain_data)?;
     let associated_data = borsh::to_vec(associated_data)?;
 
-    let tag = cipher.encrypt_in_place_detached(&nonce, &associated_data, &mut plain_data)
+    let tag = cipher
+      .encrypt_in_place_detached(&nonce, &associated_data, &mut plain_data)
       .map_err(|e| eyre::eyre!("Encryption failed: {}", e))?;
-    
+
     Ok(borsh::to_vec(&Self {
       cipher_data: plain_data,
       associated_data,
@@ -68,7 +75,8 @@ where
     let tag = Tag::<AeadAlgo>::from_slice(&me.tag);
     let nonce = Nonce::from_slice(&me.nonce);
 
-    cipher.decrypt_in_place_detached(nonce, &me.associated_data, &mut me.cipher_data, tag)
+    cipher
+      .decrypt_in_place_detached(nonce, &me.associated_data, &mut me.cipher_data, tag)
       .map_err(|e| eyre::eyre!("Decryption failed: {}", e))?;
 
     let plain_data = borsh::from_slice::<C>(&me.cipher_data)?;

@@ -7,16 +7,23 @@ use crate::newtypes::Bytes;
 
 use super::aead_box::{self, AeadBox};
 
-
 pub struct SecretBox<T>(PhantomData<T>); // used to mark the type
 pub enum ErasedSecretBox {}
 
 pub trait Sealable: BorshSerialize + BorshDeserialize {
-  fn seal(&self, key: &[u8; aead_box::KEY_SIZE], nonce: Option<u128>) -> eyre::Result<Bytes<SecretBox<Self>>> {
+  fn seal(
+    &self,
+    key: &[u8; aead_box::KEY_SIZE],
+    nonce: Option<u128>,
+  ) -> eyre::Result<Bytes<SecretBox<Self>>> {
     Ok(AeadBox::seal(key, self, &(), nonce)?.into())
   }
 
-  fn seal_erased(&self, key: &[u8; aead_box::KEY_SIZE], nonce: Option<u128>) -> eyre::Result<Bytes<ErasedSecretBox>> {
+  fn seal_erased(
+    &self,
+    key: &[u8; aead_box::KEY_SIZE],
+    nonce: Option<u128>,
+  ) -> eyre::Result<Bytes<ErasedSecretBox>> {
     Ok(AeadBox::seal(key, self, &(), nonce)?.into())
   }
 }
@@ -25,17 +32,16 @@ impl<T: BorshSerialize + BorshDeserialize> Sealable for T {}
 
 impl<T: BorshSerialize + BorshDeserialize> Bytes<SecretBox<T>> {
   pub fn unseal(&self, key: &[u8; aead_box::KEY_SIZE]) -> eyre::Result<T> {
-    Ok(
-      AeadBox::<T, ()>::unseal(key, self.as_ref())?.0
-    )
+    Ok(AeadBox::<T, ()>::unseal(key, self.as_ref())?.0)
   }
 }
 
 impl Bytes<ErasedSecretBox> {
-  pub fn unseal_as<U: BorshSerialize + BorshDeserialize>(&self, key: &[u8; aead_box::KEY_SIZE]) -> eyre::Result<U> {
-    Ok(
-      AeadBox::<U, ()>::unseal(key, self.as_ref())?.0
-    )
+  pub fn unseal_as<U: BorshSerialize + BorshDeserialize>(
+    &self,
+    key: &[u8; aead_box::KEY_SIZE],
+  ) -> eyre::Result<U> {
+    Ok(AeadBox::<U, ()>::unseal(key, self.as_ref())?.0)
   }
 }
 
@@ -43,7 +49,7 @@ impl Bytes<ErasedSecretBox> {
 mod tests {
   use crate::crypto::aead_box::{self};
 
-use super::*;
+  use super::*;
   use color_eyre::eyre::Result;
 
   #[test]

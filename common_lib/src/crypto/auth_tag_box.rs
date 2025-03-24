@@ -7,11 +7,14 @@ use crate::newtypes::Bytes;
 
 use super::aead_box::{self, AeadBox};
 
-
 pub struct AuthTagBox<T>(PhantomData<T>); // used to mark the type
 
 pub trait AuthTagable: BorshSerialize + BorshDeserialize {
-  fn auth_tag(&self, key: &[u8; aead_box::KEY_SIZE], nonce: Option<u128>) -> eyre::Result<Bytes<AuthTagBox<Self>>> {
+  fn auth_tag(
+    &self,
+    key: &[u8; aead_box::KEY_SIZE],
+    nonce: Option<u128>,
+  ) -> eyre::Result<Bytes<AuthTagBox<Self>>> {
     Ok(AeadBox::seal(key, &(), self, nonce)?.into())
   }
 }
@@ -20,15 +23,11 @@ impl<T: BorshSerialize + BorshDeserialize> AuthTagable for T {}
 
 impl<T: BorshSerialize + BorshDeserialize> Bytes<AuthTagBox<T>> {
   pub fn get_verified(&self, key: &[u8; aead_box::KEY_SIZE]) -> eyre::Result<T> {
-    Ok(
-      AeadBox::<(), T>::unseal(key, self.as_ref())?.1
-    )
+    Ok(AeadBox::<(), T>::unseal(key, self.as_ref())?.1)
   }
 
   pub fn get_unverified(&self) -> eyre::Result<T> {
-    Ok(
-      AeadBox::<(), T>::get_ad(self.as_ref())?
-    )
+    Ok(AeadBox::<(), T>::get_ad(self.as_ref())?)
   }
 }
 
@@ -36,7 +35,7 @@ impl<T: BorshSerialize + BorshDeserialize> Bytes<AuthTagBox<T>> {
 mod tests {
   use crate::crypto::aead_box;
 
-use super::*;
+  use super::*;
   use color_eyre::eyre::Result;
 
   #[test]

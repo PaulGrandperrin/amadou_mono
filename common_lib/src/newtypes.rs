@@ -1,5 +1,11 @@
 // #![allow(dead_code)]
-use std::{cmp::{self, Ordering}, fmt, hash::{Hash, Hasher}, marker::PhantomData, ops::{Deref, DerefMut}};
+use std::{
+  cmp::{self, Ordering},
+  fmt,
+  hash::{Hash, Hasher},
+  marker::PhantomData,
+  ops::{Deref, DerefMut},
+};
 
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre;
@@ -36,7 +42,7 @@ impl<T: Into<Vec<u8>>, P> From<T> for Bytes<P> {
 
 impl<P> Clone for Bytes<P> {
   fn clone(&self) -> Self {
-    Self (self.0.clone(), PhantomData)
+    Self(self.0.clone(), PhantomData)
   }
 }
 
@@ -261,7 +267,7 @@ mod tests {
 
     let plain_type_ser = borsh::to_vec(&plain_type).unwrap();
     let new_type_ser = borsh::to_vec(&new_type).unwrap();
-    
+
     assert_eq!(plain_type_ser, new_type_ser);
 
     let plain_type = borsh::from_slice::<Vec<u8>>(&plain_type_ser).unwrap();
