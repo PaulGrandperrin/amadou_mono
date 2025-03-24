@@ -1,3 +1,3 @@
-mod frb_generated;
 mod ffi;
+mod frb_generated;
 mod mirrors;

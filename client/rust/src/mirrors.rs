@@ -1,7 +1,7 @@
 use flutter_rust_bridge::frb;
 
-// mirrored typed must be imported publicly (aka reexported) 
-pub use amadou_api::rpc::{RpcError, ErrorAction};
+// mirrored typed must be imported publicly (aka reexported)
+pub use amadou_api::rpc::{ErrorAction, RpcError};
 
 #[frb(mirror(RpcError))]
 pub struct _RpcError {

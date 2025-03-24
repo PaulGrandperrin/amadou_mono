@@ -3,7 +3,9 @@ use amadou_client_lib::core::client::Client as RustClient;
 use flutter_rust_bridge::{frb, DartFnFuture};
 use tracing::{error, info};
 use tracing_error::ErrorLayer;
-use tracing_subscriber::{fmt::format::FmtSpan, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter, Layer, Registry};
+use tracing_subscriber::{
+  fmt::format::FmtSpan, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter, Layer, Registry,
+};
 
 #[frb(init)]
 pub fn init_app() {
@@ -11,13 +13,13 @@ pub fn init_app() {
 
   #[cfg(target_family = "wasm")]
   let format_layer = format_layer.with_timer(tracing_subscriber::fmt::time::UtcTime::rfc_3339()); // std::time is not available in wasm
-  
-  let format_layer = format_layer
-    .with_span_events(FmtSpan::NONE)
-    .with_filter(
-      EnvFilter::try_from_default_env().or_else(|_| EnvFilter::try_new("info")).expect("Failed to create EnvFilter")
-    );
-  
+
+  let format_layer = format_layer.with_span_events(FmtSpan::NONE).with_filter(
+    EnvFilter::try_from_default_env()
+      .or_else(|_| EnvFilter::try_new("info"))
+      .expect("Failed to create EnvFilter"),
+  );
+
   let subscriber = Registry::default()
     .with(ErrorLayer::default())
     .with(format_layer);
@@ -59,7 +61,9 @@ impl AuthedClient {
 
   pub async fn greet(&self, name: String) -> Result<String, RpcError> {
     // let count = (self.db)(name.clone()).await;
-    self.client.greet(self.session_token.clone(), &name)
+    self
+      .client
+      .greet(self.session_token.clone(), &name)
       .await
       // .map(|m| format!("{}, {} times", m, count))
       .map_err(|e| {
@@ -71,7 +75,9 @@ impl AuthedClient {
   }
 
   pub async fn get_email(&self) -> Result<String, RpcError> {
-    self.client.get_email(self.session_token.clone())
+    self
+      .client
+      .get_email(self.session_token.clone())
       .await
       .map_err(|e| {
         if let Some(e) = e.eyre_error {
@@ -81,8 +87,14 @@ impl AuthedClient {
       })
   }
 
-  pub async fn update_credentials(&mut self, email: String, password: String) -> Result<Vec<u8>, RpcError> {
-    self.client.update_credentials(self.session_token.clone(), &email, &password)
+  pub async fn update_credentials(
+    &mut self,
+    email: String,
+    password: String,
+  ) -> Result<Vec<u8>, RpcError> {
+    self
+      .client
+      .update_credentials(self.session_token.clone(), &email, &password)
       .await
       .map(|s| s.into_vec())
       .map_err(|e| {
@@ -96,7 +108,11 @@ impl AuthedClient {
 
 impl Client {
   #[frb(sync)]
-  pub fn new(host: String, port: u16, ssl: bool /*, cb: impl Fn(String) -> DartFnFuture<u32> + Send + Sync + 'static */) -> Self {
+  pub fn new(
+    host: String,
+    port: u16,
+    ssl: bool, /*, cb: impl Fn(String) -> DartFnFuture<u32> + Send + Sync + 'static */
+  ) -> Self {
     info!(host, port, ssl, "Creating FfiClient");
     Self {
       client: RustClient::new(&host, port, ssl, "en_US".to_owned()),
@@ -104,9 +120,10 @@ impl Client {
     }
   }
 
-
   pub async fn login(&mut self, email: String, password: String) -> Result<Vec<u8>, RpcError> {
-    self.client.login(&email, &password)
+    self
+      .client
+      .login(&email, &password)
       .await
       .map(|s| s.into_vec())
       .map_err(|e| {
@@ -118,7 +135,9 @@ impl Client {
   }
 
   pub async fn signup(&mut self, email: String, password: String) -> Result<Vec<u8>, RpcError> {
-    self.client.signup(&email, &password)
+    self
+      .client
+      .signup(&email, &password)
       .await
       .map(|s| s.into_vec())
       .map_err(|e| {
