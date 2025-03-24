@@ -1,4 +1,3 @@
-use amadou_api::session_token;
 use amadou_client_lib::core::client::Client;
 use color_eyre::eyre;
 use rustyline::{error::ReadlineError, DefaultEditor};

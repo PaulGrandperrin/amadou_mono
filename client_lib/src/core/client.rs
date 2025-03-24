@@ -10,7 +10,7 @@ use amadou_api::{
     GetEmail, GetEmailRet, Greet, LoginFinish, LoginFinishRet, LoginStart, LoginStartRet,
     NewCredentials, NewCredentialsAction, NewCredentialsRet, SetCredentials, SetCredentialsRet,
   },
-  session_token::{self, SealedSessionToken, SessionToken},
+  session_token::{SealedSessionToken},
 };
 use color_eyre::eyre::eyre;
 use opaque_ke::{
