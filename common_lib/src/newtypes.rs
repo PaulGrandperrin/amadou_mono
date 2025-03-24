@@ -1,6 +1,6 @@
 // #![allow(dead_code)]
 use std::{
-  cmp::{self, Ordering},
+  cmp::{Ordering},
   fmt,
   hash::{Hash, Hasher},
   marker::PhantomData,
@@ -8,7 +8,6 @@ use std::{
 };
 
 use borsh::{BorshDeserialize, BorshSerialize};
-use color_eyre::eyre;
 
 // NOTE look into derive_more, nutype, synonym and newtype_derive_2018
 // TODO read https://www.howtocodeit.com/articles/ultimate-guide-rust-newtypes

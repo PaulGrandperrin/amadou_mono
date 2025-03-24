@@ -1,4 +1,3 @@
-use aead::Aead;
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre;
 
