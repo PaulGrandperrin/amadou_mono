@@ -1,6 +1,6 @@
 use amadou_api::{newtypes::Bytes, rpc::RpcError, session_token::SealedSessionToken};
 use amadou_client_lib::core::client::Client as RustClient;
-use flutter_rust_bridge::{frb, DartFnFuture};
+use flutter_rust_bridge::frb;
 use tracing::{error, info};
 use tracing_error::ErrorLayer;
 use tracing_subscriber::{
