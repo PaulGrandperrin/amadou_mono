@@ -10,35 +10,37 @@
   // unused_assignments,
   // unused_doc_comments
 )]
-#![deny(
-  unused_must_use
-)]
+#![deny(unused_must_use)]
 
 use color_eyre::eyre;
 use tracing_error::ErrorLayer;
-use tracing_subscriber::{fmt::format::FmtSpan, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter, Layer, Registry};
+use tracing_subscriber::{
+  fmt::format::FmtSpan, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter, Layer, Registry,
+};
 
-pub mod error;
-pub mod db;
 pub mod constants;
 pub mod core;
-pub mod rpc;
+pub mod db;
+pub mod error;
 pub mod http_server;
+pub mod rpc;
 
 pub fn setup_logger() -> eyre::Result<()> {
   let format_layer = tracing_subscriber::fmt::layer()
     .with_span_events(FmtSpan::NONE)
     .with_filter(
-      EnvFilter::try_from_default_env().or_else(|_| EnvFilter::try_new("warn,amadou_server=info,server=info,admin=info")).expect("Failed to create EnvFilter")
+      EnvFilter::try_from_default_env()
+        .or_else(|_| EnvFilter::try_new("warn,amadou_server=info,server=info,admin=info"))
+        .expect("Failed to create EnvFilter"),
     );
-  
+
   let subscriber = Registry::default()
     .with(ErrorLayer::default())
     .with(format_layer);
 
   #[cfg(tokio_unstable)]
   let subscriber = subscriber.with(console_subscriber::spawn());
-  
+
   subscriber.init();
 
   // set up a panic hook that logs panics to the tracing subscriber

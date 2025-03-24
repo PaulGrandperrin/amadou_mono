@@ -1,11 +1,13 @@
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::fmt::Debug;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use color_eyre::eyre;
-use foundationdb::{directory::DirectorySubspace, tuple::{Subspace, TuplePack}};
+use foundationdb::{
+  directory::DirectorySubspace,
+  tuple::{Subspace, TuplePack},
+};
 
 use crate::constants::{FDB_KEY_OPAQUE_SETUP, FDB_KEY_SERVER_SECRET};
-
 
 pub struct Txn {
   inner: Option<foundationdb::Transaction>,
@@ -51,7 +53,11 @@ impl Txn {
 
   pub async fn commit(mut self) -> eyre::Result<()> {
     if self.dirty.load(Ordering::SeqCst) {
-      self.take_inner().commit().await.map_err(|e| eyre::eyre!("Transaction failed: {}", e))?;
+      self
+        .take_inner()
+        .commit()
+        .await
+        .map_err(|e| eyre::eyre!("Transaction failed: {}", e))?;
     } else {
       tracing::error!("Commit on clean transaction");
     }
@@ -79,7 +85,11 @@ impl Txn {
   }
 
   async fn get(&self, key: &(impl TuplePack + Debug)) -> eyre::Result<Option<Vec<u8>>> {
-    let value = self.ref_inner().get(&self.dss.pack(key), false).await.map_err(|e| eyre::eyre!("Transaction failed: {}", e))?;
+    let value = self
+      .ref_inner()
+      .get(&self.dss.pack(key), false)
+      .await
+      .map_err(|e| eyre::eyre!("Transaction failed: {}", e))?;
     let value = value.map(|v| v.to_vec());
     tracing::trace!("Retrieved key: {:?}, value: {:?}", key, value);
     Ok(value)
@@ -102,7 +112,9 @@ impl Txn {
     #[cfg(not(debug_assertions))]
     panic!("Attempted to drop database in release mode !!!");
     self.dirty();
-    self.ref_inner().clear_range(&self.dss.range().0, &self.dss.range().1);
+    self
+      .ref_inner()
+      .clear_range(&self.dss.range().0, &self.dss.range().1);
   }
 
   pub async fn create_opaque_setup(&self, key: &[u8]) -> eyre::Result<bool> {
@@ -122,7 +134,9 @@ impl Txn {
   }
 
   pub async fn get_counter(&self, name: &str) -> eyre::Result<Option<u64>> {
-    let value = self.get(&("counter", &name)).await?
+    let value = self
+      .get(&("counter", &name))
+      .await?
       .map(|v| v.try_into().map(u64::from_le_bytes))
       .transpose()
       .map_err(|_| eyre::eyre!("Invalid counter format"))?;
@@ -150,8 +164,10 @@ impl Txn {
 
   pub async fn update_user_email(&self, user_id: &[u8], email: &str) -> eyre::Result<()> {
     // check that the new email is not already in use
-    if self.get(&("email", email, "user_id")).await?.is_some() {
-      return Err(eyre::eyre!("Email already in use"));
+    if let Some(old_user_id) = self.get(&("email", email, "user_id")).await? {
+      if old_user_id != user_id {
+        return Err(eyre::eyre!("Email already in use"));
+      }
     }
     // delete the old email association
     let old_email = self.get_user_email(user_id).await?;
@@ -166,18 +182,40 @@ impl Txn {
   pub async fn get_user_id(&self, email: &str) -> eyre::Result<Option<Vec<u8>>> {
     self.get(&("email", email, "user_id")).await
   }
-  
+
   pub async fn get_user_email(&self, user_id: &[u8]) -> eyre::Result<String> {
     let value = self.get(&("user_id", user_id, "email")).await?;
     let value = value.ok_or_else(|| eyre::eyre!("User ID not found"))?;
     String::from_utf8(value).map_err(|_| eyre::eyre!("Invalid UTF-8"))
   }
 
-  pub async fn get_user_opaque_registration(&self, user_id: &[u8]) -> eyre::Result<Option<Vec<u8>>> {
+  pub async fn get_user_opaque_registration(
+    &self,
+    user_id: &[u8],
+  ) -> eyre::Result<Option<Vec<u8>>> {
     self.get(&("user_id", user_id, "opaque_registration")).await
   }
 
   pub fn set_user_opaque_registration(&self, user_id: &[u8], opaque_registration: &[u8]) {
-    self.set(&("user_id", user_id, "opaque_registration"), opaque_registration);
+    self.set(
+      &("user_id", user_id, "opaque_registration"),
+      opaque_registration,
+    );
   }
 }
+
+trait ConstName {
+  const NAME: &'static str;
+}
+
+struct Elem<N: ConstName, T> {
+  _phantom: std::marker::PhantomData<(N, T)>,
+}
+
+enum UserIdName {}
+impl ConstName for UserIdName {
+  const NAME: &'static str = "user_id";
+}
+type UserID = Elem<UserIdName, Vec<u8>>;
+
+fn test() {}

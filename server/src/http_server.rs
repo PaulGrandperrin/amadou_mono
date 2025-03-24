@@ -23,12 +23,10 @@ pub async fn http_server(core: Arc<Core>, port: u16) -> eyre::Result<()> {
 
   #[cfg(debug_assertions)]
   let app = app.with(
-    Cors::new() // by default allows all
+    Cors::new(), // by default allows all
   );
   #[cfg(not(debug_assertions))]
-  let app = app.with(
-    Cors::new().allow_origin("https://amadou.grandperrin.fr")
-  );
+  let app = app.with(Cors::new().allow_origin("https://amadou.grandperrin.fr"));
 
   poem::Server::new(TcpListener::bind(format!("0.0.0.0:{}", port)))
     .run_with_graceful_shutdown(
@@ -38,10 +36,11 @@ pub async fn http_server(core: Arc<Core>, port: u16) -> eyre::Result<()> {
         // equivalent code for SIGTERM used by systemd:
         if let Ok(mut signal) = tokio::signal::unix::signal(SignalKind::terminate()) {
           signal.recv().await;
-        } 
+        }
       },
       Some(Duration::from_secs(10)),
-    ).await?;
+    )
+    .await?;
 
   Ok(())
 }

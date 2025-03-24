@@ -47,7 +47,7 @@ impl<T, E: Into<EyreError>> ResultExt<T> for StdResult<T, E> {
   fn with_msg(self, message: impl Into<String>) -> ServerResult<T> {
     self.map_err(|e| ServerError::from(e).with_msg(message))
   }
-  
+
   fn with_action(self, action: ErrorAction) -> ServerResult<T> {
     self.map_err(|e| ServerError::from(e).with_action(action))
   }
@@ -66,8 +66,7 @@ impl<T, E: Into<EyreError>> ResultExt<T> for StdResult<T, E> {
 // NOTE Error can't implement the StdError trait because the From blanket impl for Error is conflicting with the one for StdError
 // However, if needed, it's possible to implement Deref and AsRef<dyn Error> for Error like anyhow and eyre do
 
-impl <E: Into<EyreError>> From<E> for ServerError
-{
+impl<E: Into<EyreError>> From<E> for ServerError {
   fn from(e: E) -> Self {
     ServerError::new().with_unexp_err(e.into())
   }

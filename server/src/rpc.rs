@@ -1,15 +1,39 @@
-use amadou_api::{crypto::{auth_tag_box::AuthTagable, secret_box::Sealable}, opaque::{OpaqueConf, OPAQUE_SERVER_IDENTIFIER}, rpc::{ErrorAction, GetEmail, Greet, GreetRet, LoginFinish, LoginStart, NewCredentials, NewCredentialsAction, RpcError, RpcTrait, SetCredentials}, session_token::SessionToken};
+use amadou_api::{
+  crypto::{auth_tag_box::AuthTagable, secret_box::Sealable},
+  opaque::{OpaqueConf, OPAQUE_SERVER_IDENTIFIER},
+  rpc::{
+    ErrorAction, GetEmail, Greet, GreetRet, LoginFinish, LoginStart, NewCredentials,
+    NewCredentialsAction, RpcError, RpcTrait, SetCredentials,
+  },
+  session_token::SessionToken,
+};
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::eyre;
-use opaque_ke::{rand::{self, rngs::{OsRng, StdRng}, Rng, SeedableRng}, CredentialFinalization, CredentialRequest, Identifiers, RegistrationRequest, RegistrationUpload, ServerLogin, ServerLoginFinishResult, ServerLoginStartParameters, ServerLoginStartResult, ServerRegistration, ServerSetup};
+use opaque_ke::{
+  rand::{
+    self,
+    rngs::{OsRng, StdRng},
+    Rng, SeedableRng,
+  },
+  CredentialFinalization, CredentialRequest, Identifiers, RegistrationRequest, RegistrationUpload,
+  ServerLogin, ServerLoginFinishResult, ServerLoginStartParameters, ServerLoginStartResult,
+  ServerRegistration, ServerSetup,
+};
 use tracing::Level;
 
-use crate::{constants::FDB_KEY_OPAQUE_SETUP, core::{Core, RpcImpl}, db::txn::CreateUserRet, error::{ResultExt, ServerError, ServerResult}, server_bail, server_err};
+use crate::{
+  constants::FDB_KEY_OPAQUE_SETUP,
+  core::{Core, RpcImpl},
+  db::txn::CreateUserRet,
+  error::{ResultExt, ServerError, ServerResult},
+  server_bail, server_err,
+};
 
 // TODO if OsRand performance becomes an issue, we can use a seeded RNG per thread, like ThreadRng. Unfortunately, ThreadRng is based on Chacha12 which might not be secure enough. Maybe build a custom one.
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
-struct ServerRegistrationState { // TODO wrap in version enum
+struct ServerRegistrationState {
+  // TODO wrap in version enum
   user_id: Vec<u8>,
   email: String,
   create_user: bool,
@@ -49,7 +73,8 @@ impl RpcImpl for NewCredentials {
       let (user_id, create_user) = match action {
         NewCredentialsAction::Update(bytes_session_token) => {
           // if the action is to set a new password, we need to check that the session token is valid
-          let session_token = bytes_session_token.unseal_and_check(&core.secret_key_session_token)?;
+          let session_token =
+            bytes_session_token.unseal_and_check(&core.secret_key_session_token)?;
           let user_id = session_token.secret.user_id;
 
           (user_id, false)
@@ -81,7 +106,8 @@ impl RpcImpl for NewCredentials {
       user_id,
       email: email.clone(),
       create_user,
-    }.seal_erased(&core.secret_key_registration_state, None)?;
+    }
+    .seal_erased(&core.secret_key_registration_state, None)?;
 
     let opq_msg = reg_start.message.serialize().to_vec().into();
 
@@ -106,7 +132,6 @@ impl RpcImpl for SetCredentials {
       email,
       create_user,
     } = secret_server_state.unseal_as(&core.secret_key_registration_state)?;
-
 
     let reg_finish = ServerRegistration::<OpaqueConf>::finish(opq_msg);
     let opaque_registration = reg_finish.serialize().to_vec();
@@ -134,59 +159,55 @@ impl RpcImpl for SetCredentials {
 
     let session_token = SessionToken::new(user_id).seal(&core.secret_key_session_token, None)?;
 
-    Ok(Self::Ret {
-      session_token,
-    })
+    Ok(Self::Ret { session_token })
   }
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
-struct ServerLoginState { // TODO wrap in version enum
-    opq_state: Vec<u8>,
-    user_id: Vec<u8>,
-    // secret_master_key: SecretBox<MasterKey>,
-    // version_master_key: u32,
-    // TODO add timestamp to limit the lifetime
+struct ServerLoginState {
+  // TODO wrap in version enum
+  opq_state: Vec<u8>,
+  user_id: Vec<u8>,
+  // secret_master_key: SecretBox<MasterKey>,
+  // version_master_key: u32,
+  // TODO add timestamp to limit the lifetime
 }
 
 impl RpcImpl for LoginStart {
   async fn call(&self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
-    let Self {
-      opq_msg,
-      email,
-    } = self;
+    let Self { opq_msg, email } = self;
 
     let opq_msg = CredentialRequest::deserialize(opq_msg)?;
 
     let txn = core.db.create_txn().await?;
-    let user_id = txn.get_user_id(&email)
-      .await?
-      .unwrap_or({ // not using `unwrap_or_else` to mitigate timing attack
-        // create a fake, but deterministic, user_id if the user is not registered
+    let user_id = txn.get_user_id(&email).await?.unwrap_or({
+      // not using `unwrap_or_else` to mitigate timing attack
+      // create a fake, but deterministic, user_id if the user is not registered
 
-        let key = core.secret_key_opaque_fake_user_id_generation.as_slice().try_into().unwrap();
-        blake3::keyed_hash(key, email.as_bytes()).as_bytes()[..16].to_vec() // generate a cryptographic hash of the email keyed with the server secret key
-        // let mut h = blake3::Hasher::new_keyed(key);
-        // h.update(email.as_bytes());
-        // let mut r = h.finalize_xof();
-        // let mut b = [0u8; 16];
-        // r.fill(&mut b);
-        // b.to_vec()
-      });
+      let key = core
+        .secret_key_opaque_fake_user_id_generation
+        .as_slice()
+        .try_into()
+        .unwrap();
+      blake3::keyed_hash(key, email.as_bytes()).as_bytes()[..16].to_vec() // generate a cryptographic hash of the email keyed with the server secret key
+                                                                          // let mut h = blake3::Hasher::new_keyed(key);
+                                                                          // h.update(email.as_bytes());
+                                                                          // let mut r = h.finalize_xof();
+                                                                          // let mut b = [0u8; 16];
+                                                                          // r.fill(&mut b);
+                                                                          // b.to_vec()
+    });
 
     // with a fake or real user_id, we look for its registration in the db to mitigate timing attacks
     // see section 6.3.2.2
-    let optional_opaque_registration =
-      txn.get_user_opaque_registration(&user_id)
-        .await?.map(|v| {
-          ServerRegistration::<OpaqueConf>::deserialize(&v)
-        }).transpose()?;
+    let optional_opaque_registration = txn
+      .get_user_opaque_registration(&user_id)
+      .await?
+      .map(|v| ServerRegistration::<OpaqueConf>::deserialize(&v))
+      .transpose()?;
 
     let mut rng = OsRng;
-    let ServerLoginStartResult {
-      message,
-      state,
-    } = ServerLogin::<OpaqueConf>::start(
+    let ServerLoginStartResult { message, state } = ServerLogin::<OpaqueConf>::start(
       &mut rng,
       &core.opaque_setup,
       optional_opaque_registration, // NOTE it is important to pass None if the user is not registered to avoid leaking registration status
@@ -204,10 +225,8 @@ impl RpcImpl for LoginStart {
     let opq_msg = message.serialize().to_vec().into();
     let opq_state = state.serialize().to_vec();
 
-    let secret_server_state = ServerLoginState {
-      opq_state,
-      user_id,
-    }.seal_erased(&core.secret_key_login_state, None)?;
+    let secret_server_state =
+      ServerLoginState { opq_state, user_id }.seal_erased(&core.secret_key_login_state, None)?;
 
     Ok(Self::Ret {
       secret_server_state,
@@ -224,38 +243,28 @@ impl RpcImpl for LoginFinish {
     } = self;
 
     let opq_msg = CredentialFinalization::deserialize(opq_msg)?;
-    let ServerLoginState {
-      opq_state,
-      user_id,
-    } = secret_server_state.unseal_as(&core.secret_key_login_state)?;
+    let ServerLoginState { opq_state, user_id } =
+      secret_server_state.unseal_as(&core.secret_key_login_state)?;
 
     let opq_state = ServerLogin::<OpaqueConf>::deserialize(&opq_state)?;
 
-    let ServerLoginFinishResult {
-      session_key
-    } = opq_state.finish(opq_msg)?;
+    let ServerLoginFinishResult { session_key } = opq_state.finish(opq_msg)?;
 
     let session_token = SessionToken::new(user_id).seal(&core.secret_key_session_token, None)?;
 
-    Ok(Self::Ret {
-      session_token,
-    })
+    Ok(Self::Ret { session_token })
   }
 }
 
 impl RpcImpl for GetEmail {
   async fn call(&self, core: &Core) -> ServerResult<Self::Ret> {
-    let Self {
-      session_token,
-    } = self;
+    let Self { session_token } = self;
 
     let session_token = session_token.unseal_and_check(&core.secret_key_session_token)?;
 
     let txn = core.db.create_txn().await?;
     let email = txn.get_user_email(&session_token.secret.user_id).await?;
 
-    Ok(Self::Ret {
-      email,
-    })
+    Ok(Self::Ret { email })
   }
 }

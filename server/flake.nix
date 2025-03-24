@@ -39,7 +39,7 @@
 
     flake = {
       nixosModules = {
-        amadouServer = { config, lib, pkgs, ... }: with lib; let 
+        amadouServer = { config, lib, pkgs, ... }: with lib; let
           cfg = config.services.amadouServer;
         in {
           options = {
