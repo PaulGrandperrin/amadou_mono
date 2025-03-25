@@ -1,16 +1,17 @@
 use crate::{
   api_client::ApiClient,
   api_error::{ApiResult, ResultExt},
+  core::user_secret_data::UserSecretData,
   opaque::OpaqueConf,
 };
 use amadou_api::{
-  newtypes::Bytes,
-  opaque::OPAQUE_SERVER_IDENTIFIER,
+  constants::APP_ID,
+  newtypes::bytes_of::{BytesOf, Packable},
   rpc::{
     GetEmail, GetEmailRet, Greet, LoginFinish, LoginFinishRet, LoginStart, LoginStartRet,
-    NewCredentials, NewCredentialsAction, NewCredentialsRet, SetCredentials, SetCredentialsRet,
+    NewCredentials, NewCredentialsAction, NewCredentialsRet, SessionTokenSealed, SetCredentials,
+    SetCredentialsRet, UserSecretDataSealed,
   },
-  session_token::{SealedSessionToken},
 };
 use color_eyre::eyre::eyre;
 use opaque_ke::{
@@ -19,9 +20,19 @@ use opaque_ke::{
   ClientRegistrationFinishResult, ClientRegistrationStartResult, CredentialResponse, Identifiers,
   RegistrationResponse,
 };
+use rand::Rng;
+
+use super::ClientMasterkey;
 
 pub struct Client {
   api_client: ApiClient,
+}
+
+#[derive(Clone, Debug)]
+pub struct ClientLoggedInState {
+  pub session_token: BytesOf<SessionTokenSealed>,
+  pub masterkey: BytesOf<ClientMasterkey>,
+  pub user_secret_data: UserSecretData,
 }
 
 impl Client {
@@ -31,16 +42,12 @@ impl Client {
     }
   }
 
-  pub async fn greet(
-    &self,
-    session_token: Bytes<SealedSessionToken>,
-    name: &str,
-  ) -> ApiResult<String> {
+  pub async fn greet(&self, logged_state: ClientLoggedInState, name: &str) -> ApiResult<String> {
     self
       .api_client
       .call(Greet {
         name: name.to_string(),
-        session_token,
+        session_token: logged_state.session_token,
       })
       .await
       .map(|r| r.message)
@@ -62,7 +69,8 @@ impl Client {
     action: NewCredentialsAction,
     email: &str,
     password: &str,
-  ) -> ApiResult<Bytes<SealedSessionToken>> {
+    masterkey: BytesOf<ClientMasterkey>,
+  ) -> ApiResult<BytesOf<SessionTokenSealed>> {
     let mut rng = OsRng;
 
     // construct registration request
@@ -96,7 +104,7 @@ impl Client {
         ClientRegistrationFinishParameters::new(
           Identifiers {
             client: Some(email.as_bytes()),
-            server: Some(OPAQUE_SERVER_IDENTIFIER),
+            server: Some(APP_ID.as_bytes()),
           },
           Some(&Self::argon2_params()),
         ),
@@ -104,8 +112,10 @@ impl Client {
       .map_err(|e| eyre!(e))
       .with_msg("TODO #1")?;
 
-    let export_key = export_key[0..32].to_vec();
+    let export_key = &export_key[0..32].try_into()?;
     let opq_msg = opq_msg.serialize().to_vec().into();
+
+    let client_masterkey = masterkey.seal(export_key, None)?;
 
     // send registration
     let SetCredentialsRet { session_token } = self
@@ -113,6 +123,7 @@ impl Client {
       .call(SetCredentials {
         secret_server_state,
         opq_msg,
+        client_masterkey,
       })
       .await?;
 
@@ -121,28 +132,49 @@ impl Client {
     Ok(session_token)
   }
 
-  pub async fn signup(&self, email: &str, password: &str) -> ApiResult<Bytes<SealedSessionToken>> {
-    let res = self
-      .set_credentials(NewCredentialsAction::Create, email, password)
+  pub async fn signup(&self, email: &str, password: &str) -> ApiResult<ClientLoggedInState> {
+    // gen master key
+    let masterkey = rand::thread_rng().gen::<[u8; 32]>();
+    let user_secret_data = UserSecretData::default();
+    let user_secret_data_sealed: BytesOf<UserSecretDataSealed> =
+      user_secret_data.clone().pack()?.seal(&masterkey, None)?;
+
+    let action = NewCredentialsAction::Create(user_secret_data_sealed);
+
+    let session_token = self
+      .set_credentials(action, email, password, masterkey.into())
       .await?;
     tracing::info!("Signup successful");
-    Ok(res)
+    Ok(ClientLoggedInState {
+      session_token,
+      masterkey: masterkey.into(),
+      user_secret_data,
+    })
   }
 
   pub async fn update_credentials(
     &self,
-    session_token: Bytes<SealedSessionToken>,
+    mut logged_state: ClientLoggedInState,
     email: &str,
     password: &str,
-  ) -> ApiResult<Bytes<SealedSessionToken>> {
-    let res = self
-      .set_credentials(NewCredentialsAction::Update(session_token), email, password)
+  ) -> ApiResult<ClientLoggedInState> {
+    let session_token = self
+      .set_credentials(
+        NewCredentialsAction::Update(logged_state.session_token.clone()),
+        email,
+        password,
+        logged_state.masterkey.clone(),
+      )
       .await?;
+
     tracing::info!("Credentials updated successfully");
-    Ok(res)
+
+    logged_state.session_token = session_token;
+
+    Ok(logged_state)
   }
 
-  pub async fn login(&self, email: &str, password: &str) -> ApiResult<Bytes<SealedSessionToken>> {
+  pub async fn login(&self, email: &str, password: &str) -> ApiResult<ClientLoggedInState> {
     let mut rng = OsRng;
 
     let ClientLoginStartResult {
@@ -167,7 +199,7 @@ impl Client {
 
     let ClientLoginFinishResult {
       message: opq_msg,
-      session_key,
+      session_key: _,
       export_key,
       server_s_pk: _,
     } = opq_state.finish(
@@ -177,7 +209,7 @@ impl Client {
         None,
         Identifiers {
           client: Some(email.as_bytes()),
-          server: Some(OPAQUE_SERVER_IDENTIFIER),
+          server: Some(APP_ID.as_bytes()),
         },
         Some(&Self::argon2_params()),
       ),
@@ -185,7 +217,11 @@ impl Client {
 
     let opq_msg = opq_msg.serialize().to_vec().into();
 
-    let LoginFinishRet { session_token } = self
+    let LoginFinishRet {
+      session_token,
+      client_masterkey,
+      user_secret_data,
+    } = self
       .api_client
       .call(LoginFinish {
         secret_server_state,
@@ -193,15 +229,29 @@ impl Client {
       })
       .await?;
 
-    // NOTE dont use export_key before here
+    // NOTE dont use export_key before this point
+
+    let masterkey = client_masterkey.unseal(export_key[0..32].try_into()?)?;
+    let data = user_secret_data
+      .unseal(masterkey.as_slice().try_into()?)?
+      .unpack()?;
 
     tracing::info!(?session_token, "Login successful");
 
-    Ok(session_token)
+    Ok(ClientLoggedInState {
+      session_token,
+      masterkey,
+      user_secret_data: data,
+    })
   }
 
-  pub async fn get_email(&self, session_token: Bytes<SealedSessionToken>) -> ApiResult<String> {
-    let GetEmailRet { email } = self.api_client.call(GetEmail { session_token }).await?;
+  pub async fn get_email(&self, logged_state: ClientLoggedInState) -> ApiResult<String> {
+    let GetEmailRet { email } = self
+      .api_client
+      .call(GetEmail {
+        session_token: logged_state.session_token,
+      })
+      .await?;
     Ok(email)
   }
 }

@@ -36,7 +36,7 @@ fn main() -> eyre::Result<()> {
     .build()?;
 
   let client = Client::new("localhost", 8080, false, "en_US".to_string());
-  let mut session_token = None;
+  let mut logged_state = None;
 
   let mut rl = DefaultEditor::new()?;
   if rl.load_history("history.txt").is_err() {
@@ -45,7 +45,7 @@ fn main() -> eyre::Result<()> {
   loop {
     let readline = rl.readline(&format!(
       "{}> ",
-      if let Some(s) = &session_token {
+      if let Some(s) = &logged_state {
         "🟢"
       } else {
         "🔴"
@@ -57,7 +57,7 @@ fn main() -> eyre::Result<()> {
         let f = async {
           match *line.split_ascii_whitespace().collect::<Vec<_>>().as_slice() {
             ["greet", name] => {
-              if let Some(s) = session_token.clone() {
+              if let Some(s) = logged_state.clone() {
                 client.greet(s, name).await
               } else {
                 Err(eyre::eyre!("not logged in").into())
@@ -65,26 +65,26 @@ fn main() -> eyre::Result<()> {
             }
             ["signup", username, password] => client.signup(username, password).await.map(|e| {
               let o = format!("{:?}", e);
-              session_token = Some(e);
+              logged_state = Some(e);
               o
             }),
             ["login", username, password] => client.login(username, password).await.map(|e| {
               let o = format!("{:?}", e);
-              session_token = Some(e);
+              logged_state = Some(e);
               o
             }),
             ["logout"] => {
-              session_token = None;
+              logged_state = None;
               Ok("Logged out".to_string())
             }
             ["update_credentials", email, password] => {
-              if let Some(s) = session_token.clone() {
+              if let Some(s) = logged_state.clone() {
                 client
                   .update_credentials(s, email, password)
                   .await
                   .map(|e| {
                     let o = format!("{:?}", e);
-                    session_token = Some(e);
+                    logged_state = Some(e);
                     o
                   })
               } else {
@@ -92,7 +92,7 @@ fn main() -> eyre::Result<()> {
               }
             }
             ["get_email"] => {
-              if let Some(s) = session_token.clone() {
+              if let Some(s) = logged_state.clone() {
                 client.get_email(s).await.map(|e| format!("email is {}", e))
               } else {
                 Err(eyre::eyre!("not logged in").into())
