@@ -1,28 +1,28 @@
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre;
 
-use crate::{crypto::aead_box::AeadBox, newtypes::Bytes};
+use crate::crypto::aead_box::AeadBox;
 
-pub enum SealedSessionToken {}
+pub enum AeadSessionToken {}
 
-#[derive(BorshSerialize, BorshDeserialize, Debug)]
-pub struct SessionTokenPublic {}
+#[derive(Debug, BorshSerialize, BorshDeserialize)]
+pub struct SessionTokenClear {}
 
-#[derive(BorshSerialize, BorshDeserialize, Debug)]
+#[derive(Debug, BorshSerialize, BorshDeserialize)]
 pub struct SessionTokenSecret {
   pub user_id: Vec<u8>,
   pub timestamp: u64,
 }
 
 pub struct SessionToken {
-  pub public: SessionTokenPublic,
+  pub public: SessionTokenClear,
   pub secret: SessionTokenSecret,
 }
 
 impl SessionToken {
   pub fn new(user_id: Vec<u8>) -> Self {
     Self {
-      public: SessionTokenPublic {},
+      public: SessionTokenClear {},
       secret: SessionTokenSecret {
         user_id,
         timestamp: chrono::Utc::now().timestamp() as u64,
@@ -34,16 +34,16 @@ impl SessionToken {
     &self,
     key: &[u8; 32],
     nonce: Option<u128>,
-  ) -> eyre::Result<Bytes<SealedSessionToken>> {
+  ) -> eyre::Result<BytesOf<AeadSessionToken>> {
     let sealed = AeadBox::seal(key, &self.public, &self.secret, nonce)?;
     Ok(sealed.into())
   }
 }
 
-impl Bytes<SealedSessionToken> {
+impl BytesOf<AeadSessionToken> {
   pub fn unseal_and_check(&self, key: &[u8; 32]) -> eyre::Result<SessionToken> {
     let (public, secret) =
-      AeadBox::<SessionTokenPublic, SessionTokenSecret>::unseal(key, self.as_ref())?;
+      AeadBox::<SessionTokenClear, SessionTokenSecret>::unseal(key, self.as_ref())?;
 
     // Check the timestamp
     let now = chrono::Utc::now().timestamp() as u64;

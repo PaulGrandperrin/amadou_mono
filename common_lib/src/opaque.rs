@@ -7,5 +7,3 @@ impl CipherSuite for OpaqueConf {
   type KeyExchange = opaque_ke::key_exchange::tripledh::TripleDh;
   type Ksf = argon2::Argon2<'static>;
 }
-
-pub const OPAQUE_SERVER_IDENTIFIER: &[u8] = b"amadou.grandperrin.fr"; // maybe use something random for future proofness

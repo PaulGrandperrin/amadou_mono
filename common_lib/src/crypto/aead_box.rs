@@ -1,4 +1,4 @@
-use std::marker::PhantomData;
+use std::ops::DerefMut;
 
 use aead::generic_array::typenum::Unsigned;
 use aead::{AeadCore, AeadInPlace, Tag};
@@ -6,6 +6,8 @@ use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::{self};
 use deoxys::aead::KeyInit;
 use deoxys::{DeoxysII256, Key, Nonce};
+
+use crate::newtypes::bytes_of::BytesOf;
 
 /*
  * Here we have a triple protection against nonce reuse:
@@ -19,26 +21,30 @@ pub const KEY_SIZE: usize = <<AeadAlgo as aead::KeySizeUser>::KeySize as Unsigne
 pub const NONCE_SIZE: usize = <<AeadAlgo as AeadCore>::NonceSize as Unsigned>::USIZE;
 pub const TAG_SIZE: usize = <<AeadAlgo as AeadCore>::TagSize as Unsigned>::USIZE;
 
+/// Trait to constrain what types can be used with AeadBox
+/// This trait should be implemented on tuples in the form (C, A)
+pub trait AeadTrait {
+  type AeadNewtype;
+}
+
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
-pub struct AeadBox<C, A> {
+pub struct AeadBox {
   cipher_data: Vec<u8>,
   associated_data: Vec<u8>,
   tag: [u8; TAG_SIZE],
   nonce: [u8; NONCE_SIZE],
-  _type: PhantomData<(C, A)>,
 }
 
-impl<C, A> AeadBox<C, A>
-where
-  C: borsh::BorshSerialize + borsh::BorshDeserialize,
-  A: borsh::BorshSerialize + borsh::BorshDeserialize,
-{
-  pub fn seal(
+impl AeadBox {
+  pub fn seal<C, A, T>(
     key: &[u8; KEY_SIZE],
-    plain_data: &C,
-    associated_data: &A,
+    mut plain_data: BytesOf<C>,
+    associated_data: BytesOf<A>,
     nonce: Option<u128>,
-  ) -> eyre::Result<Vec<u8>> {
+  ) -> eyre::Result<BytesOf<T>>
+  where
+    (C, A): AeadTrait<AeadNewtype = T>,
+  {
     let cipher = AeadAlgo::new_from_slice(key).unwrap(); // can't fail
     let mut random_nonce = rand::random::<[u8; NONCE_SIZE]>();
 
@@ -53,23 +59,28 @@ where
 
     let nonce = Nonce::from(random_nonce);
 
-    let mut plain_data = borsh::to_vec(plain_data)?;
-    let associated_data = borsh::to_vec(associated_data)?;
-
     let tag = cipher
-      .encrypt_in_place_detached(&nonce, &associated_data, &mut plain_data)
+      .encrypt_in_place_detached(&nonce, &associated_data, plain_data.deref_mut())
       .map_err(|e| eyre::eyre!("Encryption failed: {}", e))?;
 
-    Ok(borsh::to_vec(&Self {
-      cipher_data: plain_data,
-      associated_data,
-      tag: tag.into(),
-      nonce: nonce.into(),
-      _type: PhantomData,
-    })?)
+    Ok(
+      borsh::to_vec(&Self {
+        cipher_data: plain_data.into_vec(),
+        associated_data: associated_data.into_vec(),
+        tag: tag.into(),
+        nonce: nonce.into(),
+      })?
+      .into(),
+    )
   }
 
-  pub fn unseal(key: &[u8; KEY_SIZE], this: &[u8]) -> eyre::Result<(C, A)> {
+  pub fn unseal<C, A, T>(
+    key: &[u8; KEY_SIZE],
+    this: &BytesOf<T>,
+  ) -> eyre::Result<(BytesOf<C>, BytesOf<A>)>
+  where
+    (C, A): AeadTrait<AeadNewtype = T>,
+  {
     let mut me = borsh::from_slice::<Self>(this)?;
     let cipher = DeoxysII256::new(Key::<AeadAlgo>::from_slice(key));
     let tag = Tag::<AeadAlgo>::from_slice(&me.tag);
@@ -79,14 +90,17 @@ where
       .decrypt_in_place_detached(nonce, &me.associated_data, &mut me.cipher_data, tag)
       .map_err(|e| eyre::eyre!("Decryption failed: {}", e))?;
 
-    let plain_data = borsh::from_slice::<C>(&me.cipher_data)?;
-    let associated_data = borsh::from_slice::<A>(&me.associated_data)?;
+    let plain_data = me.cipher_data.into();
+    let associated_data = me.associated_data.into();
     Ok((plain_data, associated_data))
   }
 
-  pub fn get_ad(this: &[u8]) -> eyre::Result<A> {
+  pub fn get_ad<T, C, A>(this: &BytesOf<T>) -> eyre::Result<BytesOf<A>>
+  where
+    (C, A): AeadTrait<AeadNewtype = T>,
+  {
     let me = borsh::from_slice::<Self>(this)?;
-    let associated_data = borsh::from_slice::<A>(&me.associated_data)?;
+    let associated_data = me.associated_data.into();
     Ok(associated_data)
   }
 }
@@ -96,14 +110,24 @@ mod tests {
   use super::*;
   use color_eyre::eyre::Result;
 
+  enum Secret {}
+  enum Authed {}
+  enum Test {}
+
+  impl AeadTrait for (Secret, Authed) {
+    type AeadNewtype = Test;
+  }
+
   #[test]
   fn test_aead_box() -> Result<()> {
     let key = rand::random::<[u8; KEY_SIZE]>();
-    let plain_data = "Hello, world!".to_owned();
-    let associated_data = "This is some associated data".to_owned();
+    let plain_data: BytesOf<Secret> = "Hello, world!".to_owned().into();
+    let associated_data: BytesOf<Authed> = "This is some associated data".to_owned().into();
     let nonce = Some(4u128);
-    let encrypted = AeadBox::seal(&key, &plain_data, &associated_data, nonce)?;
-    let (decrypted_pd, decrypted_ad): (String, String) = AeadBox::unseal(&key, &encrypted)?;
+    let encrypted: BytesOf<Test> =
+      AeadBox::seal(&key, plain_data.clone(), associated_data.clone(), nonce)?;
+    let (decrypted_pd, decrypted_ad): (BytesOf<Secret>, BytesOf<Authed>) =
+      AeadBox::unseal(&key, &encrypted).unwrap();
     assert_eq!(decrypted_pd, plain_data);
     assert_eq!(decrypted_ad, associated_data);
     Ok(())
