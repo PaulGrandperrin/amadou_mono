@@ -7,8 +7,6 @@ use foundationdb::{
   tuple::{Subspace, TuplePack},
 };
 
-use crate::constants::{FDB_KEY_OPAQUE_SETUP, FDB_KEY_SERVER_SECRET};
-
 pub struct Txn {
   inner: Option<foundationdb::Transaction>,
   dss: DirectorySubspace,
@@ -118,19 +116,19 @@ impl Txn {
   }
 
   pub async fn create_opaque_setup(&self, key: &[u8]) -> eyre::Result<bool> {
-    self.create(&FDB_KEY_OPAQUE_SETUP, key).await
+    self.create(&"opaque_setup", key).await
   }
 
   pub async fn get_opaque_setup(&self) -> eyre::Result<Option<Vec<u8>>> {
-    self.get(&FDB_KEY_OPAQUE_SETUP).await
+    self.get(&"opaque_setup").await
   }
 
   pub async fn create_server_secret_key(&self, key: &[u8]) -> eyre::Result<bool> {
-    self.create(&FDB_KEY_SERVER_SECRET, key).await
+    self.create(&"server_secret", key).await
   }
 
   pub async fn get_server_secret_key(&self) -> eyre::Result<Option<Vec<u8>>> {
-    self.get(&FDB_KEY_SERVER_SECRET).await
+    self.get(&"server_secret").await
   }
 
   pub async fn get_counter(&self, name: &str) -> eyre::Result<Option<u64>> {
@@ -148,7 +146,12 @@ impl Txn {
     self.set(&("counter", &name), &value.to_le_bytes());
   }
 
-  pub async fn create_user(&self, user_id: &[u8], email: &str) -> eyre::Result<CreateUserRet> {
+  pub async fn create_user(
+    &self,
+    user_id: &[u8],
+    email: &str,
+    secret_data: &[u8],
+  ) -> eyre::Result<CreateUserRet> {
     if self.get(&("email", email, "user_id")).await?.is_some() {
       return Ok(CreateUserRet::EMailAlreadyRegistered);
     }
@@ -159,6 +162,7 @@ impl Txn {
 
     self.set(&("email", email, "user_id"), user_id);
     self.set(&("user_id", user_id, "email"), email.as_bytes());
+    self.set_user_secret_data(user_id, secret_data);
     Ok(CreateUserRet::Created)
   }
 
@@ -202,20 +206,20 @@ impl Txn {
       opaque_registration,
     );
   }
-}
 
-trait ConstName {
-  const NAME: &'static str;
-}
+  pub async fn get_user_masterkey(&self, user_id: &[u8]) -> eyre::Result<Option<Vec<u8>>> {
+    self.get(&("user_id", user_id, "masterkey")).await
+  }
 
-struct Elem<N: ConstName, T> {
-  _phantom: std::marker::PhantomData<(N, T)>,
-}
+  pub fn set_user_masterkey(&self, user_id: &[u8], masterkey: &[u8]) {
+    self.set(&("user_id", user_id, "masterkey"), masterkey);
+  }
 
-enum UserIdName {}
-impl ConstName for UserIdName {
-  const NAME: &'static str = "user_id";
-}
-type UserID = Elem<UserIdName, Vec<u8>>;
+  pub async fn get_user_secret_data(&self, user_id: &[u8]) -> eyre::Result<Option<Vec<u8>>> {
+    self.get(&("user_id", user_id, "secret_data")).await
+  }
 
-fn test() {}
+  pub fn set_user_secret_data(&self, user_id: &[u8], secret_data: &[u8]) {
+    self.set(&("user_id", user_id, "secret_data"), secret_data);
+  }
+}

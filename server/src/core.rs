@@ -1,4 +1,5 @@
 use amadou_api::{
+  constants::APP_ID,
   opaque::OpaqueConf,
   rpc::{ErrorAction, Request, Response, RpcEnum, RpcError, RpcTrait},
 };
@@ -8,7 +9,7 @@ use opaque_ke::ServerSetup;
 use tracing::{field, Instrument};
 
 use crate::{
-  constants::{APP_ID, FDB_DIRECTORY},
+  constants::FDB_DIRECTORY,
   db::Db,
   error::{EyreError, ServerError, ServerResult},
 };

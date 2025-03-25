@@ -24,6 +24,7 @@ pub mod db;
 pub mod error;
 pub mod http_server;
 pub mod rpc;
+pub mod session_token;
 
 pub fn setup_logger() -> eyre::Result<()> {
   let format_layer = tracing_subscriber::fmt::layer()
