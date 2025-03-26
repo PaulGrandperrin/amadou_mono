@@ -1,4 +1,4 @@
-use super::aead_box::{self, AeadBox, AeadTrait};
+use super::aead_box::{AeadBox, AeadTrait};
 use crate::newtypes::bytes_of::BytesOf;
 use color_eyre::eyre;
 
@@ -6,31 +6,29 @@ enum Never {}
 
 pub trait Sealable {
   type SealedNewtype;
+  type KeyNewtype;
 }
 
-impl<C: Sealable> AeadTrait for (C, Never) {
-  type AeadNewtype = C::SealedNewtype;
+impl<S: Sealable> AeadTrait for (S, Never) {
+  type AeadNewtype = S::SealedNewtype;
+  type KeyNewtype = S::KeyNewtype;
 }
 
-impl<P, S> BytesOf<P>
+impl<P, S, K> BytesOf<P>
 where
-  P: Sealable<SealedNewtype = S>,
+  P: Sealable<SealedNewtype = S, KeyNewtype = K>,
 {
-  pub fn seal(
-    self,
-    key: &[u8; aead_box::KEY_SIZE],
-    nonce: Option<u128>,
-  ) -> eyre::Result<BytesOf<S>> {
-    AeadBox::seal::<_, Never, _>(key, self, vec![].into(), nonce)
+  pub fn seal(self, key: &BytesOf<K>, nonce: Option<u128>) -> eyre::Result<BytesOf<S>> {
+    AeadBox::seal::<_, Never, _, K>(key, self, vec![].into(), nonce)
   }
 }
 
 impl<S> BytesOf<S> {
-  pub fn unseal<P>(&self, key: &[u8; aead_box::KEY_SIZE]) -> eyre::Result<BytesOf<P>>
+  pub fn unseal<P, K>(&self, key: &BytesOf<K>) -> eyre::Result<BytesOf<P>>
   where
-    P: Sealable<SealedNewtype = S>,
+    P: Sealable<SealedNewtype = S, KeyNewtype = K>,
   {
-    Ok(AeadBox::unseal::<_, Never, _>(key, self)?.0)
+    Ok(AeadBox::unseal::<_, Never, _, K>(key, self)?.0)
   }
 }
 
@@ -56,13 +54,16 @@ mod tests {
   }
 
   enum MsgSealed {}
+  enum MyKey {}
   impl Sealable for MsgPacked {
     type SealedNewtype = MsgSealed;
+    type KeyNewtype = MyKey;
   }
 
   #[test]
   fn test_secret_box() -> Result<()> {
     let key = rand::random::<[u8; aead_box::KEY_SIZE]>();
+    let key = key.to_vec().into();
     let plain_data = Msg {
       content: "Hello, world!".to_owned(),
     };

@@ -61,6 +61,13 @@ nest! {
       GetEmail(pub struct GetEmail {
         pub session_token: BytesOf<SessionTokenSealed>,
       }),
+      GetUserSecretData(pub struct GetUserSecretData {
+        pub session_token: BytesOf<SessionTokenSealed>,
+      }),
+      SetUserSecretData(pub struct SetUserSecretData {
+        pub session_token: BytesOf<SessionTokenSealed>,
+        pub user_secret_data: BytesOf<UserSecretDataSealed>
+      }),
     },
     pub client_version: String, // TODO split into platform, api support and build
     pub lang: String, // used for RpcError.message localization
@@ -174,5 +181,20 @@ impl RpcTrait for GetEmail {
   type Ret = GetEmailRet;
   fn into_enum(self) -> RpcEnum {
     RpcEnum::GetEmail(self)
+  }
+}
+
+// here we directly return an existing type
+impl RpcTrait for GetUserSecretData {
+  type Ret = BytesOf<UserSecretDataSealed>;
+  fn into_enum(self) -> RpcEnum {
+    RpcEnum::GetUserSecretData(self)
+  }
+}
+
+impl RpcTrait for SetUserSecretData {
+  type Ret = ();
+  fn into_enum(self) -> RpcEnum {
+    RpcEnum::SetUserSecretData(self)
   }
 }

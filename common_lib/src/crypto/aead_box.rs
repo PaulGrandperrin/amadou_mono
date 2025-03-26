@@ -21,10 +21,11 @@ pub const KEY_SIZE: usize = <<AeadAlgo as aead::KeySizeUser>::KeySize as Unsigne
 pub const NONCE_SIZE: usize = <<AeadAlgo as AeadCore>::NonceSize as Unsigned>::USIZE;
 pub const TAG_SIZE: usize = <<AeadAlgo as AeadCore>::TagSize as Unsigned>::USIZE;
 
-/// Trait to constrain what types can be used with AeadBox
+/// Trait to constrain what types can be used with an AeadBox
 /// This trait should be implemented on tuples in the form (C, A)
 pub trait AeadTrait {
   type AeadNewtype;
+  type KeyNewtype;
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
@@ -36,15 +37,16 @@ pub struct AeadBox {
 }
 
 impl AeadBox {
-  pub fn seal<C, A, T>(
-    key: &[u8; KEY_SIZE],
+  pub fn seal<C, A, T, K>(
+    key: &BytesOf<K>,
     mut plain_data: BytesOf<C>,
     associated_data: BytesOf<A>,
     nonce: Option<u128>,
   ) -> eyre::Result<BytesOf<T>>
   where
-    (C, A): AeadTrait<AeadNewtype = T>,
+    (C, A): AeadTrait<AeadNewtype = T, KeyNewtype = K>,
   {
+    let key = key[0..KEY_SIZE].try_into()?;
     let cipher = AeadAlgo::new_from_slice(key).unwrap(); // can't fail
     let mut random_nonce = rand::random::<[u8; NONCE_SIZE]>();
 
@@ -74,13 +76,14 @@ impl AeadBox {
     )
   }
 
-  pub fn unseal<C, A, T>(
-    key: &[u8; KEY_SIZE],
+  pub fn unseal<C, A, T, K>(
+    key: &BytesOf<K>,
     this: &BytesOf<T>,
   ) -> eyre::Result<(BytesOf<C>, BytesOf<A>)>
   where
-    (C, A): AeadTrait<AeadNewtype = T>,
+    (C, A): AeadTrait<AeadNewtype = T, KeyNewtype = K>,
   {
+    let key = key[0..KEY_SIZE].try_into()?;
     let mut me = borsh::from_slice::<Self>(this)?;
     let cipher = DeoxysII256::new(Key::<AeadAlgo>::from_slice(key));
     let tag = Tag::<AeadAlgo>::from_slice(&me.tag);
@@ -95,7 +98,7 @@ impl AeadBox {
     Ok((plain_data, associated_data))
   }
 
-  pub fn get_ad<T, C, A>(this: &BytesOf<T>) -> eyre::Result<BytesOf<A>>
+  pub fn get_ad_unchecked<T, C, A>(this: &BytesOf<T>) -> eyre::Result<BytesOf<A>>
   where
     (C, A): AeadTrait<AeadNewtype = T>,
   {
@@ -113,14 +116,17 @@ mod tests {
   enum Secret {}
   enum Authed {}
   enum Test {}
+  enum MyKey {}
 
   impl AeadTrait for (Secret, Authed) {
     type AeadNewtype = Test;
+    type KeyNewtype = MyKey;
   }
 
   #[test]
   fn test_aead_box() -> Result<()> {
     let key = rand::random::<[u8; KEY_SIZE]>();
+    let key: BytesOf<MyKey> = key.to_vec().into();
     let plain_data: BytesOf<Secret> = "Hello, world!".to_owned().into();
     let associated_data: BytesOf<Authed> = "This is some associated data".to_owned().into();
     let nonce = Some(4u128);
