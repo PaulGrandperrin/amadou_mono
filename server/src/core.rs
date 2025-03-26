@@ -1,5 +1,6 @@
 use amadou_api::{
   constants::APP_ID,
+  newtypes::bytes_of::BytesOf,
   opaque::OpaqueConf,
   rpc::{ErrorAction, Request, Response, RpcEnum, RpcError, RpcTrait},
 };
@@ -12,6 +13,8 @@ use crate::{
   constants::FDB_DIRECTORY,
   db::Db,
   error::{EyreError, ServerError, ServerResult},
+  rpc::{ServerLoginStateKey, ServerRegistrationStateKey},
+  session_token::SessionTokenKey,
 };
 
 pub trait RpcImpl: RpcTrait {
@@ -22,9 +25,9 @@ pub struct Core {
   pub db: Db,
   pub opaque_setup: ServerSetup<OpaqueConf>,
   pub secret_key_opaque_fake_user_id_generation: [u8; 32],
-  pub secret_key_session_token: [u8; 32],
-  pub secret_key_registration_state: [u8; 32],
-  pub secret_key_login_state: [u8; 32],
+  pub secret_key_session_token: BytesOf<SessionTokenKey>,
+  pub secret_key_registration_state: BytesOf<ServerRegistrationStateKey>,
+  pub secret_key_login_state: BytesOf<ServerLoginStateKey>,
 }
 
 impl Core {
@@ -48,10 +51,11 @@ impl Core {
       &secret_key,
     );
     let secret_key_session_token =
-      blake3::derive_key(&format!("{APP_ID} session_token"), &secret_key);
+      blake3::derive_key(&format!("{APP_ID} session_token"), &secret_key).into();
     let secret_key_registration_state =
-      blake3::derive_key(&format!("{APP_ID} registration_state"), &secret_key);
-    let secret_key_login_state = blake3::derive_key(&format!("{APP_ID} login_state"), &secret_key);
+      blake3::derive_key(&format!("{APP_ID} registration_state"), &secret_key).into();
+    let secret_key_login_state =
+      blake3::derive_key(&format!("{APP_ID} login_state"), &secret_key).into();
 
     Ok(Self {
       db,
@@ -109,6 +113,8 @@ impl Core {
       RpcEnum::LoginStart(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::LoginFinish(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::GetEmail(args) => self.call_meth_and_serialize(args).await?,
+      RpcEnum::GetUserSecretData(args) => self.call_meth_and_serialize(args).await?,
+      RpcEnum::SetUserSecretData(args) => self.call_meth_and_serialize(args).await?,
     };
 
     Ok(r)

@@ -16,7 +16,8 @@ pub struct Txn {
 impl Drop for Txn {
   fn drop(&mut self) {
     if self.inner.is_some() && self.dirty.load(Ordering::SeqCst) {
-      tracing::error!("Dirty transaction neither committed nor canceled");
+      // tracing::error!("Dirty transaction neither committed nor canceled");
+      panic!("Dirty transaction neither committed nor canceled")
     }
   }
 }
@@ -57,7 +58,7 @@ impl Txn {
         .await
         .map_err(|e| eyre::eyre!("Transaction failed: {}", e))?;
     } else {
-      tracing::error!("Commit on clean transaction");
+      tracing::warn!("Commit on clean transaction");
     }
     Ok(())
   }
@@ -66,7 +67,7 @@ impl Txn {
     if self.dirty.load(Ordering::SeqCst) {
       self.take_inner().cancel();
     } else {
-      tracing::error!("Cancel on clean transaction");
+      tracing::warn!("Cancel on clean transaction");
     }
   }
 

@@ -4,9 +4,9 @@ use amadou_api::{
   newtypes::bytes_of::{BytesOf, Packable},
   opaque::OpaqueConf,
   rpc::{
-    GetEmail, Greet, GreetRet, LoginFinish, LoginStart, NewCredentials, NewCredentialsAction,
-    RpcTrait, ServerLoginStateSealed, ServerRegistrationStateSealed, SetCredentials,
-    UserSecretDataSealed,
+    GetEmail, GetUserSecretData, Greet, GreetRet, LoginFinish, LoginStart, NewCredentials,
+    NewCredentialsAction, RpcTrait, ServerLoginStateSealed, ServerRegistrationStateSealed,
+    SetCredentials, SetUserSecretData, UserSecretDataSealed,
   },
 };
 use borsh::{BorshDeserialize, BorshSerialize};
@@ -47,8 +47,10 @@ impl Packable for ServerRegistrationState {
   type PackedNewtype = ServerRegistrationStatePacked;
 }
 
+pub enum ServerRegistrationStateKey {}
 impl Sealable for ServerRegistrationStatePacked {
   type SealedNewtype = ServerRegistrationStateSealed;
+  type KeyNewtype = ServerRegistrationStateKey;
 }
 
 impl RpcImpl for Greet {
@@ -195,8 +197,10 @@ impl Packable for ServerLoginState {
   type PackedNewtype = ServerLoginStatePacked;
 }
 
+pub enum ServerLoginStateKey {}
 impl Sealable for ServerLoginStatePacked {
   type SealedNewtype = ServerLoginStateSealed;
+  type KeyNewtype = ServerLoginStateKey;
 }
 
 impl RpcImpl for LoginStart {
@@ -314,5 +318,40 @@ impl RpcImpl for GetEmail {
     let email = txn.get_user_email(&session_token.user_id).await?;
 
     Ok(Self::Ret { email })
+  }
+}
+
+impl RpcImpl for GetUserSecretData {
+  async fn call(&self, core: &Core) -> ServerResult<Self::Ret> {
+    let Self { session_token } = self;
+
+    let session_token: SessionToken =
+      SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
+
+    let txn = core.db.create_txn().await?;
+    let user_secret_data = txn
+      .get_user_secret_data(&session_token.user_id)
+      .await?
+      .ok_or_eyre("user secret data not found")?;
+
+    Ok(user_secret_data.into())
+  }
+}
+
+impl RpcImpl for SetUserSecretData {
+  async fn call(&self, core: &Core) -> ServerResult<Self::Ret> {
+    let Self {
+      session_token,
+      user_secret_data,
+    } = self;
+
+    let session_token: SessionToken =
+      SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
+
+    let txn = core.db.create_txn().await?;
+    txn.set_user_secret_data(&session_token.user_id, user_secret_data);
+    txn.commit().await?;
+
+    Ok(())
   }
 }
