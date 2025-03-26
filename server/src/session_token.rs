@@ -1,4 +1,8 @@
-use amadou_api::{crypto::sealed::Sealable, newtypes::bytes_of::Packable, rpc::SessionTokenSealed};
+use amadou_api::{
+  crypto::sealed::Sealable,
+  newtypes::bytes_of::{BytesOf, Packable},
+  rpc::SessionTokenSealed,
+};
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre;
 
@@ -13,7 +17,8 @@ impl Packable for SessionToken {
   type PackedNewtype = SessionTokenPacked;
 }
 
-impl Sealable for SessionTokenPacked {
+enum SessionTokenPackedPriv {} // This marker is private on purpose to prevent mistakenly constructing a SessionToken without checking its validity
+impl Sealable for SessionTokenPackedPriv {
   type SealedNewtype = SessionTokenSealed;
 }
 
@@ -25,14 +30,25 @@ impl SessionToken {
     }
   }
 
-  #[must_use]
-  pub fn check(&self) -> eyre::Result<()> {
+  /// Only way to construct a SessionToken in order to force checking its validity
+  pub fn from_sealed(bytes: BytesOf<SessionTokenSealed>, key: &[u8; 32]) -> eyre::Result<Self> {
+    let st: BytesOf<SessionTokenPackedPriv> = bytes.unseal(key)?;
+    let st: BytesOf<SessionTokenPacked> = st.into_vec().into();
+    let st: SessionToken = st.unpack()?;
+
     // Check the timestamp
     let now = chrono::Utc::now().timestamp() as u64;
-    if self.timestamp < now - 10 {
+    if st.timestamp < now - 10 {
       //60 * 60 * 24 * 14 { // 14 days, TODO make this configurable
-      return Err(eyre::eyre!("Session token expired")); // TODO return correct ApiError type
+      Err(eyre::eyre!("Session token expired")) // TODO return correct ApiError type
+    } else {
+      Ok(st)
     }
-    Ok(())
+  }
+
+  pub fn to_sealed(self, key: &[u8; 32]) -> eyre::Result<BytesOf<SessionTokenSealed>> {
+    let st: BytesOf<SessionTokenPacked> = self.pack()?;
+    let st: BytesOf<SessionTokenPackedPriv> = st.into_vec().into();
+    st.seal(key, None)
   }
 }

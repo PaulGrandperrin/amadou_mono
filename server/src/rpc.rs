@@ -58,11 +58,8 @@ impl RpcImpl for Greet {
       name,
     } = self;
 
-    let session_token: SessionToken = session_token
-      .unseal(&core.secret_key_session_token)?
-      .unpack()?;
-
-    session_token.check()?;
+    let session_token: SessionToken =
+      SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
     let txn = core.db.create_txn().await?;
     let counter = txn.get_counter(name).await?.unwrap_or_default();
@@ -86,12 +83,10 @@ impl RpcImpl for NewCredentials {
 
     let (reg_start, user_id, create_user) = loop {
       let (user_id, create_user) = match action {
-        NewCredentialsAction::Update(bytes_session_token) => {
+        NewCredentialsAction::Update(session_token) => {
           // if the action is to set a new password, we need to check that the session token is valid
-          let session_token: SessionToken = bytes_session_token
-            .unseal(&core.secret_key_session_token)?
-            .unpack()?;
-          session_token.check()?;
+          let session_token: SessionToken =
+            SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
           let user_id = session_token.user_id;
           (user_id, None)
@@ -179,9 +174,7 @@ impl RpcImpl for SetCredentials {
 
     tracing::info!(?user_id, ?email);
 
-    let session_token = SessionToken::new(user_id)
-      .pack()?
-      .seal(&core.secret_key_session_token, None)?;
+    let session_token = SessionToken::new(user_id).to_sealed(&core.secret_key_session_token)?;
 
     Ok(Self::Ret { session_token })
   }
@@ -286,9 +279,8 @@ impl RpcImpl for LoginFinish {
 
     let ServerLoginFinishResult { session_key } = opq_state.finish(opq_msg)?;
 
-    let session_token = SessionToken::new(user_id.clone())
-      .pack()?
-      .seal(&core.secret_key_session_token, None)?;
+    let session_token =
+      SessionToken::new(user_id.clone()).to_sealed(&core.secret_key_session_token)?;
 
     let txn = core.db.create_txn().await?;
     let client_masterkey = txn
@@ -315,10 +307,8 @@ impl RpcImpl for GetEmail {
   async fn call(&self, core: &Core) -> ServerResult<Self::Ret> {
     let Self { session_token } = self;
 
-    let session_token: SessionToken = session_token
-      .unseal(&core.secret_key_session_token)?
-      .unpack()?;
-    session_token.check()?;
+    let session_token: SessionToken =
+      SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
     let txn = core.db.create_txn().await?;
     let email = txn.get_user_email(&session_token.user_id).await?;
