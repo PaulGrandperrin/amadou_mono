@@ -45,7 +45,7 @@ fn main() -> eyre::Result<()> {
   loop {
     let readline = rl.readline(&format!(
       "{}> ",
-      if let Some(s) = &logged_state {
+      if let Some(_s) = &logged_state {
         "🟢"
       } else {
         "🔴"
@@ -94,6 +94,44 @@ fn main() -> eyre::Result<()> {
             ["get_email"] => {
               if let Some(s) = logged_state.clone() {
                 client.get_email(s).await.map(|e| format!("email is {}", e))
+              } else {
+                Err(eyre::eyre!("not logged in").into())
+              }
+            }
+            ["get_secret_data"] => {
+              if let Some(mut cls) = logged_state.clone() {
+                client.get_secret_data(cls.clone()).await.map(|usd| {
+                  let o = format!("{:?}", usd);
+                  cls.user_secret_data = usd;
+                  logged_state = Some(cls);
+                  o
+                })
+              } else {
+                Err(eyre::eyre!("not logged in").into())
+              }
+            }
+            ["set_secret_data"] => {
+              if let Some(s) = logged_state.clone() {
+                client.set_secret_data(s).await?;
+                Ok("secret data set".to_owned())
+              } else {
+                Err(eyre::eyre!("not logged in").into())
+              }
+            }
+            [".set", key, value] => {
+              if let Some(cls) = &mut logged_state {
+                cls
+                  .user_secret_data
+                  .kv
+                  .insert(key.to_owned(), value.to_owned());
+                Ok("secret key set".to_owned())
+              } else {
+                Err(eyre::eyre!("not logged in").into())
+              }
+            }
+            [".get_all"] => {
+              if let Some(cls) = &mut logged_state {
+                Ok(format!("{:?}", cls.user_secret_data))
               } else {
                 Err(eyre::eyre!("not logged in").into())
               }

@@ -8,9 +8,9 @@ use amadou_api::{
   constants::APP_ID,
   newtypes::bytes_of::{BytesOf, Packable},
   rpc::{
-    GetEmail, GetEmailRet, Greet, LoginFinish, LoginFinishRet, LoginStart, LoginStartRet,
-    NewCredentials, NewCredentialsAction, NewCredentialsRet, SessionTokenSealed, SetCredentials,
-    SetCredentialsRet, UserSecretDataSealed,
+    GetEmail, GetEmailRet, GetUserSecretData, Greet, LoginFinish, LoginFinishRet, LoginStart,
+    LoginStartRet, NewCredentials, NewCredentialsAction, NewCredentialsRet, SessionTokenSealed,
+    SetCredentials, SetCredentialsRet, SetUserSecretData, UserSecretDataSealed,
   },
 };
 use color_eyre::eyre::eyre;
@@ -134,7 +134,7 @@ impl Client {
 
   pub async fn signup(&self, email: &str, password: &str) -> ApiResult<ClientLoggedInState> {
     // gen master key
-    let masterkey = rand::thread_rng().gen::<[u8; 32]>();
+    let masterkey = rand::thread_rng().gen::<[u8; 32]>().to_vec().into();
     let user_secret_data = UserSecretData::default();
     let user_secret_data_sealed: BytesOf<UserSecretDataSealed> =
       user_secret_data.clone().pack()?.seal(&masterkey, None)?;
@@ -142,12 +142,12 @@ impl Client {
     let action = NewCredentialsAction::Create(user_secret_data_sealed);
 
     let session_token = self
-      .set_credentials(action, email, password, masterkey.into())
+      .set_credentials(action, email, password, masterkey.clone())
       .await?;
     tracing::info!("Signup successful");
     Ok(ClientLoggedInState {
       session_token,
-      masterkey: masterkey.into(),
+      masterkey,
       user_secret_data,
     })
   }
@@ -231,10 +231,9 @@ impl Client {
 
     // NOTE dont use export_key before this point
 
-    let masterkey = client_masterkey.unseal(export_key[0..32].try_into()?)?;
-    let data = user_secret_data
-      .unseal(masterkey.as_slice().try_into()?)?
-      .unpack()?;
+    let exportkey = export_key[0..32].to_vec().into();
+    let masterkey = client_masterkey.unseal(&exportkey)?;
+    let data = user_secret_data.unseal(&masterkey)?.unpack()?;
 
     tracing::info!(?session_token, "Login successful");
 
@@ -253,5 +252,35 @@ impl Client {
       })
       .await?;
     Ok(email)
+  }
+
+  pub async fn get_secret_data(
+    &self,
+    logged_state: ClientLoggedInState,
+  ) -> ApiResult<UserSecretData> {
+    let secret_data = self
+      .api_client
+      .call(GetUserSecretData {
+        session_token: logged_state.session_token,
+      })
+      .await?;
+
+    let secret_data = secret_data.unseal(&logged_state.masterkey)?.unpack()?;
+    Ok(secret_data)
+  }
+
+  pub async fn set_secret_data(&self, logged_state: ClientLoggedInState) -> ApiResult<()> {
+    self
+      .api_client
+      .call(SetUserSecretData {
+        session_token: logged_state.session_token,
+        user_secret_data: logged_state
+          .user_secret_data
+          .pack()?
+          .seal(&logged_state.masterkey, None)?,
+      })
+      .await?;
+
+    Ok(())
   }
 }

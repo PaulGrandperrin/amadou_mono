@@ -5,10 +5,12 @@ use amadou_api::{
 };
 use borsh::{BorshDeserialize, BorshSerialize};
 
+use super::ClientMasterkey;
+
 #[derive(Debug, Clone, BorshSerialize, BorshDeserialize)]
 pub struct UserSecretData {
   // TODO wrap in enum for versioning
-  kv: BTreeMap<String, String>,
+  pub kv: BTreeMap<String, String>,
 }
 
 impl Default for UserSecretData {
@@ -26,4 +28,5 @@ impl Packable for UserSecretData {
 
 impl Sealable for UserSecretDataPacked {
   type SealedNewtype = UserSecretDataSealed;
+  type KeyNewtype = ClientMasterkey;
 }
