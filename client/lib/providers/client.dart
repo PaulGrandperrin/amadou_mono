@@ -1,4 +1,4 @@
-import 'package:amadou/rust_ffi/ffi.dart' as ffi;
+import 'package:amadou/rust_ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -10,10 +10,10 @@ final log = Logger('Client');
 @Riverpod(keepAlive: false) 
 @riverpod
 class Client extends _$Client {
-  late ffi.Client _client;
+  late FfiClient _client;
 
   @override
-  ffi.Client build() {
+  FfiClient build() {
     // final db = ref.watch(dbProvider);
 
     // Future<int> cb(String name) async {
@@ -27,12 +27,12 @@ class Client extends _$Client {
 
     log.info("building client");
 
-    _client = kReleaseMode ? ffi.Client(
+    _client = kReleaseMode ? FfiClient(
       host: "api.amadou.grandperrin.fr",
       port: 443,
       ssl: true,
       // cb: cb
-    ) : ffi.Client(
+    ) : FfiClient(
       host: "10.42.0.4",
       port: 8080,
       ssl: false,

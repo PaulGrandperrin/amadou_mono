@@ -1,5 +1,6 @@
-use amadou_api::{newtypes::Bytes, rpc::RpcError, session_token::SealedSessionToken};
-use amadou_client_lib::core::client::Client as RustClient;
+use amadou_api::{newtypes::bytes_of::BytesOf, rpc::RpcError};
+use amadou_client_lib::core::client::AuthedClientStatePacked;
+use amadou_client_lib::core::client::{AuthedClient, Client};
 use flutter_rust_bridge::frb;
 use tracing::{error, info};
 use tracing_error::ErrorLayer;
@@ -39,31 +40,47 @@ pub fn init_app() {
   flutter_rust_bridge::setup_default_user_utils();
 }
 
-pub struct Client {
-  client: RustClient,
+pub struct FfiClient {
+  client: Client,
   // db: Box<dyn Fn(String) -> DartFnFuture<u32> + Send + Sync>,
 }
 
-pub struct AuthedClient {
-  client: RustClient,
-  session_token: Bytes<SealedSessionToken>,
+pub struct FfiAuthedClient {
+  client: AuthedClient,
   // db: Box<dyn Fn(String) -> DartFnFuture<u32> + Send + Sync>,
 }
 
-impl AuthedClient {
+impl FfiAuthedClient {
   #[frb(sync)]
-  pub fn new(client: Client, session_token: Vec<u8>) -> Self {
-    Self {
-      client: client.client,
-      session_token: session_token.into(),
-    }
+  pub fn new(client: FfiClient, packed_state: Vec<u8>) -> Result<Self, RpcError> {
+    Ok(Self {
+      client: AuthedClient::from_packed_state(
+        client.client,
+        BytesOf::<AuthedClientStatePacked>::from(packed_state),
+      )
+      .unwrap(), // TODO handle
+    })
+  }
+
+  #[frb(sync)]
+  pub fn get_packed_state(&self) -> Result<Vec<u8>, RpcError> {
+    self
+      .client
+      .get_packed_state()
+      .map(|s| s.into_vec())
+      .map_err(|e| {
+        if let Some(e) = e.eyre_error {
+          error!("Get state call failed: {:?}", e);
+        }
+        e.rpc_error
+      })
   }
 
   pub async fn greet(&self, name: String) -> Result<String, RpcError> {
     // let count = (self.db)(name.clone()).await;
     self
       .client
-      .greet(self.session_token.clone(), &name)
+      .greet(&name)
       .await
       // .map(|m| format!("{}, {} times", m, count))
       .map_err(|e| {
@@ -75,28 +92,23 @@ impl AuthedClient {
   }
 
   pub async fn get_email(&self) -> Result<String, RpcError> {
-    self
-      .client
-      .get_email(self.session_token.clone())
-      .await
-      .map_err(|e| {
-        if let Some(e) = e.eyre_error {
-          error!("Get email call failed: {:?}", e);
-        }
-        e.rpc_error
-      })
+    self.client.get_email().await.map_err(|e| {
+      if let Some(e) = e.eyre_error {
+        error!("Get email call failed: {:?}", e);
+      }
+      e.rpc_error
+    })
   }
 
   pub async fn update_credentials(
     &mut self,
     email: String,
     password: String,
-  ) -> Result<Vec<u8>, RpcError> {
+  ) -> Result<(), RpcError> {
     self
       .client
-      .update_credentials(self.session_token.clone(), &email, &password)
+      .update_credentials(&email, &password)
       .await
-      .map(|s| s.into_vec())
       .map_err(|e| {
         if let Some(e) = e.eyre_error {
           error!("Update credentials call failed: {:?}", e);
@@ -106,7 +118,7 @@ impl AuthedClient {
   }
 }
 
-impl Client {
+impl FfiClient {
   #[frb(sync)]
   pub fn new(
     host: String,
@@ -115,17 +127,21 @@ impl Client {
   ) -> Self {
     info!(host, port, ssl, "Creating FfiClient");
     Self {
-      client: RustClient::new(&host, port, ssl, "en_US".to_owned()),
+      client: Client::new(&host, port, ssl, "en_US".to_owned()),
       // db: Box::new(cb),
     }
   }
 
-  pub async fn login(&mut self, email: String, password: String) -> Result<Vec<u8>, RpcError> {
+  pub async fn login(
+    &mut self,
+    email: String,
+    password: String,
+  ) -> Result<FfiAuthedClient, RpcError> {
     self
       .client
       .login(&email, &password)
       .await
-      .map(|s| s.into_vec())
+      .map(|c| FfiAuthedClient { client: c })
       .map_err(|e| {
         if let Some(e) = e.eyre_error {
           error!("Login call failed: {:?}", e);
@@ -134,12 +150,16 @@ impl Client {
       })
   }
 
-  pub async fn signup(&mut self, email: String, password: String) -> Result<Vec<u8>, RpcError> {
+  pub async fn signup(
+    &mut self,
+    email: String,
+    password: String,
+  ) -> Result<FfiAuthedClient, RpcError> {
     self
       .client
       .signup(&email, &password)
       .await
-      .map(|s| s.into_vec())
+      .map(|s| FfiAuthedClient { client: s })
       .map_err(|e| {
         if let Some(e) = e.eyre_error {
           error!("Signup call failed: {:?}", e);
