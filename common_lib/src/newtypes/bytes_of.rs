@@ -239,8 +239,8 @@ impl<P> BorshDeserialize for BytesOf<P> {
 
 pub trait Packable: BorshSerialize + BorshDeserialize + Sized {
   type PackedNewtype;
-  fn pack(self) -> eyre::Result<BytesOf<Self::PackedNewtype>> {
-    Ok(BytesOf(borsh::to_vec(&self)?, PhantomData))
+  fn pack(&self) -> eyre::Result<BytesOf<Self::PackedNewtype>> {
+    Ok(BytesOf(borsh::to_vec(self)?, PhantomData))
   }
 
   fn from_packed(bytes: &BytesOf<Self::PackedNewtype>) -> eyre::Result<Self> {
@@ -296,7 +296,7 @@ mod tests {
       name: "Paul".to_owned(),
       age: 34,
     };
-    let packed = og.clone().pack().unwrap();
+    let packed = og.pack().unwrap();
     let unpacked = packed.unpack().unwrap();
 
     assert_eq!(og, unpacked);

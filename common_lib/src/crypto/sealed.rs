@@ -68,7 +68,7 @@ mod tests {
       content: "Hello, world!".to_owned(),
     };
     let nonce = Some(4u128);
-    let encrypted = plain_data.clone().pack()?.seal(&key, nonce)?;
+    let encrypted = plain_data.pack()?.seal(&key, nonce)?;
     let decrypted: Msg = encrypted.unseal(&key)?.unpack()?;
     assert_eq!(decrypted, plain_data);
     Ok(())
