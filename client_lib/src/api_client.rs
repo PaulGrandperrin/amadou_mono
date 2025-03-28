@@ -6,7 +6,7 @@ use crate::api_error::{ApiError, ApiResult};
 
 const HTTP_PATH: &str = "api/v1"; // TODO remove when fix
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct ApiClient {
   reqwest_client: reqwest::Client,
   url: String,
