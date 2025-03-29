@@ -1,4 +1,4 @@
-use amadou_api::{newtypes::bytes_of::BytesOf, rpc::RpcError};
+use amadou_common_lib::{newtypes::bytes_of::BytesOf, rpc::RpcError};
 use amadou_client_lib::core::client::AuthedClientStatePacked;
 use amadou_client_lib::core::client::{AuthedClient, Client};
 use flutter_rust_bridge::frb;

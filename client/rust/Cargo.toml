@@ -11,7 +11,7 @@ tracing = "0.1"
 tracing-error = "0.2"
 tracing-subscriber = { version = "0.3", features = [ "env-filter" ]}
 flutter_rust_bridge = "=2.8.0"
-amadou_api = { git = "ssh://git@github.com/PaulGrandperrin/amadou_api.git"}
+amadou_common_lib = { git = "ssh://git@github.com/PaulGrandperrin/amadou_common_lib.git"}
 amadou_client_lib = { git = "ssh://git@github.com/PaulGrandperrin/amadou_client_lib.git", default-features = false}
 
 [lints.rust]
