@@ -39,7 +39,7 @@ borsh = { version = "1.5.5", features = [ "derive" ]}
 opaque-ke = { version = "3", features = ["std"] }
 blake3 = "1"
 
-amadou_api = { git = "ssh://git@github.com/PaulGrandperrin/amadou_api.git"}
+amadou_common_lib = { git = "ssh://git@github.com/PaulGrandperrin/amadou_common_lib.git"}
 
 # admin only
 clap = { version = "4", optional = true, features = ["derive"] }

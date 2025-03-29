@@ -1,4 +1,4 @@
-use amadou_api::{
+use amadou_common_lib::{
   constants::APP_ID,
   crypto::sealed::Sealable,
   newtypes::bytes_of::{BytesOf, Packable},

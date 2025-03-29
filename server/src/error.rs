@@ -1,4 +1,4 @@
-use amadou_api::rpc::{ErrorAction, RpcError};
+use amadou_common_lib::rpc::{ErrorAction, RpcError};
 use color_eyre::eyre;
 use std::result;
 

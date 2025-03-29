@@ -33,9 +33,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "amadou_api"
+name = "amadou_common_lib"
 version = "0.1.0"
-source = "git+ssh://git@github.com/PaulGrandperrin/amadou_api.git#fa6559563522f272e6ba5f2bfb01b8006175b950"
+source = "git+ssh://git@github.com/PaulGrandperrin/amadou_common_lib.git#fa6559563522f272e6ba5f2bfb01b8006175b950"
 dependencies = [
  "argon2",
  "borsh",
@@ -47,7 +47,7 @@ dependencies = [
 name = "amadou_server"
 version = "0.1.0"
 dependencies = [
- "amadou_api",
+ "amadou_common_lib",
  "blake3",
  "borsh",
  "clap",

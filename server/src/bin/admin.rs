@@ -1,4 +1,4 @@
-use amadou_api::opaque::OpaqueConf;
+use amadou_common_lib::opaque::OpaqueConf;
 use amadou_server::{constants::FDB_DIRECTORY, db::Db, setup_logger};
 use clap::{Parser, Subcommand};
 use color_eyre::eyre;
