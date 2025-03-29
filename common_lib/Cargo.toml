@@ -1,5 +1,5 @@
 [package]
-name = "amadou_api"
+name = "amadou_common_lib"
 version = "0.1.0"
 edition = "2021"
 
