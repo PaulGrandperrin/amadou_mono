@@ -1,4 +1,4 @@
-use amadou_api::{crypto::sealed::Sealable, rpc::ClientMasterkeySealed};
+use amadou_common_lib::{crypto::sealed::Sealable, rpc::ClientMasterkeySealed};
 
 pub mod client;
 pub mod user_secret_data;

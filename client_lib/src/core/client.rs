@@ -4,7 +4,7 @@ use crate::{
   core::user_secret_data::UserSecretData,
   opaque::OpaqueConf,
 };
-use amadou_api::{
+use amadou_common_lib::{
   constants::APP_ID,
   newtypes::bytes_of::{BytesOf, Packable},
   rpc::{
