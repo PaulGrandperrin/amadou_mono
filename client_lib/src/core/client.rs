@@ -8,9 +8,10 @@ use amadou_common_lib::{
   constants::APP_ID,
   newtypes::bytes_of::{BytesOf, Packable},
   rpc::{
-    GetEmail, GetEmailRet, GetUserSecretData, Greet, LoginFinish, LoginFinishRet, LoginStart,
-    LoginStartRet, NewCredentials, NewCredentialsAction, NewCredentialsRet, SessionTokenSealed,
-    SetCredentials, SetCredentialsRet, SetUserSecretData, UserSecretDataSealed,
+    GetUserBirthYear, GetUserEmail, GetUserSecretData, Greet, LoginFinish, LoginFinishRet,
+    LoginStart, LoginStartRet, NewCredentials, NewCredentialsAction, NewCredentialsRet,
+    SessionTokenSealed, SetCredentials, SetCredentialsRet, SetUserBirthYear,
+    SetUserGeolocalisation, SetUserSecretData, UserSecretDataSealed,
   },
 };
 use borsh::{BorshDeserialize, BorshSerialize};
@@ -137,14 +138,19 @@ impl Client {
     }
   }
 
-  pub async fn signup(&self, email: &str, password: &str) -> ApiResult<AuthedClient> {
+  pub async fn signup(
+    &self,
+    email: &str,
+    password: &str,
+    birth_year: u16,
+  ) -> ApiResult<AuthedClient> {
     // gen master key
     let masterkey = rand::thread_rng().gen::<[u8; 32]>().to_vec().into();
     let user_secret_data = UserSecretData::default();
     let user_secret_data_sealed: BytesOf<UserSecretDataSealed> =
       user_secret_data.pack()?.seal(&masterkey, None)?;
 
-    let action = NewCredentialsAction::Create(user_secret_data_sealed);
+    let action = NewCredentialsAction::Create((user_secret_data_sealed, birth_year));
 
     let session_token =
       set_credentials(&self.api_client, action, email, password, masterkey.clone()).await?;
@@ -292,9 +298,9 @@ impl AuthedClient {
   }
 
   pub async fn get_email(&self) -> ApiResult<String> {
-    let GetEmailRet { email } = self
+    let email = self
       .api_client
-      .call(GetEmail {
+      .call(GetUserEmail {
         session_token: self.session_token.clone(),
       })
       .await?;
@@ -319,6 +325,39 @@ impl AuthedClient {
       .call(SetUserSecretData {
         session_token: self.session_token.clone(),
         user_secret_data: self.user_secret_data.pack()?.seal(&self.masterkey, None)?,
+      })
+      .await?;
+
+    Ok(())
+  }
+
+  pub async fn get_birth_year(&mut self) -> ApiResult<u16> {
+    self
+      .api_client
+      .call(GetUserBirthYear {
+        session_token: self.session_token.clone(),
+      })
+      .await
+  }
+
+  pub async fn set_birth_year(&self, birth_year: u16) -> ApiResult<()> {
+    self
+      .api_client
+      .call(SetUserBirthYear {
+        session_token: self.session_token.clone(),
+        birth_year,
+      })
+      .await?;
+
+    Ok(())
+  }
+
+  pub async fn set_geolocalisation(&self, geolocalisation: Option<(f64, f64)>) -> ApiResult<()> {
+    self
+      .api_client
+      .call(SetUserGeolocalisation {
+        session_token: self.session_token.clone(),
+        geolocalisation,
       })
       .await?;
 

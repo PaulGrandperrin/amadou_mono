@@ -59,7 +59,7 @@ fn main() -> eyre::Result<()> {
         rl.add_history_entry(line.as_str())?;
         let split_line = line.split_ascii_whitespace().collect::<Vec<_>>();
         let f = async {
-          match client {
+          eyre::Ok(match client {
             CliClient::LoggedOut(client) => match split_line.as_slice() {
               ["login", username, password] => match client.login(username, password).await {
                 Ok(authed_client) => {
@@ -71,16 +71,21 @@ fn main() -> eyre::Result<()> {
                   CliClient::LoggedOut(client)
                 }
               },
-              ["signup", username, password] => match client.signup(username, password).await {
-                Ok(authed_client) => {
-                  println!("logged in");
-                  CliClient::LoggedIn(authed_client)
+              ["signup", username, password, birth_year] => {
+                match client
+                  .signup(username, password, birth_year.parse::<u16>()?)
+                  .await
+                {
+                  Ok(authed_client) => {
+                    println!("logged in");
+                    CliClient::LoggedIn(authed_client)
+                  }
+                  Err(e) => {
+                    error!("login failed: {:?}", e);
+                    CliClient::LoggedOut(client)
+                  }
                 }
-                Err(e) => {
-                  error!("login failed: {:?}", e);
-                  CliClient::LoggedOut(client)
-                }
-              },
+              }
               _ => {
                 println!("invalid command");
                 CliClient::LoggedOut(client)
@@ -126,26 +131,51 @@ fn main() -> eyre::Result<()> {
                   CliClient::LoggedIn(client)
                 }
               },
-              [".set", key, value] => {
-                client
-                  .user_secret_data
-                  .kv
-                  .insert(key.to_string(), value.to_string());
-                println!("secret key set");
+              ["get_birth_year"] => {
+                println!("{:?}", client.get_birth_year().await);
                 CliClient::LoggedIn(client)
               }
-              [".get_all"] => {
-                println!("{:?}", client.user_secret_data);
-                CliClient::LoggedIn(client)
-              }
+              ["set_birth_year", year] => match client.set_birth_year(year.parse::<u16>()?).await {
+                Ok(()) => {
+                  println!("birth year set");
+                  CliClient::LoggedIn(client)
+                }
+                Err(e) => {
+                  error!("set birth year failed: {:?}", e);
+                  CliClient::LoggedIn(client)
+                }
+              },
+              ["set_geoloc"] => match client.set_geolocalisation(None).await {
+                Ok(()) => {
+                  println!("geoloc set");
+                  CliClient::LoggedIn(client)
+                }
+                Err(e) => {
+                  error!("set geoloc failed: {:?}", e);
+                  CliClient::LoggedIn(client)
+                }
+              },
+              ["set_geoloc", lat, lng] => match client
+                .set_geolocalisation(Some((lat.parse::<f64>()?, lng.parse::<f64>()?)))
+                .await
+              {
+                Ok(()) => {
+                  println!("geoloc set");
+                  CliClient::LoggedIn(client)
+                }
+                Err(e) => {
+                  error!("set geoloc failed: {:?}", e);
+                  CliClient::LoggedIn(client)
+                }
+              },
               _ => {
                 println!("invalid command");
                 CliClient::LoggedIn(client)
               }
             },
-          }
+          })
         };
-        rt.block_on(f)
+        rt.block_on(f)?
       }
       Err(ReadlineError::Interrupted) => {
         println!("CTRL-C");
