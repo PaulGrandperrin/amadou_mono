@@ -1,6 +1,8 @@
 use std::fmt::Debug;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use amadou_common_lib::newtypes::bytes_of::BytesOf;
+use amadou_common_lib::rpc::{UserMasterkeySealed, UserSecretDataSealed};
 use color_eyre::eyre;
 use foundationdb::{
   directory::DirectorySubspace,
@@ -151,7 +153,8 @@ impl Txn {
     &self,
     user_id: &[u8],
     email: &str,
-    secret_data: &[u8],
+    secret_data: &BytesOf<UserSecretDataSealed>,
+    birth_year: u16,
   ) -> eyre::Result<CreateUserRet> {
     if self.get(&("email", email, "user_id")).await?.is_some() {
       return Ok(CreateUserRet::EMailAlreadyRegistered);
@@ -164,6 +167,7 @@ impl Txn {
     self.set(&("email", email, "user_id"), user_id);
     self.set(&("user_id", user_id, "email"), email.as_bytes());
     self.set_user_secret_data(user_id, secret_data);
+    self.set_user_birth_year(user_id, birth_year);
     Ok(CreateUserRet::Created)
   }
 
@@ -208,19 +212,65 @@ impl Txn {
     );
   }
 
-  pub async fn get_user_masterkey(&self, user_id: &[u8]) -> eyre::Result<Option<Vec<u8>>> {
-    self.get(&("user_id", user_id, "masterkey")).await
+  pub async fn get_user_masterkey(
+    &self,
+    user_id: &[u8],
+  ) -> eyre::Result<Option<BytesOf<UserMasterkeySealed>>> {
+    self
+      .get(&("user_id", user_id, "masterkey"))
+      .await
+      .map(|o| o.map(Into::into))
   }
 
   pub fn set_user_masterkey(&self, user_id: &[u8], masterkey: &[u8]) {
     self.set(&("user_id", user_id, "masterkey"), masterkey);
   }
 
-  pub async fn get_user_secret_data(&self, user_id: &[u8]) -> eyre::Result<Option<Vec<u8>>> {
-    self.get(&("user_id", user_id, "secret_data")).await
+  pub async fn get_user_secret_data(
+    &self,
+    user_id: &[u8],
+  ) -> eyre::Result<Option<BytesOf<UserSecretDataSealed>>> {
+    self
+      .get(&("user_id", user_id, "secret_data"))
+      .await
+      .map(|o| o.map(Into::into))
   }
 
-  pub fn set_user_secret_data(&self, user_id: &[u8], secret_data: &[u8]) {
+  pub fn set_user_secret_data(&self, user_id: &[u8], secret_data: &BytesOf<UserSecretDataSealed>) {
     self.set(&("user_id", user_id, "secret_data"), secret_data);
+  }
+
+  pub fn set_user_geolocalisation(&self, user_id: &[u8], geolocalisation: &Option<(f64, f64)>) {
+    if let Some(geolocalisation) = geolocalisation {
+      self.set(
+        &("user_id", user_id, "geoloc_lat"),
+        &geolocalisation.0.to_be_bytes(),
+      );
+      self.set(
+        &("user_id", user_id, "geoloc_lng"),
+        &geolocalisation.1.to_be_bytes(),
+      );
+    } else {
+      self.delete(&("user_id", user_id, "geoloc_lat"));
+      self.delete(&("user_id", user_id, "geoloc_lng"));
+    }
+  }
+
+  pub fn set_user_birth_year(&self, user_id: &[u8], birth_year: u16) {
+    self.set(
+      &("user_id", user_id, "birth_year"),
+      &birth_year.to_be_bytes(),
+    );
+  }
+
+  pub async fn get_user_birth_year(&self, user_id: &[u8]) -> eyre::Result<u16> {
+    let value = self
+      .get(&("user_id", user_id, "birth_year"))
+      .await?
+      .ok_or_else(|| eyre::eyre!("Birth year not found"))?;
+    let bytes: [u8; 2] = value
+      .try_into()
+      .map_err(|_| eyre::eyre!("Invalid birth year format"))?;
+    Ok(u16::from_be_bytes(bytes))
   }
 }

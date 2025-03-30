@@ -4,9 +4,10 @@ use amadou_common_lib::{
   newtypes::bytes_of::{BytesOf, Packable},
   opaque::OpaqueConf,
   rpc::{
-    GetEmail, GetUserSecretData, Greet, GreetRet, LoginFinish, LoginStart, NewCredentials,
-    NewCredentialsAction, RpcTrait, ServerLoginStateSealed, ServerRegistrationStateSealed,
-    SetCredentials, SetUserSecretData, UserSecretDataSealed,
+    GetUserBirthYear, GetUserEmail, GetUserSecretData, Greet, GreetRet, LoginFinish, LoginStart,
+    NewCredentials, NewCredentialsAction, RpcTrait, ServerLoginStateSealed,
+    ServerRegistrationStateSealed, SetCredentials, SetUserBirthYear, SetUserGeolocalisation,
+    SetUserSecretData, UserSecretDataSealed,
   },
 };
 use borsh::{BorshDeserialize, BorshSerialize};
@@ -36,10 +37,10 @@ use crate::{
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
 struct ServerRegistrationState {
   // TODO wrap in version enum
+  // TODO add a timestamp to limit the lifetime
   user_id: Vec<u8>,
   email: String,
-  create_user: Option<BytesOf<UserSecretDataSealed>>,
-  // TODO add a timestamp to limit the lifetime
+  create_user: Option<(BytesOf<UserSecretDataSealed>, u16)>, // u16 is birth_year
 }
 
 pub enum ServerRegistrationStatePacked {}
@@ -155,8 +156,11 @@ impl RpcImpl for SetCredentials {
     let opaque_registration = reg_finish.serialize().to_vec();
 
     let txn = core.db.create_txn().await?;
-    if let Some(user_secret_data) = create_user {
-      match txn.create_user(&user_id, &email, &user_secret_data).await? {
+    if let Some((user_secret_data, birth_year)) = create_user {
+      match txn
+        .create_user(&user_id, &email, &user_secret_data, birth_year)
+        .await?
+      {
         CreateUserRet::Created => {
           tracing::info!(?user_id, ?email, "user created");
         }
@@ -290,14 +294,12 @@ impl RpcImpl for LoginFinish {
     let client_masterkey = txn
       .get_user_masterkey(&user_id)
       .await?
-      .ok_or_eyre("client masterkey not found")?
-      .into();
+      .ok_or_eyre("user masterkey not found")?;
 
     let user_secret_data = txn
       .get_user_secret_data(&user_id)
       .await?
-      .ok_or_eyre("client data not found")?
-      .into();
+      .ok_or_eyre("user secret data not found")?;
 
     Ok(Self::Ret {
       session_token,
@@ -307,7 +309,7 @@ impl RpcImpl for LoginFinish {
   }
 }
 
-impl RpcImpl for GetEmail {
+impl RpcImpl for GetUserEmail {
   async fn call(&self, core: &Core) -> ServerResult<Self::Ret> {
     let Self { session_token } = self;
 
@@ -317,7 +319,7 @@ impl RpcImpl for GetEmail {
     let txn = core.db.create_txn().await?;
     let email = txn.get_user_email(&session_token.user_id).await?;
 
-    Ok(Self::Ret { email })
+    Ok(email)
   }
 }
 
@@ -334,7 +336,7 @@ impl RpcImpl for GetUserSecretData {
       .await?
       .ok_or_eyre("user secret data not found")?;
 
-    Ok(user_secret_data.into())
+    Ok(user_secret_data)
   }
 }
 
@@ -350,6 +352,56 @@ impl RpcImpl for SetUserSecretData {
 
     let txn = core.db.create_txn().await?;
     txn.set_user_secret_data(&session_token.user_id, user_secret_data);
+    txn.commit().await?;
+
+    Ok(())
+  }
+}
+
+impl RpcImpl for SetUserBirthYear {
+  async fn call(&self, core: &Core) -> ServerResult<Self::Ret> {
+    let Self {
+      session_token,
+      birth_year,
+    } = self;
+
+    let session_token: SessionToken =
+      SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
+
+    let txn = core.db.create_txn().await?;
+    txn.set_user_birth_year(&session_token.user_id, *birth_year);
+    txn.commit().await?;
+
+    Ok(())
+  }
+}
+
+impl RpcImpl for GetUserBirthYear {
+  async fn call(&self, core: &Core) -> ServerResult<Self::Ret> {
+    let Self { session_token } = self;
+
+    let session_token: SessionToken =
+      SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
+
+    let txn = core.db.create_txn().await?;
+    let user_data = txn.get_user_birth_year(&session_token.user_id).await?;
+
+    Ok(user_data)
+  }
+}
+
+impl RpcImpl for SetUserGeolocalisation {
+  async fn call(&self, core: &Core) -> ServerResult<Self::Ret> {
+    let Self {
+      session_token,
+      geolocalisation,
+    } = self;
+
+    let session_token: SessionToken =
+      SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
+
+    let txn = core.db.create_txn().await?;
+    txn.set_user_geolocalisation(&session_token.user_id, geolocalisation);
     txn.commit().await?;
 
     Ok(())

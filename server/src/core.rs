@@ -112,9 +112,12 @@ impl Core {
       RpcEnum::SetCredentials(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::LoginStart(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::LoginFinish(args) => self.call_meth_and_serialize(args).await?,
-      RpcEnum::GetEmail(args) => self.call_meth_and_serialize(args).await?,
+      RpcEnum::GetUserEmail(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::GetUserSecretData(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::SetUserSecretData(args) => self.call_meth_and_serialize(args).await?,
+      RpcEnum::SetUserGeolocalisation(args) => self.call_meth_and_serialize(args).await?,
+      RpcEnum::GetUserBirthYear(args) => self.call_meth_and_serialize(args).await?,
+      RpcEnum::SetUserBirthYear(args) => self.call_meth_and_serialize(args).await?,
     };
 
     Ok(r)
