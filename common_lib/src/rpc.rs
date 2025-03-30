@@ -15,7 +15,7 @@ pub enum OpqMsgRegStartRet {}
 pub enum OpqMsgLogStartRet {}
 
 pub enum UserSecretDataSealed {}
-pub enum ClientMasterkeySealed {}
+pub enum UserMasterkeySealed {}
 pub enum ServerRegistrationStateSealed {}
 pub enum ServerLoginStateSealed {}
 pub enum SessionTokenSealed {}
@@ -41,14 +41,14 @@ nest! {
         pub opq_msg: BytesOf<OpqMsgRegStart>,
         pub email: String,
         pub action: pub enum NewCredentialsAction {
-          Create(BytesOf<UserSecretDataSealed>),
+          Create((BytesOf<UserSecretDataSealed>, u16)), // birth_year
           Update(BytesOf<SessionTokenSealed>),
         },
       }),
       SetCredentials(pub struct SetCredentials { // commits credentials after NewCredentials call
         pub secret_server_state: BytesOf<ServerRegistrationStateSealed>,
         pub opq_msg: BytesOf<OpqMsgRegFinish>,
-        pub client_masterkey: BytesOf<ClientMasterkeySealed>,
+        pub client_masterkey: BytesOf<UserMasterkeySealed>,
       }),
       LoginStart(pub struct LoginStart {
         pub email: String,
@@ -58,7 +58,7 @@ nest! {
         pub secret_server_state: BytesOf<ServerLoginStateSealed>,
         pub opq_msg: BytesOf<OpqMsgLogFinish>,
       }),
-      GetEmail(pub struct GetEmail {
+      GetUserEmail(pub struct GetUserEmail {
         pub session_token: BytesOf<SessionTokenSealed>,
       }),
       GetUserSecretData(pub struct GetUserSecretData {
@@ -68,10 +68,43 @@ nest! {
         pub session_token: BytesOf<SessionTokenSealed>,
         pub user_secret_data: BytesOf<UserSecretDataSealed>
       }),
+      GetUserBirthYear(pub struct GetUserBirthYear {
+        pub session_token: BytesOf<SessionTokenSealed>,
+      }),
+      SetUserBirthYear(pub struct SetUserBirthYear {
+        pub session_token: BytesOf<SessionTokenSealed>,
+        pub birth_year: u16,
+      }),
+      // No need for GetGeolocalisation and prevents dislosing it if one's account is taken over
+      SetUserGeolocalisation(pub struct SetUserGeolocalisation {
+        pub session_token: BytesOf<SessionTokenSealed>,
+        pub geolocalisation: Option<(f64, f64)>,
+      }),
+      // Search(pub struct Search {
+      //   pub session_token: BytesOf<SessionTokenSealed>,
+      //   pub geolocalisation: (f64, f64),
+      //   pub radius_meters: f64,
+      // }),
     },
     pub client_version: String, // TODO split into platform, api support and build
     pub lang: String, // used for RpcError.message localization
   }
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
+pub enum BirthAssignedSex {
+  // Biological intersex people are assigned one of the two
+  Female,
+  Male,
+  Unspecified,
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
+pub enum Gender {
+  Female,
+  Male,
+  Other, // very small population, no need for more details, at least for indexing purposes
+  Unspecified,
 }
 
 // --- Response types ---
@@ -163,7 +196,7 @@ impl RpcTrait for LoginStart {
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
 pub struct LoginFinishRet {
   pub session_token: BytesOf<SessionTokenSealed>,
-  pub client_masterkey: BytesOf<ClientMasterkeySealed>,
+  pub client_masterkey: BytesOf<UserMasterkeySealed>,
   pub user_secret_data: BytesOf<UserSecretDataSealed>,
 }
 impl RpcTrait for LoginFinish {
@@ -173,14 +206,14 @@ impl RpcTrait for LoginFinish {
   }
 }
 
-#[derive(BorshSerialize, BorshDeserialize, Debug)]
-pub struct GetEmailRet {
-  pub email: String,
-}
-impl RpcTrait for GetEmail {
-  type Ret = GetEmailRet;
+// #[derive(BorshSerialize, BorshDeserialize, Debug)]
+// pub struct GetEmailRet {
+//   pub email: String,
+// }
+impl RpcTrait for GetUserEmail {
+  type Ret = String;
   fn into_enum(self) -> RpcEnum {
-    RpcEnum::GetEmail(self)
+    RpcEnum::GetUserEmail(self)
   }
 }
 
@@ -196,5 +229,27 @@ impl RpcTrait for SetUserSecretData {
   type Ret = ();
   fn into_enum(self) -> RpcEnum {
     RpcEnum::SetUserSecretData(self)
+  }
+}
+
+// here we directly return an existing type
+impl RpcTrait for GetUserBirthYear {
+  type Ret = u16;
+  fn into_enum(self) -> RpcEnum {
+    RpcEnum::GetUserBirthYear(self)
+  }
+}
+
+impl RpcTrait for SetUserBirthYear {
+  type Ret = ();
+  fn into_enum(self) -> RpcEnum {
+    RpcEnum::SetUserBirthYear(self)
+  }
+}
+
+impl RpcTrait for SetUserGeolocalisation {
+  type Ret = ();
+  fn into_enum(self) -> RpcEnum {
+    RpcEnum::SetUserGeolocalisation(self)
   }
 }
