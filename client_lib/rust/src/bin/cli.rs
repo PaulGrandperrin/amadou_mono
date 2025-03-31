@@ -1,7 +1,10 @@
-use amadou_client_lib::core::client::{AuthedClient, Client};
+use amadou_client_lib::{
+  api_error::{ApiError, ApiResult},
+  core::client::{AuthedClient, Client},
+};
 use color_eyre::eyre;
 use rustyline::{error::ReadlineError, DefaultEditor};
-use tracing::error;
+use tracing::{error, info};
 use tracing_error::ErrorLayer;
 use tracing_subscriber::{
   fmt::format::FmtSpan, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter, Layer, Registry,
@@ -57,125 +60,14 @@ fn main() -> eyre::Result<()> {
     client = match readline {
       Ok(line) => {
         rl.add_history_entry(line.as_str())?;
-        let split_line = line.split_ascii_whitespace().collect::<Vec<_>>();
-        let f = async {
-          eyre::Ok(match client {
-            CliClient::LoggedOut(client) => match split_line.as_slice() {
-              ["login", username, password] => match client.login(username, password).await {
-                Ok(authed_client) => {
-                  println!("logged in");
-                  CliClient::LoggedIn(authed_client)
-                }
-                Err(e) => {
-                  error!("login failed: {:?}", e);
-                  CliClient::LoggedOut(client)
-                }
-              },
-              ["signup", username, password, birth_year] => {
-                match client
-                  .signup(username, password, birth_year.parse::<u16>()?)
-                  .await
-                {
-                  Ok(authed_client) => {
-                    println!("logged in");
-                    CliClient::LoggedIn(authed_client)
-                  }
-                  Err(e) => {
-                    error!("login failed: {:?}", e);
-                    CliClient::LoggedOut(client)
-                  }
-                }
-              }
-              _ => {
-                println!("invalid command");
-                CliClient::LoggedOut(client)
-              }
-            },
-            CliClient::LoggedIn(mut client) => match split_line.as_slice() {
-              ["logout"] => {
-                let client = client.logout();
-                println!("logged out");
-                CliClient::LoggedOut(client)
-              }
-              ["greet", name] => {
-                println!("{:?}", client.greet(name).await);
-                CliClient::LoggedIn(client)
-              }
-              ["update_credentials", email, password] => {
-                match client.update_credentials(email, password).await {
-                  Ok(()) => {
-                    println!("credentials updated");
-                    CliClient::LoggedIn(client)
-                  }
-                  Err(e) => {
-                    error!("update credentials failed: {:?}", e);
-                    CliClient::LoggedIn(client)
-                  }
-                }
-              }
-              ["get_email"] => {
-                println!("{:?}", client.get_email().await);
-                CliClient::LoggedIn(client)
-              }
-              ["get_secret_data"] => {
-                println!("{:?}", client.get_secret_data().await);
-                CliClient::LoggedIn(client)
-              }
-              ["set_secret_data"] => match client.set_secret_data().await {
-                Ok(()) => {
-                  println!("secret data set");
-                  CliClient::LoggedIn(client)
-                }
-                Err(e) => {
-                  error!("set secret data failed: {:?}", e);
-                  CliClient::LoggedIn(client)
-                }
-              },
-              ["get_birth_year"] => {
-                println!("{:?}", client.get_birth_year().await);
-                CliClient::LoggedIn(client)
-              }
-              ["set_birth_year", year] => match client.set_birth_year(year.parse::<u16>()?).await {
-                Ok(()) => {
-                  println!("birth year set");
-                  CliClient::LoggedIn(client)
-                }
-                Err(e) => {
-                  error!("set birth year failed: {:?}", e);
-                  CliClient::LoggedIn(client)
-                }
-              },
-              ["set_geoloc"] => match client.set_geolocalisation(None).await {
-                Ok(()) => {
-                  println!("geoloc set");
-                  CliClient::LoggedIn(client)
-                }
-                Err(e) => {
-                  error!("set geoloc failed: {:?}", e);
-                  CliClient::LoggedIn(client)
-                }
-              },
-              ["set_geoloc", lat, lng] => match client
-                .set_geolocalisation(Some((lat.parse::<f64>()?, lng.parse::<f64>()?)))
-                .await
-              {
-                Ok(()) => {
-                  println!("geoloc set");
-                  CliClient::LoggedIn(client)
-                }
-                Err(e) => {
-                  error!("set geoloc failed: {:?}", e);
-                  CliClient::LoggedIn(client)
-                }
-              },
-              _ => {
-                println!("invalid command");
-                CliClient::LoggedIn(client)
-              }
-            },
-          })
-        };
-        rt.block_on(f)?
+        let f = exec_line(client, line);
+        let (client, res) = rt.block_on(f);
+        match res {
+          Ok(Some(msg)) => info!(msg),
+          Ok(None) => {}
+          Err(e) => error!(%e),
+        }
+        client
       }
       Err(ReadlineError::Interrupted) => {
         println!("CTRL-C");
@@ -193,4 +85,80 @@ fn main() -> eyre::Result<()> {
   }
   rl.save_history("history.txt")?;
   Ok(())
+}
+
+async fn exec_line(client: CliClient, line: String) -> (CliClient, ApiResult<Option<String>>) {
+  let split_line = line.split_ascii_whitespace().collect::<Vec<_>>();
+  match client {
+    CliClient::LoggedOut(client) => match exec_line_logged_out(&client, split_line).await {
+      Ok((msg, Some(c))) => (CliClient::LoggedIn(c), Ok(msg)),
+      Ok((msg, None)) => (CliClient::LoggedOut(client), Ok(msg)),
+      Err(e) => (CliClient::LoggedOut(client), Err(e)),
+    },
+    CliClient::LoggedIn(mut client) => match exec_line_logged_in(&mut client, split_line).await {
+      Ok((msg, Some(c))) => (CliClient::LoggedOut(c), Ok(msg)),
+      Ok((msg, None)) => (CliClient::LoggedIn(client), Ok(msg)),
+      Err(e) => (CliClient::LoggedIn(client), Err(e)),
+    },
+  }
+}
+
+async fn exec_line_logged_out(
+  client: &Client,
+  split_line: Vec<&str>,
+) -> ApiResult<(Option<String>, Option<AuthedClient>)> {
+  match split_line.as_slice() {
+    ["login", username, password] => Ok((None, Some(client.login(username, password).await?))),
+    ["signup", username, password, birth_year] => Ok((
+      None,
+      Some(
+        client
+          .signup(username, password, birth_year.parse()?)
+          .await?,
+      ),
+    )),
+    _ => Err(ApiError::new().with_msg("invalid command")),
+  }
+}
+
+async fn exec_line_logged_in(
+  client: &mut AuthedClient,
+  split_line: Vec<&str>,
+) -> ApiResult<(Option<String>, Option<Client>)> {
+  match split_line.as_slice() {
+    ["logout"] => Ok((None, Some(client.logout()))),
+    ["greet", name] => client.greet(name).await.map(|msg| (Some(msg), None)),
+    ["update_credentials", email, password] => client
+      .update_credentials(email, password)
+      .await
+      .map(|_| (None, None)),
+    ["get_email"] => client.get_email().await.map(|email| (Some(email), None)),
+    ["get_secret_data"] => client.get_secret_data().await.map(|()| (None, None)),
+    ["set_secret_data"] => client.set_secret_data().await.map(|()| (None, None)),
+    [".set", key, value] => {
+      client
+        .user_secret_data
+        .kv
+        .insert(key.to_string(), value.to_string());
+      Ok((None, None))
+    }
+    [".get_all"] => Ok((Some(format!("{:?}", client.user_secret_data)), None)),
+    ["get_birth_year"] => client
+      .get_birth_year()
+      .await
+      .map(|by| (Some(by.to_string()), None)),
+    ["set_birth_year", year] => client
+      .set_birth_year(year.parse()?)
+      .await
+      .map(|()| (None, None)),
+    ["set_geoloc"] => client
+      .set_geolocalisation(None)
+      .await
+      .map(|()| (None, None)),
+    ["set_geoloc", lat, lng] => client
+      .set_geolocalisation(Some((lat.parse()?, lng.parse()?)))
+      .await
+      .map(|()| (None, None)),
+    _ => Err(ApiError::new().with_msg("invalid command")),
+  }
 }

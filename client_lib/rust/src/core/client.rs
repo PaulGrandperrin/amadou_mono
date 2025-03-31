@@ -254,9 +254,9 @@ impl AuthedClient {
     })
   }
 
-  pub fn logout(self) -> Client {
+  pub fn logout(&self) -> Client {
     Client {
-      api_client: self.api_client,
+      api_client: self.api_client.clone(),
     }
   }
 
