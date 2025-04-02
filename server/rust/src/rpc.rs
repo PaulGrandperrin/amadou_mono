@@ -369,7 +369,9 @@ impl RpcImpl for SetUserBirthYear {
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
     let txn = core.db.create_txn().await?;
-    txn.set_user_birth_year(&session_token.user_id, *birth_year);
+    txn
+      .set_user_birth_year(&session_token.user_id, *birth_year)
+      .await?;
     txn.commit().await?;
 
     Ok(())
@@ -384,7 +386,10 @@ impl RpcImpl for GetUserBirthYear {
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
     let txn = core.db.create_txn().await?;
-    let user_data = txn.get_user_birth_year(&session_token.user_id).await?;
+    let user_data = txn
+      .get_user_birth_year(&session_token.user_id)
+      .await?
+      .ok_or_else(|| eyre!("user birth year not found"))?;
 
     Ok(user_data)
   }
@@ -401,7 +406,9 @@ impl RpcImpl for SetUserGeolocalisation {
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
     let txn = core.db.create_txn().await?;
-    txn.set_user_geolocalisation(&session_token.user_id, geolocalisation);
+    txn
+      .set_user_geolocalisation(&session_token.user_id, geolocalisation)
+      .await?;
     txn.commit().await?;
 
     Ok(())

@@ -1,3 +1,4 @@
+mod geospatial;
 pub mod txn;
 
 use std::sync::atomic::AtomicBool;

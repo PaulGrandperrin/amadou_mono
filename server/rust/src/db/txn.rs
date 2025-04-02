@@ -9,6 +9,8 @@ use foundationdb::{
   tuple::{Subspace, TuplePack},
 };
 
+use super::geospatial;
+
 pub struct Txn {
   inner: Option<foundationdb::Transaction>,
   dss: DirectorySubspace,
@@ -18,8 +20,7 @@ pub struct Txn {
 impl Drop for Txn {
   fn drop(&mut self) {
     if self.inner.is_some() && self.dirty.load(Ordering::SeqCst) {
-      // tracing::error!("Dirty transaction neither committed nor canceled");
-      panic!("Dirty transaction neither committed nor canceled")
+      tracing::warn!("Dirty transaction neither committed nor canceled (probably because of an error interrupting the request)");
     }
   }
 }
@@ -156,7 +157,7 @@ impl Txn {
     secret_data: &BytesOf<UserSecretDataSealed>,
     birth_year: u16,
   ) -> eyre::Result<CreateUserRet> {
-    if self.get(&("email", email, "user_id")).await?.is_some() {
+    if self.get(&("idx_email", email, "user_id")).await?.is_some() {
       return Ok(CreateUserRet::EMailAlreadyRegistered);
     }
 
@@ -164,32 +165,38 @@ impl Txn {
       return Ok(CreateUserRet::UserIDAlreaderRegistered);
     }
 
-    self.set(&("email", email, "user_id"), user_id);
+    let before_email = self.update_idx_email_before(user_id).await?;
+    // let before_search = self.update_idx_search_before(user_id).await?; // useless because at this point geoloc is None so no entry is created
+
     self.set(&("user_id", user_id, "email"), email.as_bytes());
     self.set_user_secret_data(user_id, secret_data);
-    self.set_user_birth_year(user_id, birth_year);
+    self.set_user_birth_year(user_id, birth_year).await?;
+
+    // self.update_idx_search_after(before_search).await?;
+    self.update_idx_email_after(before_email).await?;
+
     Ok(CreateUserRet::Created)
   }
 
   pub async fn update_user_email(&self, user_id: &[u8], email: &str) -> eyre::Result<()> {
     // check that the new email is not already in use
-    if let Some(old_user_id) = self.get(&("email", email, "user_id")).await? {
+    if let Some(old_user_id) = self.get(&("idx_email", email, "user_id")).await? {
       if old_user_id != user_id {
         return Err(eyre::eyre!("Email already in use"));
       }
     }
-    // delete the old email association
-    let old_email = self.get_user_email(user_id).await?;
-    self.delete(&("email", old_email, "user_id"));
+
+    let before = self.update_idx_email_before(user_id).await?;
 
     // create the new email association
-    self.create(&("email", email, "user_id"), user_id).await?;
     self.set(&("user_id", user_id, "email"), email.as_bytes());
+
+    self.update_idx_email_after(before).await?;
     Ok(())
   }
 
   pub async fn get_user_id(&self, email: &str) -> eyre::Result<Option<Vec<u8>>> {
-    self.get(&("email", email, "user_id")).await
+    self.get(&("idx_email", email, "user_id")).await
   }
 
   pub async fn get_user_email(&self, user_id: &[u8]) -> eyre::Result<String> {
@@ -240,7 +247,34 @@ impl Txn {
     self.set(&("user_id", user_id, "secret_data"), secret_data);
   }
 
-  pub fn set_user_geolocalisation(&self, user_id: &[u8], geolocalisation: &Option<(f64, f64)>) {
+  async fn get_user_geolocalisation(&self, user_id: &[u8]) -> eyre::Result<Option<(f64, f64)>> {
+    let lat = self
+      .get(&("user_id", user_id, "geoloc_lat"))
+      .await?
+      .map(|v| {
+        v.try_into()
+          .map_err(|_| eyre::eyre!("Invalid latitude format"))
+          .map(f64::from_be_bytes)
+      })
+      .transpose()?;
+    let lng = self
+      .get(&("user_id", user_id, "geoloc_lng"))
+      .await?
+      .map(|v| {
+        v.try_into()
+          .map_err(|_| eyre::eyre!("Invalid longitude format"))
+          .map(f64::from_be_bytes)
+      })
+      .transpose()?;
+    Ok(lat.zip(lng))
+  }
+
+  pub async fn set_user_geolocalisation(
+    &self,
+    user_id: &[u8],
+    geolocalisation: &Option<(f64, f64)>,
+  ) -> eyre::Result<()> {
+    let before = self.update_idx_search_before(user_id).await?;
     if let Some(geolocalisation) = geolocalisation {
       self.set(
         &("user_id", user_id, "geoloc_lat"),
@@ -254,23 +288,106 @@ impl Txn {
       self.delete(&("user_id", user_id, "geoloc_lat"));
       self.delete(&("user_id", user_id, "geoloc_lng"));
     }
+    self.update_idx_search_after(before).await?;
+
+    Ok(())
   }
 
-  pub fn set_user_birth_year(&self, user_id: &[u8], birth_year: u16) {
+  pub async fn set_user_birth_year(&self, user_id: &[u8], birth_year: u16) -> eyre::Result<()> {
+    let before = self.update_idx_search_before(user_id).await?;
     self.set(
       &("user_id", user_id, "birth_year"),
       &birth_year.to_be_bytes(),
     );
+    self.update_idx_search_after(before).await?;
+
+    Ok(())
   }
 
-  pub async fn get_user_birth_year(&self, user_id: &[u8]) -> eyre::Result<u16> {
-    let value = self
-      .get(&("user_id", user_id, "birth_year"))
-      .await?
-      .ok_or_else(|| eyre::eyre!("Birth year not found"))?;
-    let bytes: [u8; 2] = value
-      .try_into()
-      .map_err(|_| eyre::eyre!("Invalid birth year format"))?;
-    Ok(u16::from_be_bytes(bytes))
+  pub async fn get_user_birth_year(&self, user_id: &[u8]) -> eyre::Result<Option<u16>> {
+    let value = self.get(&("user_id", user_id, "birth_year")).await?;
+    let bytes: Option<_> = value
+      .map(|v| {
+        v.try_into()
+          .map_err(|_| eyre::eyre!("Invalid birth year format"))
+          .map(u16::from_be_bytes)
+      })
+      .transpose()?;
+    Ok(bytes)
   }
+
+  // indexes
+
+  async fn update_idx_search_before(&self, user_id: &[u8]) -> eyre::Result<UpdateIdxSearchState> {
+    Ok(UpdateIdxSearchState {
+      user_id: user_id.to_owned(),
+      birth_year: self.get_user_birth_year(user_id).await?,
+      geolocalisation: self.get_user_geolocalisation(user_id).await?,
+    })
+  }
+
+  async fn update_idx_search_after(&self, before: UpdateIdxSearchState) -> eyre::Result<()> {
+    let UpdateIdxSearchState {
+      user_id,
+      birth_year,
+      geolocalisation,
+    } = before;
+    if let (Some(birth_year), Some((lat, lng))) = (birth_year, geolocalisation) {
+      let geo = geospatial::coords_to_h3prefix(lat, lng)?;
+      self.delete(&(
+        "idx_search",
+        birth_year.to_be_bytes().as_slice(),
+        geo.as_slice(),
+        &user_id,
+      ));
+    }
+
+    let birth_year = self.get_user_birth_year(&user_id).await?;
+    let geolocalisation = self.get_user_geolocalisation(&user_id).await?;
+
+    if let (Some(birth_year), Some((lat, lng))) = (birth_year, geolocalisation) {
+      let geo = geospatial::coords_to_h3prefix(lat, lng)?;
+      self.set(
+        &(
+          "idx_search",
+          birth_year.to_be_bytes().as_slice(),
+          geo.as_slice(),
+          &user_id,
+        ),
+        b"",
+      );
+    }
+
+    Ok(())
+  }
+
+  async fn update_idx_email_before(&self, user_id: &[u8]) -> eyre::Result<UpdateIdxEmailState> {
+    Ok(UpdateIdxEmailState {
+      user_id: user_id.to_owned(),
+      email: self.get(&("user_id", user_id, "email")).await?,
+    })
+  }
+
+  async fn update_idx_email_after(&self, before: UpdateIdxEmailState) -> eyre::Result<()> {
+    let UpdateIdxEmailState { user_id, email } = before;
+    if let Some(email) = email {
+      self.delete(&("idx_email", email, "user_id"));
+    }
+    let email = self.get_user_email(&user_id).await?;
+    self.set(&("idx_email", email, "user_id"), &user_id);
+    Ok(())
+  }
+}
+
+#[derive(Debug)]
+struct UpdateIdxEmailState {
+  user_id: Vec<u8>,
+  email: Option<Vec<u8>>,
+}
+
+#[derive(Debug)]
+struct UpdateIdxSearchState {
+  user_id: Vec<u8>,
+  birth_year: Option<u16>,
+  geolocalisation: Option<(f64, f64)>,
 }
