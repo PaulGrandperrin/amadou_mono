@@ -1,13 +1,20 @@
+use std::cmp;
 use std::fmt::Debug;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use amadou_common_lib::newtypes::bytes_of::BytesOf;
 use amadou_common_lib::rpc::{UserMasterkeySealed, UserSecretDataSealed};
-use color_eyre::eyre;
+use color_eyre::eyre::{self, bail};
+use data_encoding::HEXUPPER;
+use foundationdb::options::StreamingMode;
+use foundationdb::tuple::Element;
 use foundationdb::{
   directory::DirectorySubspace,
   tuple::{Subspace, TuplePack},
 };
+use foundationdb::{KeySelector, RangeOption};
+use futures::{StreamExt, TryStreamExt};
+use tracing::{error, info};
 
 use super::geospatial;
 
@@ -97,6 +104,75 @@ impl Txn {
     Ok(value)
   }
 
+  async fn _get_range(
+    &self,
+    start: &[u8],
+    end: &[u8],
+    snapshot: bool,
+  ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
+    let opt = RangeOption {
+      limit: None,
+      mode: StreamingMode::WantAll,
+      ..RangeOption::from((start, end))
+    };
+    let stream = self.ref_inner().get_ranges_keyvalues(opt, snapshot); // TODO use get_ranges() which is supposed to be slightly faster
+    let iter = stream
+      .map_ok(|kv| {
+        let s: Element = self.dss.unpack(kv.key()).unwrap();
+        tracing::trace!("Retrieved key: {:?}, value: {:?}", kv.key(), kv.value());
+        (kv.key().to_vec(), kv.value().to_vec())
+      })
+      .try_collect::<Vec<_>>()
+      .await?;
+
+    Ok(iter)
+  }
+
+  async fn get_range(
+    &self,
+    start: &(impl TuplePack + Debug),
+    end: &(impl TuplePack + Debug),
+    snapshot: bool,
+  ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
+    let start = self.dss.pack(start);
+    let end = self.dss.pack(end);
+
+    self._get_range(&start, &end, snapshot).await
+  }
+
+  fn _prefix_tuple_to_range(
+    &self,
+    prefix: &(impl TuplePack + Debug),
+  ) -> eyre::Result<(Vec<u8>, Vec<u8>)> {
+    let mut prefix = self.dss.pack(prefix);
+    let start = prefix.clone();
+    let term_byte = prefix.pop_if(|last| *last == 0x00); // remove the \x00 added for terminating the variable length data (string or bytes)
+
+    // if term_byte.is_none() {
+    //   bail!("Key must end with 0xFF: last element of tuple must be of variable length like String and Bytes");
+    // }
+
+    while prefix.pop_if(|last| *last == 0xFF).is_some() {}
+
+    if let Some(last) = prefix.last_mut() {
+      *last += 1;
+    } else {
+      bail!("Key must contain at least one byte not equal to 0xFF");
+    }
+
+    Ok((start, prefix))
+  }
+
+  async fn get_starts_with(
+    &self,
+    prefix: &(impl TuplePack + Debug),
+    snapshot: bool,
+  ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
+    let (start, end) = self._prefix_tuple_to_range(prefix)?;
+
+    self._get_range(&start, &end, snapshot).await
+  }
+
   /// returns true if the key didn't exist yet and was created with the given value
   /// a shame we can't do this in a single transaction: https://github.com/apple/foundationdb/wiki/Proposal:-compare_and_set-mutation
   async fn create(&self, key: &(impl TuplePack + Debug), value: &[u8]) -> eyre::Result<bool> {
@@ -108,7 +184,102 @@ impl Txn {
     }
   }
 
+  fn _element_to_pretty_string(e: Element) -> String {
+    match e {
+      Element::String(s) => format!("\"{}\"", s.to_string()),
+      Element::Bytes(b) => format!("0x{}", HEXUPPER.encode(&b)),
+      Element::Int(i) => i.to_string(),
+      Element::Double(d) => d.to_string(),
+      Element::Bool(b) => b.to_string(),
+      Element::Nil => "null".to_string(),
+      Element::Tuple(v) => v
+        .into_iter()
+        .map(Self::_element_to_pretty_string)
+        .collect::<Vec<_>>()
+        .join(" | "), // ·
+      e @ _ => format!("{:?}", e),
+    }
+  }
+
+  fn key_to_pretty_string(&self, key: &[u8]) -> eyre::Result<String> {
+    Ok(Self::_element_to_pretty_string(self.dss.unpack(key)?))
+  }
+
   // public api
+
+  pub async fn debug_starts_with(&self, line: &str) -> eyre::Result<Vec<(String, String)>> {
+    let split_line = line.split_ascii_whitespace().collect::<Vec<_>>();
+    let res = match split_line.as_slice() {
+      ["idx_email", email] => self.get_starts_with(&("idx_email", email), true).await?,
+      ["idx_search", date] => {
+        self
+          .get_starts_with(&("idx_search", date.parse::<u16>()?), true)
+          .await?
+      }
+      ["idx_search", date, geo] => {
+        self
+          .get_starts_with(
+            &(
+              "idx_search",
+              date.parse::<u16>()?,
+              HEXUPPER.decode(geo[2..].as_bytes())?,
+            ),
+            true,
+          )
+          .await?
+      }
+      ["idx_search", date, geo, user_id] => {
+        self
+          .get_starts_with(
+            &(
+              "idx_search",
+              date.parse::<u16>()?,
+              HEXUPPER.decode(geo[2..].as_bytes())?,
+              HEXUPPER.decode(user_id[2..].as_bytes())?,
+            ),
+            true,
+          )
+          .await?
+      }
+      ["user_id", user_id] => {
+        self
+          .get_starts_with(
+            &("user_id", HEXUPPER.decode(user_id[2..].as_bytes())?),
+            true,
+          )
+          .await?
+      }
+      ["user_id", user_id, field] => {
+        self
+          .get_starts_with(
+            &("user_id", HEXUPPER.decode(user_id[2..].as_bytes())?, field),
+            true,
+          )
+          .await?
+      }
+      [prefix] => self.get_starts_with(prefix, true).await?,
+      _ => {
+        error!("invalid command");
+        vec![]
+      }
+    };
+    let res = res
+      .into_iter()
+      .map(|(k, v)| {
+        Ok((
+          self.key_to_pretty_string(&k)?,
+          format!(
+            "{}B 0x{}{}",
+            v.len(),
+            HEXUPPER.encode(&v[..(cmp::min(v.len(), 20))]),
+            if v.len() > 20 { ".." } else { "" }
+          ),
+        ))
+      })
+      .collect::<eyre::Result<Vec<_>>>()?;
+
+    Ok(res)
+  }
 
   pub fn drop_database(&self) {
     #[cfg(not(debug_assertions))]
@@ -334,12 +505,7 @@ impl Txn {
     } = before;
     if let (Some(birth_year), Some((lat, lng))) = (birth_year, geolocalisation) {
       let geo = geospatial::coords_to_h3prefix(lat, lng)?;
-      self.delete(&(
-        "idx_search",
-        birth_year.to_be_bytes().as_slice(),
-        geo.as_slice(),
-        &user_id,
-      ));
+      self.delete(&("idx_search", birth_year, geo.as_slice(), &user_id));
     }
 
     let birth_year = self.get_user_birth_year(&user_id).await?;
@@ -347,18 +513,37 @@ impl Txn {
 
     if let (Some(birth_year), Some((lat, lng))) = (birth_year, geolocalisation) {
       let geo = geospatial::coords_to_h3prefix(lat, lng)?;
-      self.set(
-        &(
-          "idx_search",
-          birth_year.to_be_bytes().as_slice(),
-          geo.as_slice(),
-          &user_id,
-        ),
-        b"",
-      );
+      self.set(&("idx_search", birth_year, geo.as_slice(), &user_id), b"");
     }
 
     Ok(())
+  }
+
+  pub async fn query_idx_search(
+    &self,
+    geolocalisation: (f64, f64),
+    distance: f64,
+    birth_year_min: u16,
+    birth_year_max: u16,
+  ) -> eyre::Result<Vec<Vec<u8>>> {
+    let (lat, lng) = geolocalisation;
+    let geoprefixes: Vec<_> =
+      geospatial::distance_search_to_geo_prefixes(lat, lng, distance)?.collect();
+
+    let mut user_ids = Vec::new();
+    for birth_year in birth_year_min..=birth_year_max {
+      for geoprefix in &geoprefixes {
+        let kvs = self
+          .get_starts_with(&("idx_search", birth_year, geoprefix), true)
+          .await?;
+        for (key, value) in kvs {
+          let (_, _, _, user_id): (String, u16, Vec<u8>, Vec<u8>) = self.dss.unpack(&key)?;
+          user_ids.push(user_id);
+        }
+      }
+    }
+
+    Ok(user_ids)
   }
 
   async fn update_idx_email_before(&self, user_id: &[u8]) -> eyre::Result<UpdateIdxEmailState> {

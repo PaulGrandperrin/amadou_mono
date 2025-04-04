@@ -5,7 +5,7 @@ use amadou_common_lib::{
   opaque::OpaqueConf,
   rpc::{
     GetUserBirthYear, GetUserEmail, GetUserSecretData, Greet, GreetRet, LoginFinish, LoginStart,
-    NewCredentials, NewCredentialsAction, RpcTrait, ServerLoginStateSealed,
+    NewCredentials, NewCredentialsAction, RpcTrait, Search, ServerLoginStateSealed,
     ServerRegistrationStateSealed, SetCredentials, SetUserBirthYear, SetUserGeolocalisation,
     SetUserSecretData, UserSecretDataSealed,
   },
@@ -55,7 +55,7 @@ impl Sealable for ServerRegistrationStatePacked {
 }
 
 impl RpcImpl for Greet {
-  async fn call(&self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
+  async fn call(self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
     let Self {
       session_token,
       name,
@@ -65,8 +65,8 @@ impl RpcImpl for Greet {
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
     let txn = core.db.create_txn().await?;
-    let counter = txn.get_counter(name).await?.unwrap_or_default();
-    txn.set_counter(name, counter + 1);
+    let counter = txn.get_counter(&name).await?.unwrap_or_default();
+    txn.set_counter(&name, counter + 1);
     txn.commit().await?;
     Ok(GreetRet {
       message: format!("Hello, {}, for the {} times!", name, counter),
@@ -75,18 +75,18 @@ impl RpcImpl for Greet {
 }
 
 impl RpcImpl for NewCredentials {
-  async fn call(&self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
+  async fn call(self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
     let Self {
       opq_msg,
       email,
       action,
     } = self;
 
-    let opq_msg = RegistrationRequest::deserialize(opq_msg)?;
+    let opq_msg = RegistrationRequest::deserialize(&opq_msg)?;
 
     let (reg_start, user_id, create_user) = loop {
       let (user_id, create_user) = match action {
-        NewCredentialsAction::Update(session_token) => {
+        NewCredentialsAction::Update(ref session_token) => {
           // if the action is to set a new password, we need to check that the session token is valid
           let session_token: SessionToken =
             SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
@@ -94,7 +94,7 @@ impl RpcImpl for NewCredentials {
           let user_id = session_token.user_id;
           (user_id, None)
         }
-        NewCredentialsAction::Create(user_secret_data) => {
+        NewCredentialsAction::Create(ref user_secret_data) => {
           // TODO we should first check that the user has access to the email address
           // in order to prevent leaking if an email is registered or not
 
@@ -135,14 +135,14 @@ impl RpcImpl for NewCredentials {
 }
 
 impl RpcImpl for SetCredentials {
-  async fn call(&self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
+  async fn call(self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
     let Self {
       secret_server_state,
       opq_msg,
       client_masterkey,
     } = self;
 
-    let opq_msg = RegistrationUpload::deserialize(opq_msg)?;
+    let opq_msg = RegistrationUpload::deserialize(&opq_msg)?;
 
     let ServerRegistrationState {
       user_id,
@@ -208,10 +208,10 @@ impl Sealable for ServerLoginStatePacked {
 }
 
 impl RpcImpl for LoginStart {
-  async fn call(&self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
+  async fn call(self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
     let Self { opq_msg, email } = self;
 
-    let opq_msg = CredentialRequest::deserialize(opq_msg)?;
+    let opq_msg = CredentialRequest::deserialize(&opq_msg)?;
 
     let txn = core.db.create_txn().await?;
     let user_id = txn.get_user_id(&email).await?.unwrap_or({
@@ -272,13 +272,13 @@ impl RpcImpl for LoginStart {
 }
 
 impl RpcImpl for LoginFinish {
-  async fn call(&self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
+  async fn call(self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
     let Self {
       secret_server_state,
       opq_msg,
     } = self;
 
-    let opq_msg = CredentialFinalization::deserialize(opq_msg)?;
+    let opq_msg = CredentialFinalization::deserialize(&opq_msg)?;
     let ServerLoginState { opq_state, user_id } = secret_server_state
       .unseal(&core.secret_key_login_state)?
       .unpack()?;
@@ -310,7 +310,7 @@ impl RpcImpl for LoginFinish {
 }
 
 impl RpcImpl for GetUserEmail {
-  async fn call(&self, core: &Core) -> ServerResult<Self::Ret> {
+  async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
     let Self { session_token } = self;
 
     let session_token: SessionToken =
@@ -324,7 +324,7 @@ impl RpcImpl for GetUserEmail {
 }
 
 impl RpcImpl for GetUserSecretData {
-  async fn call(&self, core: &Core) -> ServerResult<Self::Ret> {
+  async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
     let Self { session_token } = self;
 
     let session_token: SessionToken =
@@ -341,7 +341,7 @@ impl RpcImpl for GetUserSecretData {
 }
 
 impl RpcImpl for SetUserSecretData {
-  async fn call(&self, core: &Core) -> ServerResult<Self::Ret> {
+  async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
     let Self {
       session_token,
       user_secret_data,
@@ -351,7 +351,7 @@ impl RpcImpl for SetUserSecretData {
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
     let txn = core.db.create_txn().await?;
-    txn.set_user_secret_data(&session_token.user_id, user_secret_data);
+    txn.set_user_secret_data(&session_token.user_id, &user_secret_data);
     txn.commit().await?;
 
     Ok(())
@@ -359,7 +359,7 @@ impl RpcImpl for SetUserSecretData {
 }
 
 impl RpcImpl for SetUserBirthYear {
-  async fn call(&self, core: &Core) -> ServerResult<Self::Ret> {
+  async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
     let Self {
       session_token,
       birth_year,
@@ -370,7 +370,7 @@ impl RpcImpl for SetUserBirthYear {
 
     let txn = core.db.create_txn().await?;
     txn
-      .set_user_birth_year(&session_token.user_id, *birth_year)
+      .set_user_birth_year(&session_token.user_id, birth_year)
       .await?;
     txn.commit().await?;
 
@@ -379,7 +379,7 @@ impl RpcImpl for SetUserBirthYear {
 }
 
 impl RpcImpl for GetUserBirthYear {
-  async fn call(&self, core: &Core) -> ServerResult<Self::Ret> {
+  async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
     let Self { session_token } = self;
 
     let session_token: SessionToken =
@@ -396,7 +396,7 @@ impl RpcImpl for GetUserBirthYear {
 }
 
 impl RpcImpl for SetUserGeolocalisation {
-  async fn call(&self, core: &Core) -> ServerResult<Self::Ret> {
+  async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
     let Self {
       session_token,
       geolocalisation,
@@ -407,10 +407,32 @@ impl RpcImpl for SetUserGeolocalisation {
 
     let txn = core.db.create_txn().await?;
     txn
-      .set_user_geolocalisation(&session_token.user_id, geolocalisation)
+      .set_user_geolocalisation(&session_token.user_id, &geolocalisation)
       .await?;
     txn.commit().await?;
 
     Ok(())
+  }
+}
+
+impl RpcImpl for Search {
+  async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
+    let Self {
+      session_token,
+      geolocalisation,
+      distance,
+      birth_year_min,
+      birth_year_max,
+    } = self;
+
+    let session_token: SessionToken =
+      SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
+
+    let txn = core.db.create_txn().await?;
+    let user_ids = txn
+      .query_idx_search(geolocalisation, distance, birth_year_min, birth_year_max)
+      .await?;
+
+    Ok(Self::Ret { user_ids })
   }
 }

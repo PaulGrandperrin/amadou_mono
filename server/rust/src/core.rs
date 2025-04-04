@@ -18,7 +18,7 @@ use crate::{
 };
 
 pub trait RpcImpl: RpcTrait {
-  fn call(&self, core: &Core) -> impl std::future::Future<Output = ServerResult<Self::Ret>> + Send;
+  fn call(self, core: &Core) -> impl std::future::Future<Output = ServerResult<Self::Ret>> + Send;
 }
 
 pub struct Core {
@@ -118,6 +118,7 @@ impl Core {
       RpcEnum::SetUserGeolocalisation(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::GetUserBirthYear(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::SetUserBirthYear(args) => self.call_meth_and_serialize(args).await?,
+      RpcEnum::Search(args) => self.call_meth_and_serialize(args).await?,
     };
 
     Ok(r)

@@ -11,14 +11,20 @@ name = "server"
 name = "admin"
 required-features = ["admin"]
 
+[[bin]]
+name = "dbcli"
+required-features = ["dbcli"]
+
 [features]
-default = ["admin"]
+default = ["admin", "dbcli"]
 admin = ["clap"]
+dbcli = ["rustyline"]
 
 [dependencies]
 color-eyre = "0.6"
 chrono = "0.4"
 h3o = { version = "0.7", features = [] }
+data-encoding = "2"
 
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
@@ -43,6 +49,8 @@ blake3 = "1"
 
 amadou_common_lib = { git = "ssh://git@github.com/PaulGrandperrin/amadou_common_lib.git" }
 
+# dbcli only
+rustyline = { version = "15", optional = true }
 
 # admin only
 clap = { version = "4", optional = true, features = ["derive"] }
