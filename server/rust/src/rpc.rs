@@ -4,10 +4,10 @@ use amadou_common_lib::{
   newtypes::bytes_of::{BytesOf, Packable},
   opaque::OpaqueConf,
   rpc::{
-    GetUserBirthYear, GetUserEmail, GetUserSecretData, Greet, GreetRet, LoginFinish, LoginStart,
-    NewCredentials, NewCredentialsAction, RpcTrait, Search, ServerLoginStateSealed,
-    ServerRegistrationStateSealed, SetCredentials, SetUserBirthYear, SetUserGeolocalisation,
-    SetUserSecretData, UserSecretDataSealed,
+    GetUserBirthYear, GetUserEmail, GetUserSearchParameters, GetUserSecretData, Greet, GreetRet,
+    LoginFinish, LoginStart, NewCredentials, NewCredentialsAction, RpcTrait, Search,
+    ServerLoginStateSealed, ServerRegistrationStateSealed, SetCredentials, SetUserBirthYear,
+    SetUserGeolocalisation, SetUserSearchParameters, SetUserSecretData, UserSecretDataSealed,
   },
 };
 use borsh::{BorshDeserialize, BorshSerialize};
@@ -415,23 +415,61 @@ impl RpcImpl for SetUserGeolocalisation {
   }
 }
 
-impl RpcImpl for Search {
+impl RpcImpl for SetUserSearchParameters {
   async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
     let Self {
       session_token,
-      geolocalisation,
-      distance,
-      birth_year_min,
-      birth_year_max,
+      parameters,
     } = self;
 
     let session_token: SessionToken =
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
     let txn = core.db.create_txn().await?;
-    let user_ids = txn
-      .query_idx_search(geolocalisation, distance, birth_year_min, birth_year_max)
+    txn
+      .set_user_search_parameters(&session_token.user_id, parameters)
       .await?;
+    txn.commit().await?;
+
+    Ok(())
+  }
+}
+
+impl RpcImpl for GetUserSearchParameters {
+  async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
+    let Self { session_token } = self;
+
+    let session_token: SessionToken =
+      SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
+
+    let txn = core.db.create_txn().await?;
+    let user_data = txn
+      .get_user_search_parameters(&session_token.user_id)
+      .await?;
+
+    Ok(user_data)
+  }
+}
+
+impl RpcImpl for Search {
+  async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
+    let Self { session_token } = self;
+
+    let session_token: SessionToken =
+      SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
+
+    let txn = core.db.create_txn().await?;
+
+    let geolocalisation = txn
+      .get_user_geolocalisation(&session_token.user_id)
+      .await?
+      .ok_or_eyre("user geolocalisation not found")?;
+
+    let parameters = txn
+      .get_user_search_parameters(&session_token.user_id)
+      .await?;
+
+    let user_ids = txn.query_idx_search(geolocalisation, parameters).await?;
 
     Ok(Self::Ret { user_ids })
   }

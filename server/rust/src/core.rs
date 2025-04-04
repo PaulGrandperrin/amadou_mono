@@ -118,6 +118,8 @@ impl Core {
       RpcEnum::SetUserGeolocalisation(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::GetUserBirthYear(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::SetUserBirthYear(args) => self.call_meth_and_serialize(args).await?,
+      RpcEnum::GetUserSearchParameters(args) => self.call_meth_and_serialize(args).await?,
+      RpcEnum::SetUserSearchParameters(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::Search(args) => self.call_meth_and_serialize(args).await?,
     };
 

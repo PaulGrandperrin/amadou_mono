@@ -3,8 +3,8 @@ use std::fmt::Debug;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use amadou_common_lib::newtypes::bytes_of::BytesOf;
-use amadou_common_lib::rpc::{UserMasterkeySealed, UserSecretDataSealed};
-use color_eyre::eyre::{self, bail};
+use amadou_common_lib::rpc::{UserMasterkeySealed, UserSearchParameters, UserSecretDataSealed};
+use color_eyre::eyre::{self, bail, OptionExt};
 use data_encoding::HEXUPPER;
 use foundationdb::options::StreamingMode;
 use foundationdb::tuple::Element;
@@ -418,7 +418,7 @@ impl Txn {
     self.set(&("user_id", user_id, "secret_data"), secret_data);
   }
 
-  async fn get_user_geolocalisation(&self, user_id: &[u8]) -> eyre::Result<Option<(f64, f64)>> {
+  pub async fn get_user_geolocalisation(&self, user_id: &[u8]) -> eyre::Result<Option<(f64, f64)>> {
     let lat = self
       .get(&("user_id", user_id, "geoloc_lat"))
       .await?
@@ -487,6 +487,67 @@ impl Txn {
     Ok(bytes)
   }
 
+  pub async fn set_user_search_parameters(
+    &self,
+    user_id: &[u8],
+    parameters: UserSearchParameters,
+  ) -> eyre::Result<()> {
+    let UserSearchParameters {
+      distance,
+      birth_year_min,
+      birth_year_max,
+    } = parameters;
+
+    let before = self.update_idx_search_before(user_id).await?;
+    self.set(
+      &("user_id", user_id, "search_distance"),
+      &distance.to_be_bytes(),
+    );
+    self.set(
+      &("user_id", user_id, "search_birth_year_min"),
+      &birth_year_min.to_be_bytes(),
+    );
+    self.set(
+      &("user_id", user_id, "search_birth_year_max"),
+      &birth_year_max.to_be_bytes(),
+    );
+    self.update_idx_search_after(before).await?;
+
+    Ok(())
+  }
+
+  pub async fn get_user_search_parameters(
+    &self,
+    user_id: &[u8],
+  ) -> eyre::Result<UserSearchParameters> {
+    let distance = self
+      .get(&("user_id", user_id, "search_distance"))
+      .await?
+      .ok_or_eyre(eyre::eyre!("distance not found"))?
+      .try_into()
+      .map(f64::from_be_bytes)
+      .map_err(|_| eyre::eyre!("Invalid distance format"))?;
+    let birth_year_min = self
+      .get(&("user_id", user_id, "search_birth_year_min"))
+      .await?
+      .ok_or_eyre(eyre::eyre!("search_birth_year_min not found"))?
+      .try_into()
+      .map(u16::from_be_bytes)
+      .map_err(|_| eyre::eyre!("Invalid birth year format"))?;
+    let birth_year_max = self
+      .get(&("user_id", user_id, "search_birth_year_max"))
+      .await?
+      .ok_or_eyre(eyre::eyre!("search_birth_year_max not found"))?
+      .try_into()
+      .map(u16::from_be_bytes)
+      .map_err(|_| eyre::eyre!("Invalid birth year format"))?;
+    Ok(UserSearchParameters {
+      distance,
+      birth_year_min,
+      birth_year_max,
+    })
+  }
+
   // indexes
 
   async fn update_idx_search_before(&self, user_id: &[u8]) -> eyre::Result<UpdateIdxSearchState> {
@@ -522,11 +583,14 @@ impl Txn {
   pub async fn query_idx_search(
     &self,
     geolocalisation: (f64, f64),
-    distance: f64,
-    birth_year_min: u16,
-    birth_year_max: u16,
+    parameters: UserSearchParameters,
   ) -> eyre::Result<Vec<Vec<u8>>> {
     let (lat, lng) = geolocalisation;
+    let UserSearchParameters {
+      distance,
+      birth_year_min,
+      birth_year_max,
+    } = parameters;
     let geoprefixes: Vec<_> =
       geospatial::distance_search_to_geo_prefixes(lat, lng, distance)?.collect();
 
