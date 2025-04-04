@@ -8,10 +8,11 @@ use amadou_common_lib::{
   constants::APP_ID,
   newtypes::bytes_of::{BytesOf, Packable},
   rpc::{
-    GetUserBirthYear, GetUserEmail, GetUserSecretData, Greet, LoginFinish, LoginFinishRet,
-    LoginStart, LoginStartRet, NewCredentials, NewCredentialsAction, NewCredentialsRet, Search,
-    SessionTokenSealed, SetCredentials, SetCredentialsRet, SetUserBirthYear,
-    SetUserGeolocalisation, SetUserSecretData, UserSecretDataSealed,
+    GetUserBirthYear, GetUserEmail, GetUserSearchParameters, GetUserSecretData, Greet, LoginFinish,
+    LoginFinishRet, LoginStart, LoginStartRet, NewCredentials, NewCredentialsAction,
+    NewCredentialsRet, Search, SessionTokenSealed, SetCredentials, SetCredentialsRet,
+    SetUserBirthYear, SetUserGeolocalisation, SetUserSearchParameters, SetUserSecretData,
+    UserSearchParameters, UserSecretDataSealed,
   },
 };
 use borsh::{BorshDeserialize, BorshSerialize};
@@ -352,6 +353,27 @@ impl AuthedClient {
     Ok(())
   }
 
+  pub async fn get_search_parameters(&mut self) -> ApiResult<UserSearchParameters> {
+    self
+      .api_client
+      .call(GetUserSearchParameters {
+        session_token: self.session_token.clone(),
+      })
+      .await
+  }
+
+  pub async fn set_search_parameters(&self, parameters: UserSearchParameters) -> ApiResult<()> {
+    self
+      .api_client
+      .call(SetUserSearchParameters {
+        session_token: self.session_token.clone(),
+        parameters,
+      })
+      .await?;
+
+    Ok(())
+  }
+
   pub async fn set_geolocalisation(&self, geolocalisation: Option<(f64, f64)>) -> ApiResult<()> {
     self
       .api_client
@@ -364,22 +386,12 @@ impl AuthedClient {
     Ok(())
   }
 
-  pub async fn search(
-    &self,
-    geolocalisation: (f64, f64),
-    distance: f64,
-    birth_year_min: u16,
-    birth_year_max: u16,
-  ) -> ApiResult<Vec<Vec<u8>>> {
+  pub async fn search(&self) -> ApiResult<Vec<Vec<u8>>> {
     Ok(
       self
         .api_client
         .call(Search {
           session_token: self.session_token.clone(),
-          geolocalisation,
-          distance,
-          birth_year_min,
-          birth_year_max,
         })
         .await?
         .user_ids,

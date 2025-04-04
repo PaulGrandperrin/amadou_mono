@@ -2,6 +2,7 @@ use amadou_client_lib::{
   api_error::{ApiError, ApiResult},
   core::client::{AuthedClient, Client},
 };
+use amadou_common_lib::rpc::UserSearchParameters;
 use color_eyre::eyre;
 use rustyline::{error::ReadlineError, DefaultEditor};
 use tracing::{error, info};
@@ -156,6 +157,18 @@ async fn exec_line_logged_in(
       .set_birth_year(year.parse()?)
       .await
       .map(|()| (None, None)),
+    ["get_search_parameters"] => client
+      .get_search_parameters()
+      .await
+      .map(|p| (Some(format!("{:?}", p)), None)),
+    ["set_search_parameters", distance, birth_year_min, birth_year_max] => client
+      .set_search_parameters(UserSearchParameters {
+        distance: distance.parse()?,
+        birth_year_min: birth_year_min.parse()?,
+        birth_year_max: birth_year_max.parse()?,
+      })
+      .await
+      .map(|()| (None, None)),
     ["set_geoloc"] => client
       .set_geolocalisation(None)
       .await
@@ -164,13 +177,8 @@ async fn exec_line_logged_in(
       .set_geolocalisation(Some((lat.parse()?, lng.parse()?)))
       .await
       .map(|()| (None, None)),
-    ["search", lat, lng, distance, birth_year_min, birth_year_max] => client
-      .search(
-        (lat.parse()?, lng.parse()?),
-        distance.parse()?,
-        birth_year_min.parse()?,
-        birth_year_max.parse()?,
-      )
+    ["search"] => client
+      .search()
       .await
       .map(|user_ids| (Some(format!("{:?}", user_ids)), None)),
     _ => Err(ApiError::new().with_msg("invalid command")),
