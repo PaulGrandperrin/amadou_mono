@@ -43,10 +43,16 @@ fn main() -> eyre::Result<()> {
     .enable_all()
     .build()?;
 
+  rt.block_on(async_main())
+}
+
+const HISTORY_FILE: &str = "cli.history";
+
+async fn async_main() -> eyre::Result<()> {
   let mut client = CliClient::LoggedOut(Client::new("localhost", 8080, false, "en_US".to_string()));
 
   let mut rl = DefaultEditor::new()?;
-  if rl.load_history("history.txt").is_err() {
+  if rl.load_history(HISTORY_FILE).is_err() {
     println!("No previous history.");
   }
   loop {
@@ -60,8 +66,7 @@ fn main() -> eyre::Result<()> {
     client = match readline {
       Ok(line) => {
         rl.add_history_entry(line.as_str())?;
-        let f = exec_line(client, line);
-        let (client, res) = rt.block_on(f);
+        let (client, res) = exec_line(client, line).await;
         match res {
           Ok(Some(msg)) => info!(msg),
           Ok(None) => {}
@@ -71,7 +76,7 @@ fn main() -> eyre::Result<()> {
       }
       Err(ReadlineError::Interrupted) => {
         println!("CTRL-C");
-        break;
+        client
       }
       Err(ReadlineError::Eof) => {
         println!("CTRL-D");
@@ -83,7 +88,7 @@ fn main() -> eyre::Result<()> {
       }
     };
   }
-  rl.save_history("history.txt")?;
+  rl.save_history(HISTORY_FILE)?;
   Ok(())
 }
 
@@ -159,6 +164,15 @@ async fn exec_line_logged_in(
       .set_geolocalisation(Some((lat.parse()?, lng.parse()?)))
       .await
       .map(|()| (None, None)),
+    ["search", lat, lng, distance, birth_year_min, birth_year_max] => client
+      .search(
+        (lat.parse()?, lng.parse()?),
+        distance.parse()?,
+        birth_year_min.parse()?,
+        birth_year_max.parse()?,
+      )
+      .await
+      .map(|user_ids| (Some(format!("{:?}", user_ids)), None)),
     _ => Err(ApiError::new().with_msg("invalid command")),
   }
 }

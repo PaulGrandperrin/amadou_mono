@@ -9,7 +9,7 @@ use amadou_common_lib::{
   newtypes::bytes_of::{BytesOf, Packable},
   rpc::{
     GetUserBirthYear, GetUserEmail, GetUserSecretData, Greet, LoginFinish, LoginFinishRet,
-    LoginStart, LoginStartRet, NewCredentials, NewCredentialsAction, NewCredentialsRet,
+    LoginStart, LoginStartRet, NewCredentials, NewCredentialsAction, NewCredentialsRet, Search,
     SessionTokenSealed, SetCredentials, SetCredentialsRet, SetUserBirthYear,
     SetUserGeolocalisation, SetUserSecretData, UserSecretDataSealed,
   },
@@ -362,5 +362,27 @@ impl AuthedClient {
       .await?;
 
     Ok(())
+  }
+
+  pub async fn search(
+    &self,
+    geolocalisation: (f64, f64),
+    distance: f64,
+    birth_year_min: u16,
+    birth_year_max: u16,
+  ) -> ApiResult<Vec<Vec<u8>>> {
+    Ok(
+      self
+        .api_client
+        .call(Search {
+          session_token: self.session_token.clone(),
+          geolocalisation,
+          distance,
+          birth_year_min,
+          birth_year_max,
+        })
+        .await?
+        .user_ids,
+    )
   }
 }

@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 default-run = "cli"
 
+[[bin]]
+name = "cli"
+required-features = ["cli"]
+
 [features]
 default = ["cli"]
 cli = [
@@ -15,27 +19,29 @@ cli = [
 ]
 
 [dependencies]
-amadou_common_lib = { git = "ssh://git@github.com/PaulGrandperrin/amadou_common_lib.git"}
-reqwest = { version = "0.12", default-features = false, features = [ "http2", "rustls-tls-webpki-roots" ] }
+amadou_common_lib = { git = "ssh://git@github.com/PaulGrandperrin/amadou_common_lib.git" }
+reqwest = { version = "0.12", default-features = false, features = [
+  "http2",
+  "rustls-tls-webpki-roots",
+] }
 borsh = "1"
 tracing = "0.1"
 color-eyre = "0.6"
 opaque-ke = { version = "3", features = ["std"] }
 argon2 = "0.5"
-rand = {version = "0.8", features = ["std"] } # in sync with opaque-ke
+rand = { version = "0.8", features = ["std"] } # in sync with opaque-ke
 
 # cli only
 rustyline = { version = "15", optional = true }
 tracing-error = { version = "0.2", optional = true }
-tracing-subscriber = { version = "0.3", optional = true, features = [ "env-filter" ]}
+tracing-subscriber = { version = "0.3", optional = true, features = [
+  "env-filter",
+] }
 tokio = { version = "1", optional = true }
 
 [target.'cfg(tokio_unstable)'.dependencies] # enabled in .cargo/config.toml
-console-subscriber = { version = "0.4", optional = true}
+console-subscriber = { version = "0.4", optional = true }
 
-[[bin]]
-name = "cli"
-required-features = ["cli"]
 
 [lints.rust]
-  unexpected_cfgs = { level = "warn", check-cfg = ['cfg(tokio_unstable)'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(tokio_unstable)'] }
