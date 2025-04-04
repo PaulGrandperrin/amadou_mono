@@ -386,12 +386,13 @@ impl AuthedClient {
     Ok(())
   }
 
-  pub async fn search(&self) -> ApiResult<Vec<Vec<u8>>> {
+  pub async fn search(&self, new_batch: bool) -> ApiResult<Vec<Vec<u8>>> {
     Ok(
       self
         .api_client
         .call(Search {
           session_token: self.session_token.clone(),
+          new_batch,
         })
         .await?
         .user_ids,

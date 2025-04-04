@@ -177,8 +177,8 @@ async fn exec_line_logged_in(
       .set_geolocalisation(Some((lat.parse()?, lng.parse()?)))
       .await
       .map(|()| (None, None)),
-    ["search"] => client
-      .search()
+    ["search", new_batch] => client
+      .search(new_batch.parse()?)
       .await
       .map(|user_ids| (Some(format!("{:?}", user_ids)), None)),
     _ => Err(ApiError::new().with_msg("invalid command")),
