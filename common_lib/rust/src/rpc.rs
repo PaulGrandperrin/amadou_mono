@@ -80,15 +80,22 @@ nest! {
         pub session_token: BytesOf<SessionTokenSealed>,
         pub geolocalisation: Option<(f64, f64)>,
       }),
+      GetUserSearchParameters(pub struct GetUserSearchParameters {
+        pub session_token: BytesOf<SessionTokenSealed>,
+      }),
+      SetUserSearchParameters(pub struct SetUserSearchParameters {
+        pub session_token: BytesOf<SessionTokenSealed>,
+        pub parameters: pub struct UserSearchParameters {
+          /// in meters
+          pub distance: f64,
+          /// inclusive
+          pub birth_year_min: u16,
+          /// inclusive
+          pub birth_year_max: u16,
+        },
+      }),
       Search(pub struct Search {
         pub session_token: BytesOf<SessionTokenSealed>,
-        pub geolocalisation: (f64, f64),
-        /// in meters
-        pub distance: f64,
-        /// inclusive
-        pub birth_year_min: u16,
-        /// inclusive
-        pub birth_year_max: u16,
       }),
     },
     pub client_version: String, // TODO split into platform, api support and build
@@ -256,6 +263,20 @@ impl RpcTrait for SetUserGeolocalisation {
   type Ret = ();
   fn into_enum(self) -> RpcEnum {
     RpcEnum::SetUserGeolocalisation(self)
+  }
+}
+
+impl RpcTrait for GetUserSearchParameters {
+  type Ret = UserSearchParameters;
+  fn into_enum(self) -> RpcEnum {
+    RpcEnum::GetUserSearchParameters(self)
+  }
+}
+
+impl RpcTrait for SetUserSearchParameters {
+  type Ret = ();
+  fn into_enum(self) -> RpcEnum {
+    RpcEnum::SetUserSearchParameters(self)
   }
 }
 
