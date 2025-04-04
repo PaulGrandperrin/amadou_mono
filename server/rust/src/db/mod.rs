@@ -3,7 +3,7 @@ pub mod txn;
 
 use std::sync::atomic::AtomicBool;
 
-use color_eyre::eyre::{self, ensure, eyre};
+use color_eyre::eyre::{self, eyre};
 use foundationdb::directory::{Directory, DirectoryOutput, DirectorySubspace};
 use opaque_ke::rand::{self, Rng};
 use txn::Txn;

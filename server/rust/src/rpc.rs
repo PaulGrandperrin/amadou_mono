@@ -11,28 +11,20 @@ use amadou_common_lib::{
   },
 };
 use borsh::{BorshDeserialize, BorshSerialize};
-use color_eyre::{
-  eyre::{eyre, OptionExt},
-  owo_colors::OwoColorize,
-};
+use color_eyre::eyre::{eyre, OptionExt};
 use opaque_ke::{
-  rand::{
-    self,
-    rngs::{OsRng, StdRng},
-    Rng, SeedableRng,
-  },
+  rand::{self, rngs::OsRng, Rng},
   CredentialFinalization, CredentialRequest, Identifiers, RegistrationRequest, RegistrationUpload,
   ServerLogin, ServerLoginFinishResult, ServerLoginStartParameters, ServerLoginStartResult,
-  ServerRegistration, ServerSetup,
+  ServerRegistration,
 };
-use tracing::Level;
 
 use crate::{
   core::{Core, RpcImpl},
   db::txn::CreateUserRet,
-  error::{ResultExt, ServerError, ServerResult},
-  server_bail, server_err,
-  session_token::{SessionToken, SessionTokenPacked},
+  error::ServerResult,
+  server_bail,
+  session_token::SessionToken,
 };
 
 // TODO if OsRand performance becomes an issue, we can use a seeded RNG per thread, like ThreadRng. Unfortunately, ThreadRng is based on Chacha12 which might not be secure enough. Maybe build a custom one.
@@ -64,7 +56,7 @@ impl RpcImpl for Greet {
       name,
     } = self;
 
-    let session_token: SessionToken =
+    let _session_token: SessionToken =
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
     let txn = core.db.create_txn().await?;
@@ -288,7 +280,9 @@ impl RpcImpl for LoginFinish {
 
     let opq_state = ServerLogin::<OpaqueConf>::deserialize(&opq_state)?;
 
-    let ServerLoginFinishResult { session_key } = opq_state.finish(opq_msg)?;
+    let ServerLoginFinishResult {
+      session_key: _session_key,
+    } = opq_state.finish(opq_msg)?;
 
     let session_token =
       SessionToken::new(user_id.clone()).to_sealed(&core.secret_key_session_token)?;

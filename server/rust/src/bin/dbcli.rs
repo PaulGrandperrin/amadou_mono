@@ -1,9 +1,6 @@
 use amadou_server::{constants::FDB_DIRECTORY, db::Db};
 use color_eyre::eyre;
-use data_encoding::HEXUPPER;
-use opaque_ke::rand::{rngs::StdRng, Rng, SeedableRng};
 use rustyline::{error::ReadlineError, DefaultEditor};
-use tracing::error;
 use tracing_error::ErrorLayer;
 use tracing_subscriber::{
   fmt::format::FmtSpan, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter, Layer, Registry,

@@ -3,7 +3,6 @@ use std::{sync::Arc, time::Duration};
 use color_eyre::eyre::{self};
 use poem::{handler, listener::TcpListener, middleware::Cors, post, web::Data, EndpointExt, Route};
 use tokio::signal::unix::SignalKind;
-use tracing::warn;
 
 use crate::core::Core;
 

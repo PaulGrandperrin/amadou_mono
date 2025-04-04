@@ -8,15 +8,12 @@ use color_eyre::eyre::{self, bail, OptionExt};
 use data_encoding::HEXUPPER;
 use foundationdb::options::{self, StreamingMode};
 use foundationdb::tuple::Element;
-use foundationdb::{
-  directory::DirectorySubspace,
-  tuple::{Subspace, TuplePack},
-};
-use foundationdb::{KeySelector, RangeOption};
-use futures::{StreamExt, TryStreamExt};
+use foundationdb::RangeOption;
+use foundationdb::{directory::DirectorySubspace, tuple::TuplePack};
+use futures::TryStreamExt;
 use opaque_ke::rand::rngs::StdRng;
 use opaque_ke::rand::{Rng, SeedableRng};
-use tracing::{error, info};
+use tracing::error;
 
 use super::geospatial;
 
@@ -130,7 +127,6 @@ impl Txn {
     let stream = self.ref_inner().get_ranges_keyvalues(opt, snapshot); // TODO use get_ranges() which is supposed to be slightly faster
     let iter = stream
       .map_ok(|kv| {
-        let s: Element = self.dss.unpack(kv.key()).unwrap();
         tracing::trace!("Retrieved key: {:?}, value: {:?}", kv.key(), kv.value());
         (kv.key().to_vec(), kv.value().to_vec())
       })
@@ -158,7 +154,7 @@ impl Txn {
   ) -> eyre::Result<(Vec<u8>, Vec<u8>)> {
     let mut prefix = self.dss.pack(prefix);
     let start = prefix.clone();
-    let term_byte = prefix.pop_if(|last| *last == 0x00); // remove the \x00 added for terminating the variable length data (string or bytes)
+    let _term_byte = prefix.pop_if(|last| *last == 0x00); // remove the \x00 added for terminating the variable length data (string or bytes)
 
     // if term_byte.is_none() {
     //   bail!("Key must end with 0xFF: last element of tuple must be of variable length like String and Bytes");
@@ -643,7 +639,7 @@ impl Txn {
     let kvs = self
       .get_starts_with(&("idx_search", birth_year, geoprefix), true)
       .await?;
-    for (key, value) in kvs {
+    for (key, _) in kvs {
       let (_, _, _, user_id): (String, u16, Vec<u8>, Vec<u8>) = self.dss.unpack(&key)?;
       user_ids.push(user_id);
     }

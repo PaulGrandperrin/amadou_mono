@@ -5,14 +5,13 @@ use amadou_common_lib::{
   rpc::{ErrorAction, Request, Response, RpcEnum, RpcError, RpcTrait},
 };
 use color_eyre::eyre::{self, eyre, Context};
-use futures::{FutureExt, TryFutureExt};
 use opaque_ke::ServerSetup;
 use tracing::{field, Instrument};
 
 use crate::{
   constants::FDB_DIRECTORY,
   db::Db,
-  error::{EyreError, ServerError, ServerResult},
+  error::{ServerError, ServerResult},
   rpc::{ServerLoginStateKey, ServerRegistrationStateKey},
   session_token::SessionTokenKey,
 };
