@@ -80,11 +80,16 @@ nest! {
         pub session_token: BytesOf<SessionTokenSealed>,
         pub geolocalisation: Option<(f64, f64)>,
       }),
-      // Search(pub struct Search {
-      //   pub session_token: BytesOf<SessionTokenSealed>,
-      //   pub geolocalisation: (f64, f64),
-      //   pub radius_meters: f64,
-      // }),
+      Search(pub struct Search {
+        pub session_token: BytesOf<SessionTokenSealed>,
+        pub geolocalisation: (f64, f64),
+        /// in meters
+        pub distance: f64,
+        /// inclusive
+        pub birth_year_min: u16,
+        /// inclusive
+        pub birth_year_max: u16,
+      }),
     },
     pub client_version: String, // TODO split into platform, api support and build
     pub lang: String, // used for RpcError.message localization
@@ -251,5 +256,16 @@ impl RpcTrait for SetUserGeolocalisation {
   type Ret = ();
   fn into_enum(self) -> RpcEnum {
     RpcEnum::SetUserGeolocalisation(self)
+  }
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug)]
+pub struct SearchRet {
+  pub user_ids: Vec<Vec<u8>>,
+}
+impl RpcTrait for Search {
+  type Ret = SearchRet;
+  fn into_enum(self) -> RpcEnum {
+    RpcEnum::Search(self)
   }
 }
