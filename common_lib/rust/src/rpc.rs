@@ -96,6 +96,7 @@ nest! {
       }),
       Search(pub struct Search {
         pub session_token: BytesOf<SessionTokenSealed>,
+        pub new_batch: bool,
       }),
     },
     pub client_version: String, // TODO split into platform, api support and build
