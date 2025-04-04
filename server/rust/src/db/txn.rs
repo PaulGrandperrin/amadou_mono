@@ -6,7 +6,7 @@ use amadou_common_lib::newtypes::bytes_of::BytesOf;
 use amadou_common_lib::rpc::{UserMasterkeySealed, UserSearchParameters, UserSecretDataSealed};
 use color_eyre::eyre::{self, bail, OptionExt};
 use data_encoding::HEXUPPER;
-use foundationdb::options::StreamingMode;
+use foundationdb::options::{self, StreamingMode};
 use foundationdb::tuple::Element;
 use foundationdb::{
   directory::DirectorySubspace,
@@ -14,6 +14,8 @@ use foundationdb::{
 };
 use foundationdb::{KeySelector, RangeOption};
 use futures::{StreamExt, TryStreamExt};
+use opaque_ke::rand::rngs::StdRng;
+use opaque_ke::rand::{Rng, SeedableRng};
 use tracing::{error, info};
 
 use super::geospatial;
@@ -85,6 +87,16 @@ impl Txn {
     tracing::trace!("Inserting key: {:?}, value: {:?}", key, value);
     self.dirty();
     self.ref_inner().set(&self.dss.pack(key), value);
+  }
+
+  fn atomic_add_u64(&self, key: &(impl TuplePack + Debug), value: u64) {
+    tracing::trace!("Atomic add to key: {:?}, value: {:?}", key, value);
+    self.dirty();
+    self.ref_inner().atomic_op(
+      &self.dss.pack(key),
+      &value.to_be_bytes(),
+      options::MutationType::Add,
+    );
   }
 
   fn delete(&self, key: &(impl TuplePack + Debug)) {
@@ -477,14 +489,14 @@ impl Txn {
 
   pub async fn get_user_birth_year(&self, user_id: &[u8]) -> eyre::Result<Option<u16>> {
     let value = self.get(&("user_id", user_id, "birth_year")).await?;
-    let bytes: Option<_> = value
+    let value: Option<_> = value
       .map(|v| {
         v.try_into()
           .map_err(|_| eyre::eyre!("Invalid birth year format"))
           .map(u16::from_be_bytes)
       })
       .transpose()?;
-    Ok(bytes)
+    Ok(value)
   }
 
   pub async fn set_user_search_parameters(
@@ -498,7 +510,6 @@ impl Txn {
       birth_year_max,
     } = parameters;
 
-    let before = self.update_idx_search_before(user_id).await?;
     self.set(
       &("user_id", user_id, "search_distance"),
       &distance.to_be_bytes(),
@@ -511,7 +522,6 @@ impl Txn {
       &("user_id", user_id, "search_birth_year_max"),
       &birth_year_max.to_be_bytes(),
     );
-    self.update_idx_search_after(before).await?;
 
     Ok(())
   }
@@ -546,6 +556,27 @@ impl Txn {
       birth_year_min,
       birth_year_max,
     })
+  }
+
+  pub fn set_user_search_batch_counter(&self, user_id: &[u8], value: u64) {
+    self.set(
+      &("user_id", user_id, "search_batch_counter"),
+      &value.to_be_bytes(),
+    );
+  }
+
+  pub async fn get_user_search_batch_counter(&self, user_id: &[u8]) -> eyre::Result<Option<u64>> {
+    let value = self
+      .get(&("user_id", user_id, "search_batch_counter"))
+      .await?;
+    let value: Option<_> = value
+      .map(|v| {
+        v.try_into()
+          .map_err(|_| eyre::eyre!("Invalid birth year format"))
+          .map(u64::from_be_bytes)
+      })
+      .transpose()?;
+    Ok(value)
   }
 
   // indexes
@@ -584,6 +615,7 @@ impl Txn {
     &self,
     geolocalisation: (f64, f64),
     parameters: UserSearchParameters,
+    batch_counter: u64,
   ) -> eyre::Result<Vec<Vec<u8>>> {
     let (lat, lng) = geolocalisation;
     let UserSearchParameters {
@@ -591,20 +623,29 @@ impl Txn {
       birth_year_min,
       birth_year_max,
     } = parameters;
-    let geoprefixes: Vec<_> =
-      geospatial::distance_search_to_geo_prefixes(lat, lng, distance)?.collect();
+
+    let mut ranges = geospatial::distance_search_to_geo_prefixes(lat, lng, distance)?
+      .flat_map(move |geoprefix| {
+        (birth_year_min..=birth_year_max).map(move |birth_year| (birth_year, geoprefix.clone()))
+      })
+      .collect::<Vec<_>>();
+
+    let mut rng = StdRng::seed_from_u64(0);
+
+    for i in (1..ranges.len()).rev() {
+      let j = rng.gen_range(0..=i);
+      ranges.swap(i, j);
+    }
+
+    let (birth_year, geoprefix) = ranges[(batch_counter % ranges.len() as u64) as usize].clone();
 
     let mut user_ids = Vec::new();
-    for birth_year in birth_year_min..=birth_year_max {
-      for geoprefix in &geoprefixes {
-        let kvs = self
-          .get_starts_with(&("idx_search", birth_year, geoprefix), true)
-          .await?;
-        for (key, value) in kvs {
-          let (_, _, _, user_id): (String, u16, Vec<u8>, Vec<u8>) = self.dss.unpack(&key)?;
-          user_ids.push(user_id);
-        }
-      }
+    let kvs = self
+      .get_starts_with(&("idx_search", birth_year, geoprefix), true)
+      .await?;
+    for (key, value) in kvs {
+      let (_, _, _, user_id): (String, u16, Vec<u8>, Vec<u8>) = self.dss.unpack(&key)?;
+      user_ids.push(user_id);
     }
 
     Ok(user_ids)
