@@ -121,13 +121,18 @@ impl Txn {
     self.get_with_conv(key, f).await.map(Option::flatten)
   }
 
-  async fn get_with_conv_res<T: TryFrom<Vec<u8>>, U, F: FnOnce(T) -> eyre::Result<U>>(
+  async fn get_with_conv_res<
+    T: TryFrom<Vec<u8>>,
+    U,
+    F: FnOnce(T) -> Result<U, E>,
+    E: Into<eyre::Report>,
+  >(
     &self,
     key: &(impl TuplePack + Debug),
     f: F,
   ) -> eyre::Result<Option<U>> {
     self
-      .get_with_conv(key, f)
+      .get_with_conv(key, |e| f(e).map_err(E::into))
       .await
       .map(Option::transpose)
       .and_then(|r| r)
@@ -218,14 +223,18 @@ impl Txn {
     self._get_range(&start, &end, snapshot).await
   }
 
-  /// returns true if the key didn't exist yet and was created with the given value
+  /// returns previous value if the key didn't exist yet and was created with the given value
   /// a shame we can't do this in a single transaction: https://github.com/apple/foundationdb/wiki/Proposal:-compare_and_set-mutation
-  async fn create(&self, key: &(impl TuplePack + Debug), value: &[u8]) -> eyre::Result<bool> {
-    if self.get(key).await?.is_none() {
+  async fn create(
+    &self,
+    key: &(impl TuplePack + Debug),
+    value: &[u8],
+  ) -> eyre::Result<Option<Vec<u8>>> {
+    if let Some(v) = self.get(key).await? {
       self.set(key, value);
-      Ok(true)
+      Ok(Some(v))
     } else {
-      Ok(false)
+      Ok(None)
     }
   }
 
@@ -336,7 +345,7 @@ impl Txn {
   }
 
   pub async fn create_opaque_setup(&self, key: &[u8]) -> eyre::Result<bool> {
-    self.create(&"opaque_setup", key).await
+    Ok(self.create(&"opaque_setup", key).await?.is_some())
   }
 
   pub async fn get_opaque_setup(&self) -> eyre::Result<Option<Vec<u8>>> {
@@ -344,7 +353,7 @@ impl Txn {
   }
 
   pub async fn create_server_secret_key(&self, key: &[u8]) -> eyre::Result<bool> {
-    self.create(&"server_secret", key).await
+    Ok(self.create(&"server_secret", key).await?.is_some())
   }
 
   pub async fn get_server_secret_key(&self) -> eyre::Result<Option<Vec<u8>>> {
@@ -352,14 +361,9 @@ impl Txn {
   }
 
   pub async fn get_counter(&self, name: &str) -> eyre::Result<Option<u64>> {
-    let value = self
-      .get(&("counter", &name))
-      .await?
-      .map(|v| v.try_into().map(u64::from_le_bytes))
-      .transpose()
-      .map_err(|_| eyre::eyre!("Invalid counter format"))?;
-
-    Ok(value)
+    self
+      .get_with_conv(&("counter", &name), u64::from_le_bytes)
+      .await
   }
 
   pub fn set_counter(&self, name: &str, value: u64) {
@@ -416,9 +420,10 @@ impl Txn {
   }
 
   pub async fn get_user_email(&self, user_id: &[u8]) -> eyre::Result<String> {
-    let value = self.get(&("user_id", user_id, "email")).await?;
-    let value = value.ok_or_else(|| eyre::eyre!("User ID not found"))?;
-    String::from_utf8(value).map_err(|_| eyre::eyre!("Invalid UTF-8"))
+    self
+      .get_with_conv_res(&("user_id", user_id, "email"), String::from_utf8)
+      .await?
+      .ok_or_eyre("user_id not found")
   }
 
   pub async fn get_user_opaque_registration(
@@ -440,9 +445,8 @@ impl Txn {
     user_id: &[u8],
   ) -> eyre::Result<Option<BytesOf<UserMasterkeySealed>>> {
     self
-      .get(&("user_id", user_id, "masterkey"))
+      .get_with_conv(&("user_id", user_id, "masterkey"), Vec::<u8>::into)
       .await
-      .map(|o| o.map(Into::into))
   }
 
   pub fn set_user_masterkey(&self, user_id: &[u8], masterkey: &[u8]) {
@@ -454,9 +458,8 @@ impl Txn {
     user_id: &[u8],
   ) -> eyre::Result<Option<BytesOf<UserSecretDataSealed>>> {
     self
-      .get(&("user_id", user_id, "secret_data"))
+      .get_with_conv(&("user_id", user_id, "secret_data"), Vec::<u8>::into)
       .await
-      .map(|o| o.map(Into::into))
   }
 
   pub fn set_user_secret_data(&self, user_id: &[u8], secret_data: &BytesOf<UserSecretDataSealed>) {
@@ -465,23 +468,12 @@ impl Txn {
 
   pub async fn get_user_geolocalisation(&self, user_id: &[u8]) -> eyre::Result<Option<(f64, f64)>> {
     let lat = self
-      .get(&("user_id", user_id, "geoloc_lat"))
-      .await?
-      .map(|v| {
-        v.try_into()
-          .map_err(|_| eyre::eyre!("Invalid latitude format"))
-          .map(f64::from_be_bytes)
-      })
-      .transpose()?;
+      .get_with_conv(&("user_id", user_id, "geoloc_lat"), f64::from_be_bytes)
+      .await?;
     let lng = self
-      .get(&("user_id", user_id, "geoloc_lng"))
-      .await?
-      .map(|v| {
-        v.try_into()
-          .map_err(|_| eyre::eyre!("Invalid longitude format"))
-          .map(f64::from_be_bytes)
-      })
-      .transpose()?;
+      .get_with_conv(&("user_id", user_id, "geoloc_lng"), f64::from_be_bytes)
+      .await?;
+
     Ok(lat.zip(lng))
   }
 
@@ -521,15 +513,9 @@ impl Txn {
   }
 
   pub async fn get_user_birth_year(&self, user_id: &[u8]) -> eyre::Result<Option<u16>> {
-    let value = self.get(&("user_id", user_id, "birth_year")).await?;
-    let value: Option<_> = value
-      .map(|v| {
-        v.try_into()
-          .map_err(|_| eyre::eyre!("Invalid birth year format"))
-          .map(u16::from_be_bytes)
-      })
-      .transpose()?;
-    Ok(value)
+    self
+      .get_with_conv(&("user_id", user_id, "birth_year"), u16::from_be_bytes)
+      .await
   }
 
   pub async fn set_user_search_parameters(
@@ -564,26 +550,26 @@ impl Txn {
     user_id: &[u8],
   ) -> eyre::Result<UserSearchParameters> {
     let distance = self
-      .get(&("user_id", user_id, "search_distance"))
+      .get_with_conv(&("user_id", user_id, "search_distance"), f64::from_be_bytes)
       .await?
-      .ok_or_eyre(eyre::eyre!("distance not found"))?
-      .try_into()
-      .map(f64::from_be_bytes)
-      .map_err(|_| eyre::eyre!("Invalid distance format"))?;
+      .ok_or_eyre(eyre::eyre!("distance not found"))?;
+
     let birth_year_min = self
-      .get(&("user_id", user_id, "search_birth_year_min"))
+      .get_with_conv(
+        &("user_id", user_id, "search_birth_year_min"),
+        u16::from_be_bytes,
+      )
       .await?
-      .ok_or_eyre(eyre::eyre!("search_birth_year_min not found"))?
-      .try_into()
-      .map(u16::from_be_bytes)
-      .map_err(|_| eyre::eyre!("Invalid birth year format"))?;
+      .ok_or_eyre(eyre::eyre!("birth_year_min not found"))?;
+
     let birth_year_max = self
-      .get(&("user_id", user_id, "search_birth_year_max"))
+      .get_with_conv(
+        &("user_id", user_id, "search_birth_year_max"),
+        u16::from_be_bytes,
+      )
       .await?
-      .ok_or_eyre(eyre::eyre!("search_birth_year_max not found"))?
-      .try_into()
-      .map(u16::from_be_bytes)
-      .map_err(|_| eyre::eyre!("Invalid birth year format"))?;
+      .ok_or_eyre(eyre::eyre!("birth_year_max not found"))?;
+
     Ok(UserSearchParameters {
       distance,
       birth_year_min,
@@ -599,17 +585,12 @@ impl Txn {
   }
 
   pub async fn get_user_search_batch_counter(&self, user_id: &[u8]) -> eyre::Result<Option<u64>> {
-    let value = self
-      .get(&("user_id", user_id, "search_batch_counter"))
-      .await?;
-    let value: Option<_> = value
-      .map(|v| {
-        v.try_into()
-          .map_err(|_| eyre::eyre!("Invalid birth year format"))
-          .map(u64::from_be_bytes)
-      })
-      .transpose()?;
-    Ok(value)
+    self
+      .get_with_conv(
+        &("user_id", user_id, "search_batch_counter"),
+        u64::from_be_bytes,
+      )
+      .await
   }
 
   // indexes
