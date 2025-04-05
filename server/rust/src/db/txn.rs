@@ -13,7 +13,7 @@ use foundationdb::{directory::DirectorySubspace, tuple::TuplePack};
 use futures::TryStreamExt;
 use opaque_ke::rand::rngs::StdRng;
 use opaque_ke::rand::{Rng, SeedableRng};
-use tracing::error;
+use tracing::{error, instrument};
 
 use super::geospatial;
 
@@ -111,6 +111,43 @@ impl Txn {
     let value = value.map(|v| v.to_vec());
     tracing::trace!("Retrieved key: {:?}, value: {:?}", key, value);
     Ok(value)
+  }
+
+  async fn get_with_conv_opt<T: TryFrom<Vec<u8>>, U, F: FnOnce(T) -> Option<U>>(
+    &self,
+    key: &(impl TuplePack + Debug),
+    f: F,
+  ) -> eyre::Result<Option<U>> {
+    self.get_with_conv(key, f).await.map(Option::flatten)
+  }
+
+  async fn get_with_conv_res<T: TryFrom<Vec<u8>>, U, F: FnOnce(T) -> eyre::Result<U>>(
+    &self,
+    key: &(impl TuplePack + Debug),
+    f: F,
+  ) -> eyre::Result<Option<U>> {
+    self
+      .get_with_conv(key, f)
+      .await
+      .map(Option::transpose)
+      .and_then(|r| r)
+  }
+
+  #[instrument(skip(self, f))]
+  async fn get_with_conv<T: TryFrom<Vec<u8>>, U, F: FnOnce(T) -> U>(
+    &self,
+    key: &(impl TuplePack + Debug),
+    f: F,
+  ) -> eyre::Result<Option<U>> {
+    self
+      .get(key)
+      .await?
+      .map(|v| {
+        v.try_into()
+          .map_err(|_| eyre::eyre!("TryInto conversion failed"))
+          .map(|v| f(v))
+      })
+      .transpose()
   }
 
   async fn _get_range(
