@@ -4,14 +4,15 @@ use amadou_common_lib::{
   newtypes::bytes_of::{BytesOf, Packable},
   opaque::OpaqueConf,
   rpc::{
-    GetUserBirthYear, GetUserEmail, GetUserSearchParameters, GetUserSecretData, Greet, GreetRet,
-    LoginFinish, LoginStart, NewCredentials, NewCredentialsAction, RpcTrait, Search,
-    ServerLoginStateSealed, ServerRegistrationStateSealed, SetCredentials, SetUserBirthYear,
-    SetUserGeolocalisation, SetUserSearchParameters, SetUserSecretData, UserSecretDataSealed,
+    GetUserEmail, GetUserMatchingBatch, GetUserMatchingProfile, GetUserMatchingQuery,
+    GetUserSecretData, Greet, GreetRet, LoginFinish, LoginStart, NewCredentials,
+    NewCredentialsAction, RpcTrait, ServerLoginStateSealed, ServerRegistrationStateSealed,
+    SetCredentials, SetUserGeolocalisation, SetUserMatchingProfile, SetUserMatchingQuery,
+    SetUserSecretData, UserMatchingProfile, UserSecretDataSealed,
   },
 };
 use borsh::{BorshDeserialize, BorshSerialize};
-use color_eyre::eyre::{eyre, OptionExt};
+use color_eyre::eyre::OptionExt;
 use opaque_ke::{
   rand::{self, rngs::OsRng, Rng},
   CredentialFinalization, CredentialRequest, Identifiers, RegistrationRequest, RegistrationUpload,
@@ -35,7 +36,7 @@ struct ServerRegistrationState {
   // TODO add a timestamp to limit the lifetime
   user_id: Vec<u8>,
   email: String,
-  create_user: Option<(BytesOf<UserSecretDataSealed>, u16)>, // u16 is birth_year
+  create_user: Option<(BytesOf<UserSecretDataSealed>, UserMatchingProfile)>,
 }
 
 pub enum ServerRegistrationStatePacked {}
@@ -89,13 +90,13 @@ impl RpcImpl for NewCredentials {
           let user_id = session_token.user_id;
           (user_id, None)
         }
-        NewCredentialsAction::Create(ref user_secret_data) => {
+        NewCredentialsAction::Create(ref create_user) => {
           // TODO we should first check that the user has access to the email address
           // in order to prevent leaking if an email is registered or not
 
           // gen random user_id
           let user_id: Vec<_> = rand::thread_rng().gen::<[u8; 16]>().into(); // 128bits
-          (user_id, Some(user_secret_data.to_owned()))
+          (user_id, Some(create_user.to_owned()))
         }
       };
 
@@ -151,9 +152,9 @@ impl RpcImpl for SetCredentials {
     let opaque_registration = reg_finish.serialize().to_vec();
 
     let txn = core.db.create_txn().await?;
-    if let Some((user_secret_data, birth_year)) = create_user {
+    if let Some((user_secret_data, matching_profile)) = create_user {
       match txn
-        .create_user(&user_id, &email, &user_secret_data, birth_year)
+        .create_user(&user_id, &email, &user_secret_data, &matching_profile)
         .await?
       {
         CreateUserRet::Created => {
@@ -355,11 +356,11 @@ impl RpcImpl for SetUserSecretData {
   }
 }
 
-impl RpcImpl for SetUserBirthYear {
+impl RpcImpl for SetUserMatchingProfile {
   async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
     let Self {
       session_token,
-      birth_year,
+      matching_profile,
     } = self;
 
     let session_token: SessionToken =
@@ -367,7 +368,7 @@ impl RpcImpl for SetUserBirthYear {
 
     let txn = core.db.create_txn().await?;
     txn
-      .set_user_birth_year(&session_token.user_id, birth_year)
+      .set_user_matching_profile(&session_token.user_id, &matching_profile)
       .await?;
     txn.commit().await?;
 
@@ -375,7 +376,7 @@ impl RpcImpl for SetUserBirthYear {
   }
 }
 
-impl RpcImpl for GetUserBirthYear {
+impl RpcImpl for GetUserMatchingProfile {
   async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
     let Self { session_token } = self;
 
@@ -383,12 +384,12 @@ impl RpcImpl for GetUserBirthYear {
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
     let txn = core.db.create_txn().await?;
-    let user_data = txn
-      .get_user_birth_year(&session_token.user_id)
+    let profile = txn
+      .get_user_matching_profile(&session_token.user_id)
       .await?
-      .ok_or_else(|| eyre!("user birth year not found"))?;
+      .ok_or_eyre("user matching profile not found")?;
 
-    Ok(user_data)
+    Ok(profile)
   }
 }
 
@@ -412,11 +413,11 @@ impl RpcImpl for SetUserGeolocalisation {
   }
 }
 
-impl RpcImpl for SetUserSearchParameters {
+impl RpcImpl for SetUserMatchingQuery {
   async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
     let Self {
       session_token,
-      parameters,
+      matching_query,
     } = self;
 
     let session_token: SessionToken =
@@ -424,7 +425,7 @@ impl RpcImpl for SetUserSearchParameters {
 
     let txn = core.db.create_txn().await?;
     txn
-      .set_user_search_parameters(&session_token.user_id, parameters)
+      .set_user_matching_query(&session_token.user_id, &matching_query)
       .await?;
     txn.commit().await?;
 
@@ -432,7 +433,7 @@ impl RpcImpl for SetUserSearchParameters {
   }
 }
 
-impl RpcImpl for GetUserSearchParameters {
+impl RpcImpl for GetUserMatchingQuery {
   async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
     let Self { session_token } = self;
 
@@ -440,15 +441,16 @@ impl RpcImpl for GetUserSearchParameters {
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
     let txn = core.db.create_txn().await?;
-    let user_data = txn
-      .get_user_search_parameters(&session_token.user_id)
-      .await?;
+    let matching_query = txn
+      .get_user_matching_query(&session_token.user_id)
+      .await?
+      .ok_or_eyre("user matching query not found")?;
 
-    Ok(user_data)
+    Ok(matching_query)
   }
 }
 
-impl RpcImpl for Search {
+impl RpcImpl for GetUserMatchingBatch {
   async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
     let Self {
       session_token,
@@ -465,9 +467,10 @@ impl RpcImpl for Search {
       .await?
       .ok_or_eyre("user geolocalisation not found")?;
 
-    let parameters = txn
-      .get_user_search_parameters(&session_token.user_id)
-      .await?;
+    let matching_query = txn
+      .get_user_matching_query(&session_token.user_id)
+      .await?
+      .ok_or_eyre("user matching query not found")?;
 
     let mut batch_counter = txn
       .get_user_search_batch_counter(&session_token.user_id)
@@ -480,7 +483,7 @@ impl RpcImpl for Search {
     }
 
     let user_ids = txn
-      .query_idx_search(geolocalisation, parameters, batch_counter)
+      .query_idx_search(geolocalisation, matching_query, batch_counter)
       .await?;
 
     if new_batch {

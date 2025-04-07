@@ -115,11 +115,11 @@ impl Core {
       RpcEnum::GetUserSecretData(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::SetUserSecretData(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::SetUserGeolocalisation(args) => self.call_meth_and_serialize(args).await?,
-      RpcEnum::GetUserBirthYear(args) => self.call_meth_and_serialize(args).await?,
-      RpcEnum::SetUserBirthYear(args) => self.call_meth_and_serialize(args).await?,
-      RpcEnum::GetUserSearchParameters(args) => self.call_meth_and_serialize(args).await?,
-      RpcEnum::SetUserSearchParameters(args) => self.call_meth_and_serialize(args).await?,
-      RpcEnum::Search(args) => self.call_meth_and_serialize(args).await?,
+      RpcEnum::GetUserMatchingProfile(args) => self.call_meth_and_serialize(args).await?,
+      RpcEnum::SetUserMatchingProfile(args) => self.call_meth_and_serialize(args).await?,
+      RpcEnum::GetUserMatchingQuery(args) => self.call_meth_and_serialize(args).await?,
+      RpcEnum::SetUserMatchingQuery(args) => self.call_meth_and_serialize(args).await?,
+      RpcEnum::GetUserMatchingBatch(args) => self.call_meth_and_serialize(args).await?,
     };
 
     Ok(r)

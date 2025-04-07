@@ -3,14 +3,21 @@ use std::fmt::Debug;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use amadou_common_lib::newtypes::bytes_of::BytesOf;
-use amadou_common_lib::rpc::{UserMasterkeySealed, UserSearchParameters, UserSecretDataSealed};
+use amadou_common_lib::rpc::{
+  ProfileBirthSex, ProfileGender, ProfileSexGender, QueryBirthSex, QueryGender, QuerySexGender,
+  UserMasterkeySealed, UserMatchingProfile, UserMatchingQuery, UserSecretDataSealed,
+};
+use borsh::BorshDeserialize;
 use color_eyre::eyre::{self, bail, OptionExt};
 use data_encoding::HEXUPPER;
 use foundationdb::options::{self, StreamingMode};
-use foundationdb::tuple::Element;
+use foundationdb::tuple::{Element, TupleUnpack};
 use foundationdb::RangeOption;
 use foundationdb::{directory::DirectorySubspace, tuple::TuplePack};
 use futures::TryStreamExt;
+use num_derive::{FromPrimitive, ToPrimitive};
+use num_traits::FromPrimitive;
+use num_traits::ToPrimitive;
 use opaque_ke::rand::rngs::StdRng;
 use opaque_ke::rand::{Rng, SeedableRng};
 use tracing::{error, instrument};
@@ -225,16 +232,12 @@ impl Txn {
 
   /// returns previous value if the key didn't exist yet and was created with the given value
   /// a shame we can't do this in a single transaction: https://github.com/apple/foundationdb/wiki/Proposal:-compare_and_set-mutation
-  async fn create(
-    &self,
-    key: &(impl TuplePack + Debug),
-    value: &[u8],
-  ) -> eyre::Result<Option<Vec<u8>>> {
-    if let Some(v) = self.get(key).await? {
+  async fn create(&self, key: &(impl TuplePack + Debug), value: &[u8]) -> eyre::Result<bool> {
+    if self.get(key).await?.is_none() {
       self.set(key, value);
-      Ok(Some(v))
+      Ok(true)
     } else {
-      Ok(None)
+      Ok(false)
     }
   }
 
@@ -345,7 +348,7 @@ impl Txn {
   }
 
   pub async fn create_opaque_setup(&self, key: &[u8]) -> eyre::Result<bool> {
-    Ok(self.create(&"opaque_setup", key).await?.is_some())
+    self.create(&"opaque_setup", key).await
   }
 
   pub async fn get_opaque_setup(&self) -> eyre::Result<Option<Vec<u8>>> {
@@ -353,7 +356,7 @@ impl Txn {
   }
 
   pub async fn create_server_secret_key(&self, key: &[u8]) -> eyre::Result<bool> {
-    Ok(self.create(&"server_secret", key).await?.is_some())
+    self.create(&"server_secret", key).await
   }
 
   pub async fn get_server_secret_key(&self) -> eyre::Result<Option<Vec<u8>>> {
@@ -375,7 +378,7 @@ impl Txn {
     user_id: &[u8],
     email: &str,
     secret_data: &BytesOf<UserSecretDataSealed>,
-    birth_year: u16,
+    matching_profile: &UserMatchingProfile,
   ) -> eyre::Result<CreateUserRet> {
     if self.get(&("idx_email", email, "user_id")).await?.is_some() {
       return Ok(CreateUserRet::EMailAlreadyRegistered);
@@ -390,7 +393,9 @@ impl Txn {
 
     self.set(&("user_id", user_id, "email"), email.as_bytes());
     self.set_user_secret_data(user_id, secret_data);
-    self.set_user_birth_year(user_id, birth_year).await?;
+    self
+      .set_user_matching_profile(user_id, matching_profile)
+      .await?;
 
     // self.update_idx_search_after(before_search).await?;
     self.update_idx_email_after(before_email).await?;
@@ -501,80 +506,130 @@ impl Txn {
     Ok(())
   }
 
-  pub async fn set_user_birth_year(&self, user_id: &[u8], birth_year: u16) -> eyre::Result<()> {
-    let before = self.update_idx_search_before(user_id).await?;
+  pub async fn set_user_matching_profile(
+    &self,
+    user_id: &[u8],
+    profile: &UserMatchingProfile,
+  ) -> eyre::Result<()> {
+    let UserMatchingProfile {
+      birth_year,
+      sex_gender,
+    } = profile;
+
     self.set(
-      &("user_id", user_id, "birth_year"),
+      &("user_id", user_id, "matching_profile_birth_year"),
       &birth_year.to_be_bytes(),
     );
-    self.update_idx_search_after(before).await?;
+    self.set(
+      &("user_id", user_id, "matching_profile_sex_gender"),
+      &borsh::to_vec(sex_gender)?,
+    );
 
     Ok(())
   }
 
-  pub async fn get_user_birth_year(&self, user_id: &[u8]) -> eyre::Result<Option<u16>> {
-    self
-      .get_with_conv(&("user_id", user_id, "birth_year"), u16::from_be_bytes)
-      .await
-  }
-
-  pub async fn set_user_search_parameters(
+  pub async fn get_user_matching_profile(
     &self,
     user_id: &[u8],
-    parameters: UserSearchParameters,
+  ) -> eyre::Result<Option<UserMatchingProfile>> {
+    let birth_year = self
+      .get_with_conv(
+        &("user_id", user_id, "matching_profile_birth_year"),
+        u16::from_be_bytes,
+      )
+      .await?;
+
+    let sex_gender = self
+      .get_with_conv_res(
+        &("user_id", user_id, "matching_profile_sex_gender"),
+        |v: Vec<_>| ProfileSexGender::try_from_slice(&v),
+      )
+      .await?;
+
+    Ok(birth_year.and_then(|birth_year| {
+      sex_gender.map(|sex_gender| UserMatchingProfile {
+        birth_year,
+        sex_gender,
+      })
+    }))
+  }
+
+  pub async fn set_user_matching_query(
+    &self,
+    user_id: &[u8],
+    query: &UserMatchingQuery,
   ) -> eyre::Result<()> {
-    let UserSearchParameters {
+    let UserMatchingQuery {
       distance,
       birth_year_min,
       birth_year_max,
-    } = parameters;
+      sex_gender,
+    } = query;
 
     self.set(
-      &("user_id", user_id, "search_distance"),
+      &("user_id", user_id, "matching_query_distance"),
       &distance.to_be_bytes(),
     );
     self.set(
-      &("user_id", user_id, "search_birth_year_min"),
+      &("user_id", user_id, "matching_query_birth_year_min"),
       &birth_year_min.to_be_bytes(),
     );
     self.set(
-      &("user_id", user_id, "search_birth_year_max"),
+      &("user_id", user_id, "matching_query_birth_year_max"),
       &birth_year_max.to_be_bytes(),
+    );
+    self.set(
+      &("user_id", user_id, "matching_query_sex_gender"),
+      &borsh::to_vec(&sex_gender)?,
     );
 
     Ok(())
   }
 
-  pub async fn get_user_search_parameters(
+  pub async fn get_user_matching_query(
     &self,
     user_id: &[u8],
-  ) -> eyre::Result<UserSearchParameters> {
+  ) -> eyre::Result<Option<UserMatchingQuery>> {
     let distance = self
-      .get_with_conv(&("user_id", user_id, "search_distance"), f64::from_be_bytes)
-      .await?
-      .ok_or_eyre(eyre::eyre!("distance not found"))?;
+      .get_with_conv(
+        &("user_id", user_id, "matching_query_distance"),
+        f64::from_be_bytes,
+      )
+      .await?;
 
     let birth_year_min = self
       .get_with_conv(
-        &("user_id", user_id, "search_birth_year_min"),
+        &("user_id", user_id, "matching_query_birth_year_min"),
         u16::from_be_bytes,
       )
-      .await?
-      .ok_or_eyre(eyre::eyre!("birth_year_min not found"))?;
+      .await?;
 
     let birth_year_max = self
       .get_with_conv(
-        &("user_id", user_id, "search_birth_year_max"),
+        &("user_id", user_id, "matching_query_birth_year_max"),
         u16::from_be_bytes,
       )
-      .await?
-      .ok_or_eyre(eyre::eyre!("birth_year_max not found"))?;
+      .await?;
 
-    Ok(UserSearchParameters {
-      distance,
-      birth_year_min,
-      birth_year_max,
-    })
+    let sex_gender = self
+      .get_with_conv_res(
+        &("user_id", user_id, "matching_query_sex_gender"),
+        |v: Vec<u8>| QuerySexGender::try_from_slice(&v),
+      )
+      .await?;
+
+    Ok(distance.and_then(|distance| {
+      birth_year_min.and_then(|birth_year_min| {
+        birth_year_max.and_then(|birth_year_max| {
+          sex_gender.map(|sex_gender| UserMatchingQuery {
+            distance,
+            birth_year_min,
+            birth_year_max,
+            sex_gender,
+          })
+        })
+      })
+    }))
   }
 
   pub fn set_user_search_batch_counter(&self, user_id: &[u8], value: u64) {
@@ -598,28 +653,46 @@ impl Txn {
   async fn update_idx_search_before(&self, user_id: &[u8]) -> eyre::Result<UpdateIdxSearchState> {
     Ok(UpdateIdxSearchState {
       user_id: user_id.to_owned(),
-      birth_year: self.get_user_birth_year(user_id).await?,
       geolocalisation: self.get_user_geolocalisation(user_id).await?,
+      matching_profile: self.get_user_matching_profile(user_id).await?,
     })
   }
 
   async fn update_idx_search_after(&self, before: UpdateIdxSearchState) -> eyre::Result<()> {
     let UpdateIdxSearchState {
       user_id,
-      birth_year,
       geolocalisation,
+      matching_profile,
     } = before;
-    if let (Some(birth_year), Some((lat, lng))) = (birth_year, geolocalisation) {
+    if let (Some((lat, lng)), Some(matching_profile)) = (geolocalisation, matching_profile) {
       let geo = geospatial::coords_to_h3prefix(lat, lng)?;
-      self.delete(&("idx_search", birth_year, geo.as_slice(), &user_id));
+      let idx_sex_gender = IdxSexGender::from(matching_profile.sex_gender);
+      self.delete(&(
+        "idx_search",
+        idx_sex_gender,
+        geo.as_slice(),
+        matching_profile.birth_year,
+        &user_id,
+      ));
     }
 
-    let birth_year = self.get_user_birth_year(&user_id).await?;
+    let matching_profile = self.get_user_matching_profile(&user_id).await?;
     let geolocalisation = self.get_user_geolocalisation(&user_id).await?;
 
-    if let (Some(birth_year), Some((lat, lng))) = (birth_year, geolocalisation) {
+    if let (Some((lat, lng)), Some(matching_profile)) = (geolocalisation, matching_profile) {
       let geo = geospatial::coords_to_h3prefix(lat, lng)?;
-      self.set(&("idx_search", birth_year, geo.as_slice(), &user_id), b"");
+      let idx_sex_gender = IdxSexGender::from(matching_profile.sex_gender);
+
+      self.set(
+        &(
+          "idx_search",
+          idx_sex_gender,
+          geo.as_slice(),
+          matching_profile.birth_year,
+          &user_id,
+        ),
+        b"", // TODO add sex & gender details and preferences
+      );
     }
 
     Ok(())
@@ -628,39 +701,49 @@ impl Txn {
   pub async fn query_idx_search(
     &self,
     geolocalisation: (f64, f64),
-    parameters: UserSearchParameters,
+    matching_query: UserMatchingQuery,
     batch_counter: u64,
   ) -> eyre::Result<Vec<Vec<u8>>> {
     let (lat, lng) = geolocalisation;
-    let UserSearchParameters {
+    let UserMatchingQuery {
       distance,
       birth_year_min,
       birth_year_max,
-    } = parameters;
+      sex_gender,
+    } = matching_query;
 
-    let mut ranges = geospatial::distance_search_to_geo_prefixes(lat, lng, distance)?
-      .flat_map(move |geoprefix| {
-        (birth_year_min..=birth_year_max).map(move |birth_year| (birth_year, geoprefix.clone()))
-      })
-      .collect::<Vec<_>>();
+    // construct all the ranges/batch in the index that contain some part of the query's result
+    let mut ranges = Vec::new();
+    for idx_sex_gender in IdxSexGender::iter_from_sex_gender_prefs(sex_gender) {
+      for geoprefix in geospatial::distance_search_to_geo_prefixes(lat, lng, distance)? {
+        for birth_year in birth_year_min..=birth_year_max {
+          ranges.push((idx_sex_gender.clone(), geoprefix.clone(), birth_year));
+        }
+      }
+    }
 
+    // deterministically shuffle (=pseudorandomly sort) the ranges/batches
     let mut rng = StdRng::seed_from_u64(0);
-
     for i in (1..ranges.len()).rev() {
       let j = rng.gen_range(0..=i);
       ranges.swap(i, j);
     }
 
-    let (birth_year, geoprefix) = ranges[(batch_counter % ranges.len() as u64) as usize].clone();
+    // select one range/batch using the user's batch counter
+    let (idx_sex_gender, geoprefix, birth_year) =
+      ranges[(batch_counter % ranges.len() as u64) as usize].clone();
 
     let mut user_ids = Vec::new();
     let kvs = self
-      .get_starts_with(&("idx_search", birth_year, geoprefix), true)
+      .get_starts_with(&("idx_search", idx_sex_gender, geoprefix, birth_year), true)
       .await?;
     for (key, _) in kvs {
-      let (_, _, _, user_id): (String, u16, Vec<u8>, Vec<u8>) = self.dss.unpack(&key)?;
+      let (_, _, _, _, user_id): (String, IdxSexGender, Vec<u8>, u16, Vec<u8>) =
+        self.dss.unpack(&key)?;
       user_ids.push(user_id);
     }
+
+    // TODO post filter
 
     Ok(user_ids)
   }
@@ -692,6 +775,103 @@ struct UpdateIdxEmailState {
 #[derive(Debug)]
 struct UpdateIdxSearchState {
   user_id: Vec<u8>,
-  birth_year: Option<u16>,
   geolocalisation: Option<(f64, f64)>,
+  matching_profile: Option<UserMatchingProfile>,
+}
+
+#[derive(FromPrimitive, ToPrimitive, Debug, Clone)]
+enum IdxSexGender {
+  CisFemale = 0,
+  CisMale = 1,
+  Other = 2,
+}
+
+impl From<ProfileSexGender> for IdxSexGender {
+  fn from(value: ProfileSexGender) -> Self {
+    match value {
+      ProfileSexGender {
+        birth_sex: ProfileBirthSex::Female,
+        gender: ProfileGender::Female,
+      } => Self::CisFemale,
+      ProfileSexGender {
+        birth_sex: ProfileBirthSex::Male,
+        gender: ProfileGender::Male,
+      } => Self::CisMale,
+      _ => Self::Other,
+    }
+  }
+}
+
+impl IdxSexGender {
+  fn iter_from_sex_gender_prefs(prefs: QuerySexGender) -> impl Iterator<Item = Self> {
+    vec![
+      (
+        IdxSexGender::CisFemale,
+        matches!(
+          prefs,
+          QuerySexGender {
+            birth_sex: QueryBirthSex { female: true, .. },
+            gender: QueryGender { female: true, .. },
+          }
+        ),
+      ),
+      (
+        IdxSexGender::CisMale,
+        matches!(
+          prefs,
+          QuerySexGender {
+            birth_sex: QueryBirthSex { male: true, .. },
+            gender: QueryGender { male: true, .. },
+          },
+        ),
+      ),
+      (
+        IdxSexGender::Other, // Trans + Other / Unspecified
+        matches!(
+          prefs,
+          QuerySexGender {
+            birth_sex: QueryBirthSex { female: true, .. },
+            gender: QueryGender { male: true, .. },
+          } | QuerySexGender {
+            birth_sex: QueryBirthSex { male: true, .. },
+            gender: QueryGender { female: true, .. },
+          } | QuerySexGender {
+            birth_sex: QueryBirthSex {
+              other_or_unspecified: true,
+              ..
+            },
+            ..
+          } | QuerySexGender {
+            gender: QueryGender {
+              other_or_unspecified: true,
+              ..
+            },
+            ..
+          },
+        ),
+      ),
+    ]
+    .into_iter()
+    .filter_map(|(c, b)| b.then_some(c))
+  }
+}
+
+impl TuplePack for IdxSexGender {
+  fn pack<W: std::io::Write>(
+    &self,
+    w: &mut W,
+    tuple_depth: foundationdb::tuple::TupleDepth,
+  ) -> std::io::Result<foundationdb::tuple::VersionstampOffset> {
+    TuplePack::pack(&self.to_u16(), w, tuple_depth)
+  }
+}
+
+impl<'de> TupleUnpack<'de> for IdxSexGender {
+  fn unpack(
+    input: &'de [u8],
+    tuple_depth: foundationdb::tuple::TupleDepth,
+  ) -> foundationdb::tuple::PackResult<(&'de [u8], Self)> {
+    TupleUnpack::unpack(input, tuple_depth)
+      .map(|(s, u)| (s, Self::from_u16(u).expect("no overflow")))
+  }
 }
