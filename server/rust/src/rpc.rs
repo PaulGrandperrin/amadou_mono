@@ -467,6 +467,11 @@ impl RpcImpl for GetUserMatchingBatch {
       .await?
       .ok_or_eyre("user geolocalisation not found")?;
 
+    let matching_profile = txn
+      .get_user_matching_profile(&session_token.user_id)
+      .await?
+      .ok_or_eyre("user matching profile not found")?;
+
     let matching_query = txn
       .get_user_matching_query(&session_token.user_id)
       .await?
@@ -483,7 +488,12 @@ impl RpcImpl for GetUserMatchingBatch {
     }
 
     let user_ids = txn
-      .query_idx_search(geolocalisation, matching_query, batch_counter)
+      .query_idx_search(
+        geolocalisation,
+        matching_profile,
+        matching_query,
+        batch_counter,
+      )
       .await?;
 
     if new_batch {

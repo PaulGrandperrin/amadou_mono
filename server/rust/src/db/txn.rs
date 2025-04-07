@@ -268,16 +268,16 @@ impl Txn {
     let split_line = line.split_ascii_whitespace().collect::<Vec<_>>();
     let res = match split_line.as_slice() {
       ["idx_email", email] => self.get_starts_with(&("idx_email", email), true).await?,
-      ["idx_search", date] => {
+      ["idx_matching", date] => {
         self
-          .get_starts_with(&("idx_search", date.parse::<u16>()?), true)
+          .get_starts_with(&("idx_matching", date.parse::<u16>()?), true)
           .await?
       }
-      ["idx_search", date, geo] => {
+      ["idx_matching", date, geo] => {
         self
           .get_starts_with(
             &(
-              "idx_search",
+              "idx_matching",
               date.parse::<u16>()?,
               HEXUPPER.decode(geo[2..].as_bytes())?,
             ),
@@ -285,11 +285,11 @@ impl Txn {
           )
           .await?
       }
-      ["idx_search", date, geo, user_id] => {
+      ["idx_matching", date, geo, user_id] => {
         self
           .get_starts_with(
             &(
-              "idx_search",
+              "idx_matching",
               date.parse::<u16>()?,
               HEXUPPER.decode(geo[2..].as_bytes())?,
               HEXUPPER.decode(user_id[2..].as_bytes())?,
@@ -487,7 +487,7 @@ impl Txn {
     user_id: &[u8],
     geolocalisation: &Option<(f64, f64)>,
   ) -> eyre::Result<()> {
-    let before = self.update_idx_search_before(user_id).await?;
+    let before = self.update_idx_matching_before(user_id).await?;
     if let Some(geolocalisation) = geolocalisation {
       self.set(
         &("user_id", user_id, "geoloc_lat"),
@@ -501,7 +501,7 @@ impl Txn {
       self.delete(&("user_id", user_id, "geoloc_lat"));
       self.delete(&("user_id", user_id, "geoloc_lng"));
     }
-    self.update_idx_search_after(before).await?;
+    self.update_idx_matching_after(before).await?;
 
     Ok(())
   }
@@ -649,26 +649,34 @@ impl Txn {
   }
 
   // indexes
+  // TODO
+  // - add data in value for post-filtering
+  // - replace birth_year by distance in index
 
-  async fn update_idx_search_before(&self, user_id: &[u8]) -> eyre::Result<UpdateIdxSearchState> {
+  async fn update_idx_matching_before(&self, user_id: &[u8]) -> eyre::Result<UpdateIdxSearchState> {
     Ok(UpdateIdxSearchState {
       user_id: user_id.to_owned(),
       geolocalisation: self.get_user_geolocalisation(user_id).await?,
       matching_profile: self.get_user_matching_profile(user_id).await?,
+      matching_query: self.get_user_matching_query(user_id).await?,
     })
   }
 
-  async fn update_idx_search_after(&self, before: UpdateIdxSearchState) -> eyre::Result<()> {
+  async fn update_idx_matching_after(&self, before: UpdateIdxSearchState) -> eyre::Result<()> {
     let UpdateIdxSearchState {
       user_id,
       geolocalisation,
       matching_profile,
+      matching_query,
     } = before;
-    if let (Some((lat, lng)), Some(matching_profile)) = (geolocalisation, matching_profile) {
+    if let (Some((lat, lng)), Some(matching_profile), Some(matching_query)) =
+      (geolocalisation, matching_profile, matching_query)
+    {
       let geo = geospatial::coords_to_h3prefix(lat, lng)?;
-      let idx_sex_gender = IdxSexGender::from(matching_profile.sex_gender);
+      let idx_sex_gender =
+        IdxSexGender::from(&(matching_profile.sex_gender, matching_query.sex_gender));
       self.delete(&(
-        "idx_search",
+        "idx_matching",
         idx_sex_gender,
         geo.as_slice(),
         matching_profile.birth_year,
@@ -677,15 +685,19 @@ impl Txn {
     }
 
     let matching_profile = self.get_user_matching_profile(&user_id).await?;
+    let matching_query = self.get_user_matching_query(&user_id).await?;
     let geolocalisation = self.get_user_geolocalisation(&user_id).await?;
 
-    if let (Some((lat, lng)), Some(matching_profile)) = (geolocalisation, matching_profile) {
+    if let (Some((lat, lng)), Some(matching_profile), Some(matching_query)) =
+      (geolocalisation, matching_profile, matching_query)
+    {
       let geo = geospatial::coords_to_h3prefix(lat, lng)?;
-      let idx_sex_gender = IdxSexGender::from(matching_profile.sex_gender);
+      let idx_sex_gender =
+        IdxSexGender::from(&(matching_profile.sex_gender, matching_query.sex_gender));
 
       self.set(
         &(
-          "idx_search",
+          "idx_matching",
           idx_sex_gender,
           geo.as_slice(),
           matching_profile.birth_year,
@@ -701,20 +713,29 @@ impl Txn {
   pub async fn query_idx_search(
     &self,
     geolocalisation: (f64, f64),
+    matching_profile: UserMatchingProfile,
     matching_query: UserMatchingQuery,
     batch_counter: u64,
   ) -> eyre::Result<Vec<Vec<u8>>> {
     let (lat, lng) = geolocalisation;
+
+    let UserMatchingProfile {
+      birth_year,
+      sex_gender: profile_sex_gender,
+    } = matching_profile;
+
     let UserMatchingQuery {
       distance,
       birth_year_min,
       birth_year_max,
-      sex_gender,
+      sex_gender: query_sex_gender,
     } = matching_query;
 
     // construct all the ranges/batch in the index that contain some part of the query's result
     let mut ranges = Vec::new();
-    for idx_sex_gender in IdxSexGender::iter_from_sex_gender_prefs(sex_gender) {
+    for idx_sex_gender in
+      IdxSexGender::iter_from_sex_gender_prefs(&profile_sex_gender, &query_sex_gender)
+    {
       for geoprefix in geospatial::distance_search_to_geo_prefixes(lat, lng, distance)? {
         for birth_year in birth_year_min..=birth_year_max {
           ranges.push((idx_sex_gender.clone(), geoprefix.clone(), birth_year));
@@ -735,7 +756,10 @@ impl Txn {
 
     let mut user_ids = Vec::new();
     let kvs = self
-      .get_starts_with(&("idx_search", idx_sex_gender, geoprefix, birth_year), true)
+      .get_starts_with(
+        &("idx_matching", idx_sex_gender, geoprefix, birth_year),
+        true,
+      )
       .await?;
     for (key, _) in kvs {
       let (_, _, _, _, user_id): (String, IdxSexGender, Vec<u8>, u16, Vec<u8>) =
@@ -777,77 +801,162 @@ struct UpdateIdxSearchState {
   user_id: Vec<u8>,
   geolocalisation: Option<(f64, f64)>,
   matching_profile: Option<UserMatchingProfile>,
+  matching_query: Option<UserMatchingQuery>,
 }
 
 #[derive(FromPrimitive, ToPrimitive, Debug, Clone)]
 enum IdxSexGender {
-  CisFemale = 0,
-  CisMale = 1,
+  CisFemaleHetCis = 0, // cisgender female exclusively interested in cisgender males
+  CisMaleHetCis = 1,   // cisgender male exclusively interested in cisgender females
   Other = 2,
 }
 
-impl From<ProfileSexGender> for IdxSexGender {
-  fn from(value: ProfileSexGender) -> Self {
+impl From<&(ProfileSexGender, QuerySexGender)> for IdxSexGender {
+  fn from(value: &(ProfileSexGender, QuerySexGender)) -> Self {
     match value {
-      ProfileSexGender {
-        birth_sex: ProfileBirthSex::Female,
-        gender: ProfileGender::Female,
-      } => Self::CisFemale,
-      ProfileSexGender {
-        birth_sex: ProfileBirthSex::Male,
-        gender: ProfileGender::Male,
-      } => Self::CisMale,
+      (
+        ProfileSexGender {
+          birth_sex: ProfileBirthSex::Female,
+          gender: ProfileGender::Female,
+        },
+        QuerySexGender {
+          birth_sex:
+            QueryBirthSex {
+              female: false,
+              male: true,
+              other_or_unspecified: false,
+            },
+          gender:
+            QueryGender {
+              female: false,
+              male: true,
+              other_or_unspecified: false,
+            },
+        },
+      ) => Self::CisFemaleHetCis,
+      (
+        ProfileSexGender {
+          birth_sex: ProfileBirthSex::Male,
+          gender: ProfileGender::Male,
+        },
+        QuerySexGender {
+          birth_sex:
+            QueryBirthSex {
+              female: true,
+              male: false,
+              other_or_unspecified: false,
+            },
+          gender:
+            QueryGender {
+              female: true,
+              male: false,
+              other_or_unspecified: false,
+            },
+        },
+      ) => Self::CisMaleHetCis,
       _ => Self::Other,
     }
   }
 }
 
 impl IdxSexGender {
-  fn iter_from_sex_gender_prefs(prefs: QuerySexGender) -> impl Iterator<Item = Self> {
+  fn iter_from_sex_gender_prefs(
+    profile: &ProfileSexGender,
+    query: &QuerySexGender,
+  ) -> impl Iterator<Item = Self> {
     vec![
       (
-        IdxSexGender::CisFemale,
+        IdxSexGender::CisFemaleHetCis,
         matches!(
-          prefs,
-          QuerySexGender {
-            birth_sex: QueryBirthSex { female: true, .. },
-            gender: QueryGender { female: true, .. },
-          }
+          (profile, query),
+          (
+            ProfileSexGender {
+              birth_sex: ProfileBirthSex::Male,
+              gender: ProfileGender::Male,
+            },
+            QuerySexGender {
+              birth_sex: QueryBirthSex { female: true, .. },
+              gender: QueryGender { female: true, .. },
+            }
+          )
         ),
       ),
       (
-        IdxSexGender::CisMale,
+        IdxSexGender::CisMaleHetCis,
         matches!(
-          prefs,
-          QuerySexGender {
-            birth_sex: QueryBirthSex { male: true, .. },
-            gender: QueryGender { male: true, .. },
-          },
+          (profile, query),
+          (
+            ProfileSexGender {
+              birth_sex: ProfileBirthSex::Female,
+              gender: ProfileGender::Female,
+            },
+            QuerySexGender {
+              birth_sex: QueryBirthSex { male: true, .. },
+              gender: QueryGender { male: true, .. },
+            }
+          )
         ),
       ),
       (
-        IdxSexGender::Other, // Trans + Other / Unspecified
+        IdxSexGender::Other,
         matches!(
-          prefs,
-          QuerySexGender {
-            birth_sex: QueryBirthSex { female: true, .. },
-            gender: QueryGender { male: true, .. },
-          } | QuerySexGender {
-            birth_sex: QueryBirthSex { male: true, .. },
-            gender: QueryGender { female: true, .. },
-          } | QuerySexGender {
-            birth_sex: QueryBirthSex {
-              other_or_unspecified: true,
-              ..
+          (profile, query),
+          (
+            // is transfemale
+            ProfileSexGender {
+              birth_sex: ProfileBirthSex::Male,
+              gender: ProfileGender::Female,
+            } | // or transmale
+            ProfileSexGender {
+              birth_sex: ProfileBirthSex::Female,
+              gender: ProfileGender::Male,
+            } | // or other birth sex
+            ProfileSexGender {
+              birth_sex: ProfileBirthSex::OtherOrUnspecified,
+              gender: _,
+            } | // or other genre
+            ProfileSexGender {
+              birth_sex: _,
+              gender: ProfileGender::OtherOrUnspecified,
             },
-            ..
-          } | QuerySexGender {
-            gender: QueryGender {
-              other_or_unspecified: true,
-              ..
+            _
+          ) | // or is cis female but is interested at least one category of non-cis men
+          (
+            ProfileSexGender {
+              birth_sex: ProfileBirthSex::Female,
+              gender: ProfileGender::Female,
             },
-            ..
-          },
+            QuerySexGender {
+              birth_sex:
+                QueryBirthSex { female: true, .. }
+              | QueryBirthSex { other_or_unspecified: true, .. },
+              ..
+            } |
+            QuerySexGender {
+              gender:
+                QueryGender { female: true, .. }
+              | QueryGender { other_or_unspecified: true, .. },
+              ..
+            }
+          ) | // or is cis male but is interested at least one category of non-cis women
+          (
+            ProfileSexGender {
+              birth_sex: ProfileBirthSex::Male,
+              gender: ProfileGender::Male,
+            },
+            QuerySexGender {
+              birth_sex:
+                QueryBirthSex { male: true, .. }
+              | QueryBirthSex { other_or_unspecified: true, .. },
+              ..
+            } |
+            QuerySexGender {
+              gender:
+                QueryGender { male: true, .. }
+              | QueryGender { other_or_unspecified: true, .. },
+              ..
+            }
+          )
         ),
       ),
     ]
