@@ -1,4 +1,5 @@
 use borsh::{BorshDeserialize, BorshSerialize};
+use color_eyre::eyre::{self, bail};
 use nestify::nest;
 use std::error::Error as StdError;
 use std::fmt::{Debug, Display};
@@ -41,7 +42,7 @@ nest! {
         pub opq_msg: BytesOf<OpqMsgRegStart>,
         pub email: String,
         pub action: pub enum NewCredentialsAction {
-          Create((BytesOf<UserSecretDataSealed>, u16)), // birth_year
+          Create((BytesOf<UserSecretDataSealed>, UserMatchingProfile)),
           Update(BytesOf<SessionTokenSealed>),
         },
       }),
@@ -68,56 +69,157 @@ nest! {
         pub session_token: BytesOf<SessionTokenSealed>,
         pub user_secret_data: BytesOf<UserSecretDataSealed>
       }),
-      GetUserBirthYear(pub struct GetUserBirthYear {
+      GetUserMatchingProfile(pub struct GetUserMatchingProfile {
         pub session_token: BytesOf<SessionTokenSealed>,
       }),
-      SetUserBirthYear(pub struct SetUserBirthYear {
+      SetUserMatchingProfile(pub struct SetUserMatchingProfile {
         pub session_token: BytesOf<SessionTokenSealed>,
-        pub birth_year: u16,
+        pub matching_profile: pub struct UserMatchingProfile {
+          pub birth_year: u16,
+          pub sex_gender: ProfileSexGender,
+        },
       }),
-      // No need for GetGeolocalisation and prevents dislosing it if one's account is taken over
+      // No need for GetGeolocalisation and prevents disclosing it if one's account is taken over
       SetUserGeolocalisation(pub struct SetUserGeolocalisation {
         pub session_token: BytesOf<SessionTokenSealed>,
         pub geolocalisation: Option<(f64, f64)>,
       }),
-      GetUserSearchParameters(pub struct GetUserSearchParameters {
+      GetUserMatchingQuery(pub struct GetUserMatchingQuery {
         pub session_token: BytesOf<SessionTokenSealed>,
       }),
-      SetUserSearchParameters(pub struct SetUserSearchParameters {
+      SetUserMatchingQuery(pub struct SetUserMatchingQuery {
         pub session_token: BytesOf<SessionTokenSealed>,
-        pub parameters: pub struct UserSearchParameters {
+        pub matching_query: pub struct UserMatchingQuery {
           /// in meters
           pub distance: f64,
           /// inclusive
           pub birth_year_min: u16,
           /// inclusive
           pub birth_year_max: u16,
+
+          pub sex_gender: QuerySexGender,
         },
       }),
-      Search(pub struct Search {
+      GetUserMatchingBatch(pub struct GetUserMatchingBatch {
         pub session_token: BytesOf<SessionTokenSealed>,
         pub new_batch: bool,
       }),
     },
     pub client_version: String, // TODO split into platform, api support and build
-    pub lang: String, // used for RpcError.message localization
+    /// used for RpcError.message localization
+    pub lang: String,
   }
 }
 
-#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
-pub enum BirthAssignedSex {
-  // Biological intersex people are assigned one of the two
-  Female,
-  Male,
-  Unspecified,
+nest! {
+  #[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]*
+  pub struct ProfileSexGender {
+    pub birth_sex:
+      #[borsh(use_discriminant = true)]
+      pub enum ProfileBirthSex {
+        Female = 0,
+        Male = 1,
+        OtherOrUnspecified = 2,
+      },
+    pub gender:
+      #[borsh(use_discriminant = true)]
+      pub enum ProfileGender {
+        Female = 0,
+        Male = 1,
+        OtherOrUnspecified = 2,
+      },
+  }
 }
 
-#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
-pub enum Gender {
-  Female,
-  Male,
-  Other, // very small population, no need for more details, at least for indexing purposes
-  Unspecified,
+impl TryFrom<&str> for ProfileSexGender {
+  type Error = eyre::Report;
+
+  fn try_from(value: &str) -> Result<Self, Self::Error> {
+    Ok(match value {
+      "FF" => Self {
+        birth_sex: ProfileBirthSex::Female,
+        gender: ProfileGender::Female,
+      },
+      "FM" => Self {
+        birth_sex: ProfileBirthSex::Female,
+        gender: ProfileGender::Male,
+      },
+      "FO" => Self {
+        birth_sex: ProfileBirthSex::Female,
+        gender: ProfileGender::OtherOrUnspecified,
+      },
+      "MF" => Self {
+        birth_sex: ProfileBirthSex::Male,
+        gender: ProfileGender::Female,
+      },
+      "MM" => Self {
+        birth_sex: ProfileBirthSex::Male,
+        gender: ProfileGender::Male,
+      },
+      "MO" => Self {
+        birth_sex: ProfileBirthSex::Male,
+        gender: ProfileGender::OtherOrUnspecified,
+      },
+      "OF" => Self {
+        birth_sex: ProfileBirthSex::OtherOrUnspecified,
+        gender: ProfileGender::Female,
+      },
+      "OM" => Self {
+        birth_sex: ProfileBirthSex::OtherOrUnspecified,
+        gender: ProfileGender::Male,
+      },
+      "OO" => Self {
+        birth_sex: ProfileBirthSex::OtherOrUnspecified,
+        gender: ProfileGender::OtherOrUnspecified,
+      },
+      _ => bail!("invalid ProfileSexGender format"),
+    })
+  }
+}
+
+nest! {
+  #[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]*
+  pub struct QuerySexGender {
+    pub birth_sex: pub struct QueryBirthSex {
+      pub female: bool,
+      pub male: bool,
+      pub other_or_unspecified: bool,
+    },
+    pub gender: pub struct QueryGender {
+      pub female: bool,
+      pub male: bool,
+      pub other_or_unspecified: bool,
+    }
+  }
+}
+
+impl TryFrom<&str> for QuerySexGender {
+  type Error = eyre::Report;
+
+  fn try_from(value: &str) -> Result<Self, Self::Error> {
+    let mut parts = value.split(',');
+
+    // Parse birth_sex preferences
+    let birth_sex = parts.next().map(|str| QueryBirthSex {
+      female: str.contains('F'),
+      male: str.contains('M'),
+      other_or_unspecified: str.contains('O'),
+    });
+
+    // Parse gender preferences
+    let gender = parts.next().map(|str| QueryGender {
+      female: str.contains('F'),
+      male: str.contains('M'),
+      other_or_unspecified: str.contains('O'),
+    });
+
+    // Make sure there are no extra parts
+    if let (Some(birth_sex), Some(gender), None) = (birth_sex, gender, parts.next()) {
+      Ok(Self { birth_sex, gender })
+    } else {
+      bail!("invalid QuerySexGender format");
+    }
+  }
 }
 
 // --- Response types ---
@@ -219,10 +321,6 @@ impl RpcTrait for LoginFinish {
   }
 }
 
-// #[derive(BorshSerialize, BorshDeserialize, Debug)]
-// pub struct GetEmailRet {
-//   pub email: String,
-// }
 impl RpcTrait for GetUserEmail {
   type Ret = String;
   fn into_enum(self) -> RpcEnum {
@@ -246,17 +344,17 @@ impl RpcTrait for SetUserSecretData {
 }
 
 // here we directly return an existing type
-impl RpcTrait for GetUserBirthYear {
-  type Ret = u16;
+impl RpcTrait for GetUserMatchingProfile {
+  type Ret = UserMatchingProfile;
   fn into_enum(self) -> RpcEnum {
-    RpcEnum::GetUserBirthYear(self)
+    RpcEnum::GetUserMatchingProfile(self)
   }
 }
 
-impl RpcTrait for SetUserBirthYear {
+impl RpcTrait for SetUserMatchingProfile {
   type Ret = ();
   fn into_enum(self) -> RpcEnum {
-    RpcEnum::SetUserBirthYear(self)
+    RpcEnum::SetUserMatchingProfile(self)
   }
 }
 
@@ -267,27 +365,27 @@ impl RpcTrait for SetUserGeolocalisation {
   }
 }
 
-impl RpcTrait for GetUserSearchParameters {
-  type Ret = UserSearchParameters;
+impl RpcTrait for GetUserMatchingQuery {
+  type Ret = UserMatchingQuery;
   fn into_enum(self) -> RpcEnum {
-    RpcEnum::GetUserSearchParameters(self)
+    RpcEnum::GetUserMatchingQuery(self)
   }
 }
 
-impl RpcTrait for SetUserSearchParameters {
+impl RpcTrait for SetUserMatchingQuery {
   type Ret = ();
   fn into_enum(self) -> RpcEnum {
-    RpcEnum::SetUserSearchParameters(self)
+    RpcEnum::SetUserMatchingQuery(self)
   }
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
-pub struct SearchRet {
+pub struct MatchingBatch {
   pub user_ids: Vec<Vec<u8>>,
 }
-impl RpcTrait for Search {
-  type Ret = SearchRet;
+impl RpcTrait for GetUserMatchingBatch {
+  type Ret = MatchingBatch;
   fn into_enum(self) -> RpcEnum {
-    RpcEnum::Search(self)
+    RpcEnum::GetUserMatchingBatch(self)
   }
 }
