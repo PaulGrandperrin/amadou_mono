@@ -2,7 +2,9 @@ use amadou_client_lib::{
   api_error::{ApiError, ApiResult},
   core::client::{AuthedClient, Client},
 };
-use amadou_common_lib::rpc::UserSearchParameters;
+use amadou_common_lib::rpc::{
+  ProfileSexGender, QuerySexGender, UserMatchingProfile, UserMatchingQuery,
+};
 use color_eyre::eyre;
 use rustyline::{error::ReadlineError, DefaultEditor};
 use tracing::{error, info};
@@ -115,11 +117,18 @@ async fn exec_line_logged_out(
 ) -> ApiResult<(Option<String>, Option<AuthedClient>)> {
   match split_line.as_slice() {
     ["login", username, password] => Ok((None, Some(client.login(username, password).await?))),
-    ["signup", username, password, birth_year] => Ok((
+    ["signup", username, password, birth_year, sex_gender] => Ok((
       None,
       Some(
         client
-          .signup(username, password, birth_year.parse()?)
+          .signup(
+            username,
+            password,
+            UserMatchingProfile {
+              birth_year: birth_year.parse()?,
+              sex_gender: ProfileSexGender::try_from(*sex_gender)?,
+            },
+          )
           .await?,
       ),
     )),
@@ -149,23 +158,27 @@ async fn exec_line_logged_in(
       Ok((None, None))
     }
     [".get_all"] => Ok((Some(format!("{:?}", client.user_secret_data)), None)),
-    ["get_birth_year"] => client
-      .get_birth_year()
-      .await
-      .map(|by| (Some(by.to_string()), None)),
-    ["set_birth_year", year] => client
-      .set_birth_year(year.parse()?)
-      .await
-      .map(|()| (None, None)),
-    ["get_search_parameters"] => client
-      .get_search_parameters()
+    ["get_matching_profile"] => client
+      .get_matching_profile()
       .await
       .map(|p| (Some(format!("{:?}", p)), None)),
-    ["set_search_parameters", distance, birth_year_min, birth_year_max] => client
-      .set_search_parameters(UserSearchParameters {
+    ["set_matching_profile", birth_year, sex_gender] => client
+      .set_matching_profile(UserMatchingProfile {
+        birth_year: birth_year.parse()?,
+        sex_gender: ProfileSexGender::try_from(*sex_gender)?,
+      })
+      .await
+      .map(|()| (None, None)),
+    ["get_matching_query"] => client
+      .get_matching_query()
+      .await
+      .map(|p| (Some(format!("{:?}", p)), None)),
+    ["set_matching_query", distance, birth_year_min, birth_year_max, sex_gender] => client
+      .set_user_matching_query(UserMatchingQuery {
         distance: distance.parse()?,
         birth_year_min: birth_year_min.parse()?,
         birth_year_max: birth_year_max.parse()?,
+        sex_gender: QuerySexGender::try_from(*sex_gender)?,
       })
       .await
       .map(|()| (None, None)),
@@ -177,8 +190,8 @@ async fn exec_line_logged_in(
       .set_geolocalisation(Some((lat.parse()?, lng.parse()?)))
       .await
       .map(|()| (None, None)),
-    ["search", new_batch] => client
-      .search(new_batch.parse()?)
+    ["get_matching_batch", new_batch] => client
+      .get_matching_match(new_batch.parse()?)
       .await
       .map(|user_ids| (Some(format!("{:?}", user_ids)), None)),
     _ => Err(ApiError::new().with_msg("invalid command")),

@@ -8,11 +8,11 @@ use amadou_common_lib::{
   constants::APP_ID,
   newtypes::bytes_of::{BytesOf, Packable},
   rpc::{
-    GetUserBirthYear, GetUserEmail, GetUserSearchParameters, GetUserSecretData, Greet, LoginFinish,
-    LoginFinishRet, LoginStart, LoginStartRet, NewCredentials, NewCredentialsAction,
-    NewCredentialsRet, Search, SessionTokenSealed, SetCredentials, SetCredentialsRet,
-    SetUserBirthYear, SetUserGeolocalisation, SetUserSearchParameters, SetUserSecretData,
-    UserSearchParameters, UserSecretDataSealed,
+    GetUserEmail, GetUserMatchingBatch, GetUserMatchingProfile, GetUserMatchingQuery,
+    GetUserSecretData, Greet, LoginFinish, LoginFinishRet, LoginStart, LoginStartRet,
+    NewCredentials, NewCredentialsAction, NewCredentialsRet, SessionTokenSealed, SetCredentials,
+    SetCredentialsRet, SetUserGeolocalisation, SetUserMatchingProfile, SetUserMatchingQuery,
+    SetUserSecretData, UserMatchingProfile, UserMatchingQuery, UserSecretDataSealed,
   },
 };
 use borsh::{BorshDeserialize, BorshSerialize};
@@ -143,7 +143,7 @@ impl Client {
     &self,
     email: &str,
     password: &str,
-    birth_year: u16,
+    matching_profile: UserMatchingProfile,
   ) -> ApiResult<AuthedClient> {
     // gen master key
     let masterkey = rand::thread_rng().gen::<[u8; 32]>().to_vec().into();
@@ -151,7 +151,7 @@ impl Client {
     let user_secret_data_sealed: BytesOf<UserSecretDataSealed> =
       user_secret_data.pack()?.seal(&masterkey, None)?;
 
-    let action = NewCredentialsAction::Create((user_secret_data_sealed, birth_year));
+    let action = NewCredentialsAction::Create((user_secret_data_sealed, matching_profile));
 
     let session_token =
       set_credentials(&self.api_client, action, email, password, masterkey.clone()).await?;
@@ -332,42 +332,42 @@ impl AuthedClient {
     Ok(())
   }
 
-  pub async fn get_birth_year(&mut self) -> ApiResult<u16> {
+  pub async fn get_matching_profile(&mut self) -> ApiResult<UserMatchingProfile> {
     self
       .api_client
-      .call(GetUserBirthYear {
+      .call(GetUserMatchingProfile {
         session_token: self.session_token.clone(),
       })
       .await
   }
 
-  pub async fn set_birth_year(&self, birth_year: u16) -> ApiResult<()> {
+  pub async fn set_matching_profile(&self, matching_profile: UserMatchingProfile) -> ApiResult<()> {
     self
       .api_client
-      .call(SetUserBirthYear {
+      .call(SetUserMatchingProfile {
         session_token: self.session_token.clone(),
-        birth_year,
+        matching_profile,
       })
       .await?;
 
     Ok(())
   }
 
-  pub async fn get_search_parameters(&mut self) -> ApiResult<UserSearchParameters> {
+  pub async fn get_matching_query(&mut self) -> ApiResult<UserMatchingQuery> {
     self
       .api_client
-      .call(GetUserSearchParameters {
+      .call(GetUserMatchingQuery {
         session_token: self.session_token.clone(),
       })
       .await
   }
 
-  pub async fn set_search_parameters(&self, parameters: UserSearchParameters) -> ApiResult<()> {
+  pub async fn set_user_matching_query(&self, matching_query: UserMatchingQuery) -> ApiResult<()> {
     self
       .api_client
-      .call(SetUserSearchParameters {
+      .call(SetUserMatchingQuery {
         session_token: self.session_token.clone(),
-        parameters,
+        matching_query,
       })
       .await?;
 
@@ -386,11 +386,11 @@ impl AuthedClient {
     Ok(())
   }
 
-  pub async fn search(&self, new_batch: bool) -> ApiResult<Vec<Vec<u8>>> {
+  pub async fn get_matching_match(&self, new_batch: bool) -> ApiResult<Vec<Vec<u8>>> {
     Ok(
       self
         .api_client
-        .call(Search {
+        .call(GetUserMatchingBatch {
           session_token: self.session_token.clone(),
           new_batch,
         })
