@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+tracing = "0.1"
 borsh = { version = "1", features = ["derive"] }
 nestify = "0.3"
 opaque-ke = { version = "3", features = ["argon2"] }
@@ -13,5 +14,6 @@ color-eyre = "0.6"
 chrono = "0.4"
 rand = "0.8"                                         # can't build 0.9 on wasm because of https://github.com/irondash/cargokit/issues/88
 aead = "0.5"
+h3o = "0.8.0"                                        # only used for computing distance between to geopoints
 # num-traits = "0.2"
 # num-derive = "0.4"

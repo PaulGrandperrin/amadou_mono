@@ -77,12 +77,8 @@ nest! {
         pub matching_profile: pub struct UserMatchingProfile {
           pub birth_year: u16,
           pub sex_gender: ProfileSexGender,
+          pub geolocalisation: Option<(f64, f64)>,
         },
-      }),
-      // No need for GetGeolocalisation and prevents disclosing it if one's account is taken over
-      SetUserGeolocalisation(pub struct SetUserGeolocalisation {
-        pub session_token: BytesOf<SessionTokenSealed>,
-        pub geolocalisation: Option<(f64, f64)>,
       }),
       GetUserMatchingQuery(pub struct GetUserMatchingQuery {
         pub session_token: BytesOf<SessionTokenSealed>,
@@ -208,7 +204,7 @@ impl QuerySexGender {
 }
 
 impl UserMatchingQuery {
-  pub fn matches(&self, profile: &UserMatchingProfile) -> bool {
+  fn matches_ignoring_distance(&self, profile: &UserMatchingProfile) -> bool {
     self.sex_gender.matches(&profile.sex_gender)
       && profile.birth_year >= self.birth_year_min
       && profile.birth_year <= self.birth_year_max
@@ -219,8 +215,21 @@ impl UserMatchingQuery {
     this_profile: &UserMatchingProfile,
     other_query: &Self,
     other_profile: &UserMatchingProfile,
-  ) -> bool {
-    this_query.matches(other_profile) && other_query.matches(this_profile)
+  ) -> eyre::Result<bool> {
+    Ok(
+      this_query.matches_ignoring_distance(other_profile)
+        && other_query.matches_ignoring_distance(this_profile)
+        && if let (Some(this_geo), Some(other_geo)) =
+          (this_profile.geolocalisation, other_profile.geolocalisation)
+        {
+          let distance = h3o::LatLng::new(this_geo.0, this_geo.1)?
+            .distance_m(h3o::LatLng::new(other_geo.0, other_geo.1)?);
+          distance <= this_query.distance && distance <= other_query.distance
+        } else {
+          tracing::error!("recripocal matching without both geolocalisations");
+          false
+        },
+    )
   }
 }
 
@@ -386,13 +395,6 @@ impl RpcTrait for SetUserMatchingProfile {
   type Ret = ();
   fn into_enum(self) -> RpcEnum {
     RpcEnum::SetUserMatchingProfile(self)
-  }
-}
-
-impl RpcTrait for SetUserGeolocalisation {
-  type Ret = ();
-  fn into_enum(self) -> RpcEnum {
-    RpcEnum::SetUserGeolocalisation(self)
   }
 }
 
