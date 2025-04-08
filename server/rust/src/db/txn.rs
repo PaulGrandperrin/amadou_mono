@@ -7,7 +7,7 @@ use amadou_common_lib::rpc::{
   ProfileBirthSex, ProfileGender, ProfileSexGender, QueryBirthSex, QueryGender, QuerySexGender,
   UserMasterkeySealed, UserMatchingProfile, UserMatchingQuery, UserSecretDataSealed,
 };
-use borsh::BorshDeserialize;
+use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::{self, bail, OptionExt};
 use data_encoding::HEXUPPER;
 use foundationdb::options::{self, StreamingMode};
@@ -516,6 +516,8 @@ impl Txn {
       sex_gender,
     } = profile;
 
+    let before = self.update_idx_matching_before(user_id).await?;
+
     self.set(
       &("user_id", user_id, "matching_profile_birth_year"),
       &birth_year.to_be_bytes(),
@@ -524,6 +526,8 @@ impl Txn {
       &("user_id", user_id, "matching_profile_sex_gender"),
       &borsh::to_vec(sex_gender)?,
     );
+
+    self.update_idx_matching_after(before).await?;
 
     Ok(())
   }
@@ -566,6 +570,8 @@ impl Txn {
       sex_gender,
     } = query;
 
+    let before = self.update_idx_matching_before(user_id).await?;
+
     self.set(
       &("user_id", user_id, "matching_query_distance"),
       &distance.to_be_bytes(),
@@ -582,6 +588,8 @@ impl Txn {
       &("user_id", user_id, "matching_query_sex_gender"),
       &borsh::to_vec(&sex_gender)?,
     );
+
+    self.update_idx_matching_after(before).await?;
 
     Ok(())
   }
@@ -649,9 +657,6 @@ impl Txn {
   }
 
   // indexes
-  // TODO
-  // - add data in value for post-filtering
-  // - replace birth_year by distance in index
 
   async fn update_idx_matching_before(&self, user_id: &[u8]) -> eyre::Result<UpdateIdxSearchState> {
     Ok(UpdateIdxSearchState {
@@ -674,12 +679,13 @@ impl Txn {
     {
       let geo = geospatial::coords_to_h3prefix(lat, lng)?;
       let idx_sex_gender =
-        IdxSexGender::from(&(matching_profile.sex_gender, matching_query.sex_gender));
+        IdxSexGender::from((matching_profile.sex_gender, matching_query.sex_gender));
       self.delete(&(
         "idx_matching",
         idx_sex_gender,
         geo.as_slice(),
-        matching_profile.birth_year,
+        "dist",
+        matching_query.distance,
         &user_id,
       ));
     }
@@ -692,18 +698,26 @@ impl Txn {
       (geolocalisation, matching_profile, matching_query)
     {
       let geo = geospatial::coords_to_h3prefix(lat, lng)?;
-      let idx_sex_gender =
-        IdxSexGender::from(&(matching_profile.sex_gender, matching_query.sex_gender));
+      let idx_sex_gender = IdxSexGender::from((
+        matching_profile.sex_gender.clone(),
+        matching_query.sex_gender.clone(),
+      ));
+      let distance = matching_query.distance;
+      let idx_matching_value = IdxMatchingValue {
+        profile: matching_profile,
+        query: matching_query,
+      };
 
       self.set(
         &(
           "idx_matching",
           idx_sex_gender,
           geo.as_slice(),
-          matching_profile.birth_year,
+          "dist",
+          distance,
           &user_id,
         ),
-        b"", // TODO add sex & gender details and preferences
+        &borsh::to_vec(&idx_matching_value)?,
       );
     }
 
@@ -720,26 +734,25 @@ impl Txn {
     let (lat, lng) = geolocalisation;
 
     let UserMatchingProfile {
-      birth_year,
       sex_gender: profile_sex_gender,
-    } = matching_profile;
+      ..
+    } = matching_profile.clone();
 
     let UserMatchingQuery {
-      distance,
-      birth_year_min,
-      birth_year_max,
+      distance: query_distance,
       sex_gender: query_sex_gender,
-    } = matching_query;
+      ..
+    } = matching_query.clone();
 
     // construct all the ranges/batch in the index that contain some part of the query's result
     let mut ranges = Vec::new();
     for idx_sex_gender in
       IdxSexGender::iter_from_sex_gender_prefs(&profile_sex_gender, &query_sex_gender)
     {
-      for geoprefix in geospatial::distance_search_to_geo_prefixes(lat, lng, distance)? {
-        for birth_year in birth_year_min..=birth_year_max {
-          ranges.push((idx_sex_gender.clone(), geoprefix.clone(), birth_year));
-        }
+      for (geoprefix, geoprefix_distance) in
+        geospatial::distance_search_to_geo_prefixes_and_distances(lat, lng, query_distance)?
+      {
+        ranges.push((idx_sex_gender.clone(), geoprefix, geoprefix_distance));
       }
     }
 
@@ -750,26 +763,56 @@ impl Txn {
       ranges.swap(i, j);
     }
 
+    if ranges.is_empty() {
+      bail!("unexpected empty range list")
+    }
+
     // select one range/batch using the user's batch counter
-    let (idx_sex_gender, geoprefix, birth_year) =
+    let (idx_sex_gender, geoprefix, cell_distance) =
       ranges[(batch_counter % ranges.len() as u64) as usize].clone();
 
-    let mut user_ids = Vec::new();
+    let mut matched_user_ids = Vec::new();
     let kvs = self
-      .get_starts_with(
-        &("idx_matching", idx_sex_gender, geoprefix, birth_year),
+      .get_range(
+        &(
+          "idx_matching",
+          idx_sex_gender.clone(),
+          geoprefix.clone(),
+          "dist",
+          cell_distance, // the people we query should also query as far as we are from them
+        ),
+        &(
+          "idx_matching",
+          idx_sex_gender.clone(),
+          geoprefix.clone(),
+          "dist",
+          f64::INFINITY,
+        ),
         true,
       )
       .await?;
-    for (key, _) in kvs {
-      let (_, _, _, _, user_id): (String, IdxSexGender, Vec<u8>, u16, Vec<u8>) =
-        self.dss.unpack(&key)?;
-      user_ids.push(user_id);
+    for (key, value) in kvs {
+      // the index will overmatch by design, we need to filter out the surplus
+      // we stored the matching profile and query of the indexed user in the value of the entry,
+      // so use that to check for a reciprocal match
+      let matched = IdxMatchingValue::try_from_slice(&value)?;
+
+      // check if the 2 users are a fully reciprocal match
+      if UserMatchingQuery::reciprocal_match(
+        &matching_query,
+        &matching_profile,
+        &matched.query,
+        &matched.profile,
+      ) {
+        // extract the user_id from the key
+        let (_, _, _, _, _, user_id): (String, IdxSexGender, Vec<u8>, String, f64, Vec<u8>) =
+          self.dss.unpack(&key)?;
+        // add the user_id to the list of matches
+        matched_user_ids.push(user_id);
+      }
     }
 
-    // TODO post filter
-
-    Ok(user_ids)
+    Ok(matched_user_ids)
   }
 
   async fn update_idx_email_before(&self, user_id: &[u8]) -> eyre::Result<UpdateIdxEmailState> {
@@ -788,6 +831,13 @@ impl Txn {
     self.set(&("idx_email", email, "user_id"), &user_id);
     Ok(())
   }
+}
+
+// TODO wrap in version enum
+#[derive(Debug, BorshSerialize, BorshDeserialize)]
+struct IdxMatchingValue {
+  profile: UserMatchingProfile,
+  query: UserMatchingQuery,
 }
 
 #[derive(Debug)]
@@ -811,8 +861,8 @@ enum IdxSexGender {
   Other = 2,
 }
 
-impl From<&(ProfileSexGender, QuerySexGender)> for IdxSexGender {
-  fn from(value: &(ProfileSexGender, QuerySexGender)) -> Self {
+impl From<(ProfileSexGender, QuerySexGender)> for IdxSexGender {
+  fn from(value: (ProfileSexGender, QuerySexGender)) -> Self {
     match value {
       (
         ProfileSexGender {

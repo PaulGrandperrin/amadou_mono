@@ -60,31 +60,31 @@ fn radius_to_k(
     .expect("the list of k has no higher bound so a match is certain")
 }
 
-fn cap_to_cells(
+fn cap_to_cells_and_distances(
   center: LatLng,
   search_radius_m: f64, // in meters // TODO use radians
   resolution: Resolution,
-) -> impl Iterator<Item = CellIndex> {
+) -> impl Iterator<Item = (CellIndex, f64)> {
   let k = radius_to_k(search_radius_m, resolution);
   let center_cell = center.to_cell(resolution);
   let cells = center_cell.grid_disk::<Vec<_>>(k as u32);
 
-  let filtered_cells = cells.into_iter().filter(move |cell| {
-    let cell_center = LatLng::from(*cell);
-    let distance = center.distance_m(cell_center);
-    distance < search_radius_m + resolution.edge_length_m()
+  let filtered_cells = cells.into_iter().filter_map(move |cell| {
+    let cell_center = LatLng::from(cell);
+    let distance = center.distance_m(cell_center) - resolution.edge_length_m();
+    (distance < search_radius_m).then_some((cell, distance))
   });
   filtered_cells
 }
 
-pub fn distance_search_to_geo_prefixes(
+pub fn distance_search_to_geo_prefixes_and_distances(
   lat: f64,
   lng: f64,
   distance: f64,
-) -> eyre::Result<impl Iterator<Item = Vec<u8>>> {
+) -> eyre::Result<impl Iterator<Item = (Vec<u8>, f64)>> {
   let coord = LatLng::new(lat, lng)?;
   Ok(
-    cap_to_cells(coord, distance, Resolution::Eight)
-      .map(CellIndexIntoPrefixNotation::into_prefix_notation),
+    cap_to_cells_and_distances(coord, distance, Resolution::Eight)
+      .map(|(c, d)| (CellIndexIntoPrefixNotation::into_prefix_notation(c), d)),
   )
 }
