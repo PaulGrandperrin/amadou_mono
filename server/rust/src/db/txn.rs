@@ -471,23 +471,28 @@ impl Txn {
     self.set(&("user_id", user_id, "secret_data"), secret_data);
   }
 
-  pub async fn get_user_geolocalisation(&self, user_id: &[u8]) -> eyre::Result<Option<(f64, f64)>> {
-    let lat = self
-      .get_with_conv(&("user_id", user_id, "geoloc_lat"), f64::from_be_bytes)
-      .await?;
-    let lng = self
-      .get_with_conv(&("user_id", user_id, "geoloc_lng"), f64::from_be_bytes)
-      .await?;
-
-    Ok(lat.zip(lng))
-  }
-
-  pub async fn set_user_geolocalisation(
+  pub async fn set_user_matching_profile(
     &self,
     user_id: &[u8],
-    geolocalisation: &Option<(f64, f64)>,
+    profile: &UserMatchingProfile,
   ) -> eyre::Result<()> {
+    let UserMatchingProfile {
+      birth_year,
+      sex_gender,
+      geolocalisation,
+    } = profile;
+
     let before = self.update_idx_matching_before(user_id).await?;
+
+    self.set(
+      &("user_id", user_id, "matching_profile_birth_year"),
+      &birth_year.to_be_bytes(),
+    );
+    self.set(
+      &("user_id", user_id, "matching_profile_sex_gender"),
+      &borsh::to_vec(sex_gender)?,
+    );
+
     if let Some(geolocalisation) = geolocalisation {
       self.set(
         &("user_id", user_id, "geoloc_lat"),
@@ -501,31 +506,6 @@ impl Txn {
       self.delete(&("user_id", user_id, "geoloc_lat"));
       self.delete(&("user_id", user_id, "geoloc_lng"));
     }
-    self.update_idx_matching_after(before).await?;
-
-    Ok(())
-  }
-
-  pub async fn set_user_matching_profile(
-    &self,
-    user_id: &[u8],
-    profile: &UserMatchingProfile,
-  ) -> eyre::Result<()> {
-    let UserMatchingProfile {
-      birth_year,
-      sex_gender,
-    } = profile;
-
-    let before = self.update_idx_matching_before(user_id).await?;
-
-    self.set(
-      &("user_id", user_id, "matching_profile_birth_year"),
-      &birth_year.to_be_bytes(),
-    );
-    self.set(
-      &("user_id", user_id, "matching_profile_sex_gender"),
-      &borsh::to_vec(sex_gender)?,
-    );
 
     self.update_idx_matching_after(before).await?;
 
@@ -550,10 +530,20 @@ impl Txn {
       )
       .await?;
 
+    let lat = self
+      .get_with_conv(&("user_id", user_id, "geoloc_lat"), f64::from_be_bytes)
+      .await?;
+    let lng = self
+      .get_with_conv(&("user_id", user_id, "geoloc_lng"), f64::from_be_bytes)
+      .await?;
+
+    let geolocalisation = lat.zip(lng);
+
     Ok(birth_year.and_then(|birth_year| {
       sex_gender.map(|sex_gender| UserMatchingProfile {
         birth_year,
         sex_gender,
+        geolocalisation,
       })
     }))
   }
@@ -661,7 +651,6 @@ impl Txn {
   async fn update_idx_matching_before(&self, user_id: &[u8]) -> eyre::Result<UpdateIdxSearchState> {
     Ok(UpdateIdxSearchState {
       user_id: user_id.to_owned(),
-      geolocalisation: self.get_user_geolocalisation(user_id).await?,
       matching_profile: self.get_user_matching_profile(user_id).await?,
       matching_query: self.get_user_matching_query(user_id).await?,
     })
@@ -670,55 +659,53 @@ impl Txn {
   async fn update_idx_matching_after(&self, before: UpdateIdxSearchState) -> eyre::Result<()> {
     let UpdateIdxSearchState {
       user_id,
-      geolocalisation,
       matching_profile,
       matching_query,
     } = before;
-    if let (Some((lat, lng)), Some(matching_profile), Some(matching_query)) =
-      (geolocalisation, matching_profile, matching_query)
-    {
-      let geo = geospatial::coords_to_h3prefix(lat, lng)?;
-      let idx_sex_gender =
-        IdxSexGender::from((matching_profile.sex_gender, matching_query.sex_gender));
-      self.delete(&(
-        "idx_matching",
-        idx_sex_gender,
-        geo.as_slice(),
-        "dist",
-        matching_query.distance,
-        &user_id,
-      ));
-    }
-
-    let matching_profile = self.get_user_matching_profile(&user_id).await?;
-    let matching_query = self.get_user_matching_query(&user_id).await?;
-    let geolocalisation = self.get_user_geolocalisation(&user_id).await?;
-
-    if let (Some((lat, lng)), Some(matching_profile), Some(matching_query)) =
-      (geolocalisation, matching_profile, matching_query)
-    {
-      let geo = geospatial::coords_to_h3prefix(lat, lng)?;
-      let idx_sex_gender = IdxSexGender::from((
-        matching_profile.sex_gender.clone(),
-        matching_query.sex_gender.clone(),
-      ));
-      let distance = matching_query.distance;
-      let idx_matching_value = IdxMatchingValue {
-        profile: matching_profile,
-        query: matching_query,
-      };
-
-      self.set(
-        &(
+    if let (Some(matching_profile), Some(matching_query)) = (matching_profile, matching_query) {
+      if let Some((lat, lng)) = matching_profile.geolocalisation {
+        let geo = geospatial::coords_to_h3prefix(lat, lng)?;
+        let idx_sex_gender =
+          IdxSexGender::from((matching_profile.sex_gender, matching_query.sex_gender));
+        self.delete(&(
           "idx_matching",
           idx_sex_gender,
           geo.as_slice(),
           "dist",
-          distance,
+          matching_query.distance,
           &user_id,
-        ),
-        &borsh::to_vec(&idx_matching_value)?,
-      );
+        ));
+      }
+    }
+
+    let matching_profile = self.get_user_matching_profile(&user_id).await?;
+    let matching_query = self.get_user_matching_query(&user_id).await?;
+
+    if let (Some(matching_profile), Some(matching_query)) = (matching_profile, matching_query) {
+      if let Some((lat, lng)) = matching_profile.geolocalisation {
+        let geo = geospatial::coords_to_h3prefix(lat, lng)?;
+        let idx_sex_gender = IdxSexGender::from((
+          matching_profile.sex_gender.clone(),
+          matching_query.sex_gender.clone(),
+        ));
+        let distance = matching_query.distance;
+        let idx_matching_value = IdxMatchingValue {
+          profile: matching_profile,
+          query: matching_query,
+        };
+
+        self.set(
+          &(
+            "idx_matching",
+            idx_sex_gender,
+            geo.as_slice(),
+            "dist",
+            distance,
+            &user_id,
+          ),
+          &borsh::to_vec(&idx_matching_value)?,
+        );
+      }
     }
 
     Ok(())
@@ -726,15 +713,13 @@ impl Txn {
 
   pub async fn query_idx_search(
     &self,
-    geolocalisation: (f64, f64),
     matching_profile: UserMatchingProfile,
     matching_query: UserMatchingQuery,
     batch_counter: u64,
   ) -> eyre::Result<Vec<Vec<u8>>> {
-    let (lat, lng) = geolocalisation;
-
     let UserMatchingProfile {
       sex_gender: profile_sex_gender,
+      geolocalisation,
       ..
     } = matching_profile.clone();
 
@@ -743,6 +728,8 @@ impl Txn {
       sex_gender: query_sex_gender,
       ..
     } = matching_query.clone();
+
+    let (lat, lng) = geolocalisation.ok_or_eyre("can't search a match without geolocalisation")?;
 
     // construct all the ranges/batch in the index that contain some part of the query's result
     let mut ranges = Vec::new();
@@ -803,7 +790,7 @@ impl Txn {
         &matching_profile,
         &matched.query,
         &matched.profile,
-      ) {
+      )? {
         // extract the user_id from the key
         let (_, _, _, _, _, user_id): (String, IdxSexGender, Vec<u8>, String, f64, Vec<u8>) =
           self.dss.unpack(&key)?;
@@ -849,7 +836,6 @@ struct UpdateIdxEmailState {
 #[derive(Debug)]
 struct UpdateIdxSearchState {
   user_id: Vec<u8>,
-  geolocalisation: Option<(f64, f64)>,
   matching_profile: Option<UserMatchingProfile>,
   matching_query: Option<UserMatchingQuery>,
 }

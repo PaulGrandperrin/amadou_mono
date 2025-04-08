@@ -7,8 +7,8 @@ use amadou_common_lib::{
     GetUserEmail, GetUserMatchingBatch, GetUserMatchingProfile, GetUserMatchingQuery,
     GetUserSecretData, Greet, GreetRet, LoginFinish, LoginStart, NewCredentials,
     NewCredentialsAction, RpcTrait, ServerLoginStateSealed, ServerRegistrationStateSealed,
-    SetCredentials, SetUserGeolocalisation, SetUserMatchingProfile, SetUserMatchingQuery,
-    SetUserSecretData, UserMatchingProfile, UserSecretDataSealed,
+    SetCredentials, SetUserMatchingProfile, SetUserMatchingQuery, SetUserSecretData,
+    UserMatchingProfile, UserSecretDataSealed,
   },
 };
 use borsh::{BorshDeserialize, BorshSerialize};
@@ -393,26 +393,6 @@ impl RpcImpl for GetUserMatchingProfile {
   }
 }
 
-impl RpcImpl for SetUserGeolocalisation {
-  async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
-    let Self {
-      session_token,
-      geolocalisation,
-    } = self;
-
-    let session_token: SessionToken =
-      SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
-
-    let txn = core.db.create_txn().await?;
-    txn
-      .set_user_geolocalisation(&session_token.user_id, &geolocalisation)
-      .await?;
-    txn.commit().await?;
-
-    Ok(())
-  }
-}
-
 impl RpcImpl for SetUserMatchingQuery {
   async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
     let Self {
@@ -462,11 +442,6 @@ impl RpcImpl for GetUserMatchingBatch {
 
     let txn = core.db.create_txn().await?;
 
-    let geolocalisation = txn
-      .get_user_geolocalisation(&session_token.user_id)
-      .await?
-      .ok_or_eyre("user geolocalisation not found")?;
-
     let matching_profile = txn
       .get_user_matching_profile(&session_token.user_id)
       .await?
@@ -488,12 +463,7 @@ impl RpcImpl for GetUserMatchingBatch {
     }
 
     let user_ids = txn
-      .query_idx_search(
-        geolocalisation,
-        matching_profile,
-        matching_query,
-        batch_counter,
-      )
+      .query_idx_search(matching_profile, matching_query, batch_counter)
       .await?;
 
     if new_batch {

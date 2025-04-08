@@ -114,7 +114,6 @@ impl Core {
       RpcEnum::GetUserEmail(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::GetUserSecretData(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::SetUserSecretData(args) => self.call_meth_and_serialize(args).await?,
-      RpcEnum::SetUserGeolocalisation(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::GetUserMatchingProfile(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::SetUserMatchingProfile(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::GetUserMatchingQuery(args) => self.call_meth_and_serialize(args).await?,
