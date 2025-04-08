@@ -193,6 +193,37 @@ nest! {
   }
 }
 
+impl QuerySexGender {
+  pub fn matches(&self, profile: &ProfileSexGender) -> bool {
+    (match profile.birth_sex {
+      ProfileBirthSex::Female => self.birth_sex.female,
+      ProfileBirthSex::Male => self.birth_sex.male,
+      ProfileBirthSex::OtherOrUnspecified => self.birth_sex.other_or_unspecified,
+    }) && (match profile.gender {
+      ProfileGender::Female => self.gender.female,
+      ProfileGender::Male => self.gender.male,
+      ProfileGender::OtherOrUnspecified => self.gender.other_or_unspecified,
+    })
+  }
+}
+
+impl UserMatchingQuery {
+  pub fn matches(&self, profile: &UserMatchingProfile) -> bool {
+    self.sex_gender.matches(&profile.sex_gender)
+      && profile.birth_year >= self.birth_year_min
+      && profile.birth_year <= self.birth_year_max
+  }
+
+  pub fn reciprocal_match(
+    this_query: &Self,
+    this_profile: &UserMatchingProfile,
+    other_query: &Self,
+    other_profile: &UserMatchingProfile,
+  ) -> bool {
+    this_query.matches(other_profile) && other_query.matches(this_profile)
+  }
+}
+
 impl TryFrom<&str> for QuerySexGender {
   type Error = eyre::Report;
 
