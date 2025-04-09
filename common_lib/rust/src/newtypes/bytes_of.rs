@@ -11,7 +11,6 @@ use color_eyre::eyre;
 // NOTE look into derive_more, nutype, synonym and newtype_derive_2018
 // TODO read https://www.howtocodeit.com/articles/ultimate-guide-rust-newtypes
 
-// #[derive(Default, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 // #[derive(BorshSerialize, BorshDeserialize)]
 pub struct BytesOf<T>(Vec<u8>, PhantomData<T>);
 

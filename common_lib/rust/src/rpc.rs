@@ -31,7 +31,7 @@ pub trait RpcTrait: Debug + BorshDeserialize {
 
 // -- Request types ---
 nest! {
-  #[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]*
+  #[derive(BorshSerialize, BorshDeserialize, Debug, Clone, PartialEq)]*
   pub struct Request {
     pub rpc: pub enum RpcEnum {
       Greet(pub struct Greet {
@@ -108,7 +108,7 @@ nest! {
 }
 
 nest! {
-  #[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]*
+  #[derive(BorshSerialize, BorshDeserialize, Debug, Clone, PartialEq)]*
   pub struct ProfileSexGender {
     pub birth_sex:
       #[borsh(use_discriminant = true)]
@@ -174,7 +174,7 @@ impl TryFrom<&str> for ProfileSexGender {
 }
 
 nest! {
-  #[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]*
+  #[derive(BorshSerialize, BorshDeserialize, Debug, Clone, PartialEq)]*
   pub struct QuerySexGender {
     pub birth_sex: pub struct QueryBirthSex {
       pub female: bool,
