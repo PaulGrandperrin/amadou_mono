@@ -1,7 +1,7 @@
 use amadou_common_lib::{
+  api::markers::{SessionTokenSealed, UserId},
   crypto::sealed::Sealable,
   newtypes::bytes_of::{BytesOf, Packable},
-  rpc::{SessionTokenSealed, UserId},
 };
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre;

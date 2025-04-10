@@ -1,8 +1,11 @@
 use amadou_common_lib::{
+  api::{
+    error_response::{ErrorAction, Response, RpcError},
+    rpc::{Request, RpcEnum, RpcTrait},
+  },
   constants::APP_ID,
   newtypes::bytes_of::BytesOf,
   opaque::OpaqueConf,
-  rpc::{ErrorAction, Request, Response, RpcEnum, RpcError, RpcTrait},
 };
 use color_eyre::eyre::{self, eyre, Context};
 use opaque_ke::ServerSetup;

@@ -3,12 +3,16 @@ use std::fmt::Debug;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{cmp, f64};
 
-use amadou_common_lib::newtypes::bytes_of::BytesOf;
-use amadou_common_lib::rpc::{
-  MatchingPage, MatchingPageResult, ProfileBirthSex, ProfileGender, ProfileSexGender,
-  QueryBirthSex, QueryGender, QuerySexGender, UserId, UserMasterkeySealed, UserMatchingProfile,
-  UserMatchingQuery, UserSecretDataSealed,
+use amadou_common_lib::api::markers::{UserId, UserMasterkeySealed, UserSecretDataSealed};
+use amadou_common_lib::api::matching_page::MatchingPage;
+use amadou_common_lib::api::matching_profile::MatchingProfile;
+use amadou_common_lib::api::matching_query::MatchingQuery;
+use amadou_common_lib::api::profile_sex_gender::{
+  ProfileBirthSex, ProfileGender, ProfileSexGender,
 };
+use amadou_common_lib::api::query_sex_gender::{QueryBirthSex, QueryGender, QuerySexGender};
+use amadou_common_lib::api::rpc::MatchingPageResult;
+use amadou_common_lib::newtypes::bytes_of::BytesOf;
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::{self, bail, OptionExt};
 use data_encoding::HEXUPPER;
@@ -407,7 +411,7 @@ impl Txn {
     user_id: &BytesOf<UserId>,
     email: &str,
     secret_data: &BytesOf<UserSecretDataSealed>,
-    matching_profile: &UserMatchingProfile,
+    matching_profile: &MatchingProfile,
   ) -> eyre::Result<CreateUserRet> {
     if self.get(&("idx_email", email, "user_id")).await?.is_some() {
       return Ok(CreateUserRet::EMailAlreadyRegistered);
@@ -537,9 +541,9 @@ impl Txn {
   pub async fn set_user_matching_profile(
     &self,
     user_id: &BytesOf<UserId>,
-    profile: &UserMatchingProfile,
+    profile: &MatchingProfile,
   ) -> eyre::Result<()> {
-    let UserMatchingProfile {
+    let MatchingProfile {
       birth_year,
       sex_gender,
       geolocalisation,
@@ -578,7 +582,7 @@ impl Txn {
   pub async fn get_user_matching_profile(
     &self,
     user_id: &BytesOf<UserId>,
-  ) -> eyre::Result<Option<UserMatchingProfile>> {
+  ) -> eyre::Result<Option<MatchingProfile>> {
     let birth_year = self
       .get_with_conv(
         &("user_id", user_id.as_ref(), "matching_profile_birth_year"),
@@ -609,7 +613,7 @@ impl Txn {
     let geolocalisation = lat.zip(lng);
 
     Ok(birth_year.and_then(|birth_year| {
-      sex_gender.map(|sex_gender| UserMatchingProfile {
+      sex_gender.map(|sex_gender| MatchingProfile {
         birth_year,
         sex_gender,
         geolocalisation,
@@ -620,9 +624,9 @@ impl Txn {
   pub async fn set_user_matching_query(
     &self,
     user_id: &BytesOf<UserId>,
-    query: &UserMatchingQuery,
+    query: &MatchingQuery,
   ) -> eyre::Result<()> {
-    let UserMatchingQuery {
+    let MatchingQuery {
       search_distance,
       birth_year_min,
       birth_year_max,
@@ -656,7 +660,7 @@ impl Txn {
   pub async fn get_user_matching_query(
     &self,
     user_id: &BytesOf<UserId>,
-  ) -> eyre::Result<Option<UserMatchingQuery>> {
+  ) -> eyre::Result<Option<MatchingQuery>> {
     let distance = self
       .get_with_conv(
         &("user_id", user_id.as_ref(), "matching_query_distance"),
@@ -688,7 +692,7 @@ impl Txn {
     Ok(distance.and_then(|search_distance| {
       birth_year_min.and_then(|birth_year_min| {
         birth_year_max.and_then(|birth_year_max| {
-          sex_gender.map(|sex_gender| UserMatchingQuery {
+          sex_gender.map(|sex_gender| MatchingQuery {
             search_distance,
             birth_year_min,
             birth_year_max,
@@ -861,8 +865,8 @@ impl Txn {
   pub async fn get_idx_matching_page(
     &self,
     user_id: &BytesOf<UserId>,
-    matching_profile: UserMatchingProfile,
-    matching_query: UserMatchingQuery,
+    matching_profile: MatchingProfile,
+    matching_query: MatchingQuery,
     page: MatchingPage,
   ) -> eyre::Result<MatchingPageResult> {
     use crate::crypto::perm64bits::*;
@@ -1018,9 +1022,6 @@ impl Txn {
     ) = self.dss.unpack(&kvs.last().expect("not empty").0)?;
     let last_user_id = last_user_id.into();
 
-    dbg!(&kvs);
-    dbg!(&last_user_id);
-
     // save the last entry details in the pagination state
     self.set_user_matching_pagination_state(
       &user_id,
@@ -1039,7 +1040,7 @@ impl Txn {
       let matched = IdxMatchingValue::try_from_slice(&value)?;
 
       // check if the 2 users are a complete reciprocal match
-      if UserMatchingQuery::reciprocal_match(
+      if MatchingQuery::reciprocal_match(
         &matching_query,
         &matching_profile,
         &matched.query,
@@ -1082,8 +1083,8 @@ impl Txn {
 // TODO wrap in version enum
 #[derive(Debug, BorshSerialize, BorshDeserialize)]
 struct IdxMatchingValue {
-  profile: UserMatchingProfile,
-  query: UserMatchingQuery,
+  profile: MatchingProfile,
+  query: MatchingQuery,
 }
 
 #[derive(Debug)]
@@ -1095,8 +1096,8 @@ struct UpdateIdxEmailState {
 #[derive(Debug)]
 struct UpdateIdxSearchState {
   user_id: BytesOf<UserId>,
-  matching_profile: Option<UserMatchingProfile>,
-  matching_query: Option<UserMatchingQuery>,
+  matching_profile: Option<MatchingProfile>,
+  matching_query: Option<MatchingQuery>,
 }
 
 #[derive(FromPrimitive, ToPrimitive, Debug, Clone)]

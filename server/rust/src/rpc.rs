@@ -1,15 +1,20 @@
 use amadou_common_lib::{
+  api::{
+    markers::{
+      ServerLoginStateSealed, ServerRegistrationStateSealed, UserId, UserSecretDataSealed,
+    },
+    matching_profile::MatchingProfile,
+    rpc::{
+      GetUserEmail, GetUserMatchingPage, GetUserMatchingProfile, GetUserMatchingQuery,
+      GetUserSecretData, Greet, GreetRet, LoginFinish, LoginStart, NewCredentials,
+      NewCredentialsAction, RpcTrait, SetCredentials, SetUserMatchingProfile, SetUserMatchingQuery,
+      SetUserSecretData,
+    },
+  },
   constants::APP_ID,
   crypto::sealed::Sealable,
   newtypes::bytes_of::{BytesOf, Packable},
   opaque::OpaqueConf,
-  rpc::{
-    GetUserEmail, GetUserMatchingPage, GetUserMatchingProfile, GetUserMatchingQuery,
-    GetUserSecretData, Greet, GreetRet, LoginFinish, LoginStart, NewCredentials,
-    NewCredentialsAction, RpcTrait, ServerLoginStateSealed, ServerRegistrationStateSealed,
-    SetCredentials, SetUserMatchingProfile, SetUserMatchingQuery, SetUserSecretData, UserId,
-    UserMatchingProfile, UserSecretDataSealed,
-  },
 };
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::OptionExt;
@@ -36,7 +41,7 @@ struct ServerRegistrationState {
   // TODO add a timestamp to limit the lifetime
   user_id: BytesOf<UserId>,
   email: String,
-  create_user: Option<(BytesOf<UserSecretDataSealed>, UserMatchingProfile)>,
+  create_user: Option<(BytesOf<UserSecretDataSealed>, MatchingProfile)>,
 }
 
 pub enum ServerRegistrationStatePacked {}
