@@ -3,6 +3,7 @@ use color_eyre::eyre::{self, bail};
 use nestify::nest;
 use std::error::Error as StdError;
 use std::fmt::{Debug, Display};
+use std::str::FromStr;
 
 use crate::newtypes::bytes_of::BytesOf;
 
@@ -31,7 +32,7 @@ pub trait RpcTrait: Debug + BorshDeserialize {
 
 // -- Request types ---
 nest! {
-  #[derive(BorshSerialize, BorshDeserialize, Debug, Clone, PartialEq)]*
+  #[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]*
   pub struct Request {
     pub rpc: pub enum RpcEnum {
       Greet(pub struct Greet {
@@ -74,7 +75,7 @@ nest! {
       }),
       SetUserMatchingProfile(pub struct SetUserMatchingProfile {
         pub session_token: BytesOf<SessionTokenSealed>,
-        pub matching_profile: pub struct UserMatchingProfile {
+        pub matching_profile: #[derive(PartialEq)] pub struct UserMatchingProfile {
           pub birth_year: u16,
           pub sex_gender: ProfileSexGender,
           pub geolocalisation: Option<(f64, f64)>,
@@ -85,7 +86,7 @@ nest! {
       }),
       SetUserMatchingQuery(pub struct SetUserMatchingQuery {
         pub session_token: BytesOf<SessionTokenSealed>,
-        pub matching_query: pub struct UserMatchingQuery {
+        pub matching_query: #[derive(PartialEq)] pub struct UserMatchingQuery {
           /// in meters
           pub search_distance: f64,
           /// inclusive
@@ -96,13 +97,31 @@ nest! {
           pub sex_gender: QuerySexGender,
         },
       }),
-      GetUserMatchingBatch(pub struct GetUserMatchingBatch {
+      GetUserMatchingPage(pub struct GetUserMatchingPage {
         pub session_token: BytesOf<SessionTokenSealed>,
+        pub page: #[derive(Copy, PartialEq)] pub enum MatchingPage {
+          /// returns the same page as the previous request
+          Current,
+          /// returns the next page of results
+          Next,
+        }
       }),
     },
     pub client_version: String, // TODO split into platform, api support and build
     /// used for RpcError.message localization
     pub lang: String,
+  }
+}
+
+impl FromStr for MatchingPage {
+  type Err = eyre::Report;
+
+  fn from_str(s: &str) -> Result<Self, Self::Err> {
+    match s.chars().next() {
+      Some('c' | 'C') => Ok(Self::Current),
+      Some('n' | 'N') => Ok(Self::Next),
+      _ => bail!("Invalid MatchingPage value: {}", s),
+    }
   }
 }
 
@@ -412,13 +431,13 @@ impl RpcTrait for SetUserMatchingQuery {
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
-pub enum MatchingBatchResult {
+pub enum MatchingPageResult {
   Ok { user_ids: Vec<Vec<u8>> },
-  EndOfBatches,
+  EndOfPages,
 }
-impl RpcTrait for GetUserMatchingBatch {
-  type Ret = MatchingBatchResult;
+impl RpcTrait for GetUserMatchingPage {
+  type Ret = MatchingPageResult;
   fn into_enum(self) -> RpcEnum {
-    RpcEnum::GetUserMatchingBatch(self)
+    RpcEnum::GetUserMatchingPage(self)
   }
 }
