@@ -5,9 +5,9 @@ use std::{cmp, f64};
 
 use amadou_common_lib::newtypes::bytes_of::BytesOf;
 use amadou_common_lib::rpc::{
-  MatchingBatchResult, ProfileBirthSex, ProfileGender, ProfileSexGender, QueryBirthSex,
-  QueryGender, QuerySexGender, UserMasterkeySealed, UserMatchingProfile, UserMatchingQuery,
-  UserSecretDataSealed,
+  MatchingPage, MatchingPageResult, ProfileBirthSex, ProfileGender, ProfileSexGender,
+  QueryBirthSex, QueryGender, QuerySexGender, UserMasterkeySealed, UserMatchingProfile,
+  UserMatchingQuery, UserSecretDataSealed,
 };
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::{self, bail, OptionExt};
@@ -665,24 +665,56 @@ impl Txn {
     &self,
     user_id: &[u8],
     state: Option<UserMatchingPaginationState>,
+    page: MatchingPage,
   ) {
     if let Some(state) = state {
       self.set(
-        &("user_id", user_id, "matching", "pagination_state"),
+        &(
+          "user_id",
+          user_id,
+          "matching",
+          "pagination_state",
+          if page == MatchingPage::Current {
+            "current"
+          } else {
+            "next"
+          },
+        ),
         &borsh::to_vec(&state).expect("serializable"),
       );
     } else {
-      self.delete(&("user_id", user_id, "matching", "pagination_state"));
+      self.delete(&(
+        "user_id",
+        user_id,
+        "matching",
+        "pagination_state",
+        if page == MatchingPage::Current {
+          "current"
+        } else {
+          "next"
+        },
+      ));
     }
   }
 
   async fn get_user_matching_pagination_state(
     &self,
     user_id: &[u8],
+    page: MatchingPage,
   ) -> eyre::Result<Option<UserMatchingPaginationState>> {
     self
       .get_with_conv_res(
-        &("user_id", user_id, "matching", "pagination_state"),
+        &(
+          "user_id",
+          user_id,
+          "matching",
+          "pagination_state",
+          if page == MatchingPage::Current {
+            "current"
+          } else {
+            "next"
+          },
+        ),
         |v: Vec<u8>| borsh::from_slice(&v),
       )
       .await
@@ -744,7 +776,8 @@ impl Txn {
     if matching_profile_before != matching_profile_after
       || matching_query_before != matching_query_after
     {
-      self.set_user_matching_pagination_state(&user_id, None);
+      self.set_user_matching_pagination_state(&user_id, None, MatchingPage::Current);
+      self.set_user_matching_pagination_state(&user_id, None, MatchingPage::Next);
     }
 
     // if the user has a profile and a query, we need to insert an entry into the matching index
@@ -782,12 +815,13 @@ impl Txn {
     Ok(())
   }
 
-  pub async fn query_idx_matching(
+  pub async fn get_idx_matching_page(
     &self,
     user_id: &[u8],
     matching_profile: UserMatchingProfile,
     matching_query: UserMatchingQuery,
-  ) -> eyre::Result<MatchingBatchResult> {
+    page: MatchingPage,
+  ) -> eyre::Result<MatchingPageResult> {
     use crate::crypto::perm64bits::*;
 
     // find the finest resolution that doesn't blow our budget of maximum cell to search
@@ -820,31 +854,55 @@ impl Txn {
     }
 
     // based on the pagination state, determine the starting cell, distance and user id
-    let (cell_index, cell, min_distance, start_user_id) =
-      match self.get_user_matching_pagination_state(&user_id).await? {
-        None => {
-          let (cell, min_distance) = cells_and_min_distances[0];
-          (0, cell, min_distance, vec![])
+    let (cell_index, cell, min_distance, start_user_id) = match self
+      .get_user_matching_pagination_state(&user_id, page)
+      .await?
+    {
+      None => {
+        let (cell, min_distance) = cells_and_min_distances[0];
+        (0, cell, min_distance, vec![])
+      }
+      Some(UserMatchingPaginationState {
+        cell_index,
+        opt_last_entry: None,
+      }) => {
+        let (cell, min_distance) = cells_and_min_distances[cell_index as usize];
+        // if we are fetching a new page, update the current pagination state to it
+        if page == MatchingPage::Next {
+          self.set_user_matching_pagination_state(
+            user_id,
+            Some(UserMatchingPaginationState {
+              cell_index,
+              opt_last_entry: None,
+            }),
+            MatchingPage::Current,
+          );
         }
-        Some(UserMatchingPaginationState {
-          cell_index,
-          opt_last_entry: None,
-        }) => {
-          let (cell, min_distance) = cells_and_min_distances[cell_index as usize];
-          (cell_index, cell, min_distance, vec![])
+        (cell_index, cell, min_distance, vec![])
+      }
+      Some(UserMatchingPaginationState {
+        cell_index,
+        opt_last_entry: Some((last_min_distance, last_user_id)),
+      }) => {
+        let (cell, _) = cells_and_min_distances[cell_index as usize];
+        // we start our range search from the next user id after the last one
+        let start_user_id = ((u128::from_be_bytes(last_user_id.try_into().unwrap())) + 1)
+          .to_be_bytes()
+          .to_vec();
+        // if we are fetching a new page, update the current pagination state to it
+        if page == MatchingPage::Next {
+          self.set_user_matching_pagination_state(
+            user_id,
+            Some(UserMatchingPaginationState {
+              cell_index,
+              opt_last_entry: Some((last_min_distance, start_user_id.clone())),
+            }),
+            MatchingPage::Current,
+          );
         }
-        Some(UserMatchingPaginationState {
-          cell_index,
-          opt_last_entry: Some((last_min_distance, last_user_id)),
-        }) => {
-          let (cell, _) = cells_and_min_distances[cell_index as usize];
-          // we start our range search from the next user id after the last one
-          let start_user_id = ((u128::from_be_bytes(last_user_id.try_into().unwrap())) + 1)
-            .to_be_bytes()
-            .to_vec();
-          (cell_index, cell, last_min_distance, start_user_id)
-        }
-      };
+        (cell_index, cell, last_min_distance, start_user_id)
+      }
+    };
 
     // see comment in the index updating code for the logic behind this
     let cell_permuted = permute(cell.into(), &GEOPERM_KEY);
@@ -877,18 +935,29 @@ impl Txn {
     if kvs.is_empty() {
       // if there's more cells, set the state to the next one and return
       if ((cell_index + 1) as usize) < cells_and_min_distances.len() {
+        // we can update both the current and next pagination states because
+        // there's not point in redoing this request
         self.set_user_matching_pagination_state(
           &user_id,
           Some(UserMatchingPaginationState {
             cell_index: cell_index + 1,
             opt_last_entry: None,
           }),
+          MatchingPage::Current,
         );
-        return Ok(MatchingBatchResult::Ok { user_ids: vec![] });
+        self.set_user_matching_pagination_state(
+          &user_id,
+          Some(UserMatchingPaginationState {
+            cell_index: cell_index + 1,
+            opt_last_entry: None,
+          }),
+          MatchingPage::Next,
+        );
+        return Ok(MatchingPageResult::Ok { user_ids: vec![] });
       } else {
-        // there's no more cells / batches
-        self.set_user_matching_pagination_state(&user_id, None);
-        return Ok(MatchingBatchResult::EndOfBatches);
+        // there's no more cells / pages
+        self.set_user_matching_pagination_state(&user_id, None, MatchingPage::Next);
+        return Ok(MatchingPageResult::EndOfPages);
       }
     }
 
@@ -903,6 +972,9 @@ impl Txn {
       Vec<u8>,
     ) = self.dss.unpack(&kvs.last().expect("not empty").0)?;
 
+    dbg!(&kvs);
+    dbg!(&last_user_id);
+
     // save the last entry details in the pagination state
     self.set_user_matching_pagination_state(
       &user_id,
@@ -910,6 +982,7 @@ impl Txn {
         cell_index,
         opt_last_entry: Some((last_min_distance, last_user_id)),
       }),
+      MatchingPage::Next,
     );
 
     let mut matched_user_ids = Vec::new();
@@ -934,7 +1007,7 @@ impl Txn {
       }
     }
 
-    Ok(MatchingBatchResult::Ok {
+    Ok(MatchingPageResult::Ok {
       user_ids: matched_user_ids,
     })
   }

@@ -4,7 +4,7 @@ use amadou_common_lib::{
   newtypes::bytes_of::{BytesOf, Packable},
   opaque::OpaqueConf,
   rpc::{
-    GetUserEmail, GetUserMatchingBatch, GetUserMatchingProfile, GetUserMatchingQuery,
+    GetUserEmail, GetUserMatchingPage, GetUserMatchingProfile, GetUserMatchingQuery,
     GetUserSecretData, Greet, GreetRet, LoginFinish, LoginStart, NewCredentials,
     NewCredentialsAction, RpcTrait, ServerLoginStateSealed, ServerRegistrationStateSealed,
     SetCredentials, SetUserMatchingProfile, SetUserMatchingQuery, SetUserSecretData,
@@ -430,9 +430,12 @@ impl RpcImpl for GetUserMatchingQuery {
   }
 }
 
-impl RpcImpl for GetUserMatchingBatch {
+impl RpcImpl for GetUserMatchingPage {
   async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
-    let Self { session_token } = self;
+    let Self {
+      session_token,
+      page,
+    } = self;
 
     let session_token: SessionToken =
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
@@ -449,12 +452,17 @@ impl RpcImpl for GetUserMatchingBatch {
       .await?
       .ok_or_eyre("user matching query not found")?;
 
-    let batch_res = txn
-      .query_idx_matching(&session_token.user_id, matching_profile, matching_query)
+    let page_res = txn
+      .get_idx_matching_page(
+        &session_token.user_id,
+        matching_profile,
+        matching_query,
+        page,
+      )
       .await?;
 
     txn.commit().await?;
 
-    Ok(batch_res)
+    Ok(page_res)
   }
 }

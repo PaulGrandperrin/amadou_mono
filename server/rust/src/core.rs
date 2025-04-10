@@ -118,7 +118,7 @@ impl Core {
       RpcEnum::SetUserMatchingProfile(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::GetUserMatchingQuery(args) => self.call_meth_and_serialize(args).await?,
       RpcEnum::SetUserMatchingQuery(args) => self.call_meth_and_serialize(args).await?,
-      RpcEnum::GetUserMatchingBatch(args) => self.call_meth_and_serialize(args).await?,
+      RpcEnum::GetUserMatchingPage(args) => self.call_meth_and_serialize(args).await?,
     };
 
     Ok(r)
