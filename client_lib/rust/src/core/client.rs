@@ -8,11 +8,12 @@ use amadou_common_lib::{
   constants::APP_ID,
   newtypes::bytes_of::{BytesOf, Packable},
   rpc::{
-    GetUserEmail, GetUserMatchingBatch, GetUserMatchingProfile, GetUserMatchingQuery,
-    GetUserSecretData, Greet, LoginFinish, LoginFinishRet, LoginStart, LoginStartRet,
-    NewCredentials, NewCredentialsAction, NewCredentialsRet, SessionTokenSealed, SetCredentials,
-    SetCredentialsRet, SetUserGeolocalisation, SetUserMatchingProfile, SetUserMatchingQuery,
-    SetUserSecretData, UserMatchingProfile, UserMatchingQuery, UserSecretDataSealed,
+    GetUserEmail, GetUserMatchingPage, GetUserMatchingProfile, GetUserMatchingQuery,
+    GetUserSecretData, Greet, LoginFinish, LoginFinishRet, LoginStart, LoginStartRet, MatchingPage,
+    MatchingPageResult, NewCredentials, NewCredentialsAction, NewCredentialsRet,
+    SessionTokenSealed, SetCredentials, SetCredentialsRet, SetUserMatchingProfile,
+    SetUserMatchingQuery, SetUserSecretData, UserMatchingProfile, UserMatchingQuery,
+    UserSecretDataSealed,
   },
 };
 use borsh::{BorshDeserialize, BorshSerialize};
@@ -374,28 +375,15 @@ impl AuthedClient {
     Ok(())
   }
 
-  pub async fn set_geolocalisation(&self, geolocalisation: Option<(f64, f64)>) -> ApiResult<()> {
-    self
-      .api_client
-      .call(SetUserGeolocalisation {
-        session_token: self.session_token.clone(),
-        geolocalisation,
-      })
-      .await?;
-
-    Ok(())
-  }
-
-  pub async fn get_matching_match(&self, new_batch: bool) -> ApiResult<Vec<Vec<u8>>> {
+  pub async fn get_matching_page(&self, page: MatchingPage) -> ApiResult<MatchingPageResult> {
     Ok(
       self
         .api_client
-        .call(GetUserMatchingBatch {
+        .call(GetUserMatchingPage {
           session_token: self.session_token.clone(),
-          new_batch,
+          page,
         })
-        .await?
-        .user_ids,
+        .await?,
     )
   }
 }

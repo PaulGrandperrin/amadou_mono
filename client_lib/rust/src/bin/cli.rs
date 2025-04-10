@@ -127,6 +127,7 @@ async fn exec_line_logged_out(
             UserMatchingProfile {
               birth_year: birth_year.parse()?,
               sex_gender: ProfileSexGender::try_from(*sex_gender)?,
+              geolocalisation: None,
             },
           )
           .await?,
@@ -166,6 +167,15 @@ async fn exec_line_logged_in(
       .set_matching_profile(UserMatchingProfile {
         birth_year: birth_year.parse()?,
         sex_gender: ProfileSexGender::try_from(*sex_gender)?,
+        geolocalisation: None,
+      })
+      .await
+      .map(|()| (None, None)),
+    ["set_matching_profile", birth_year, sex_gender, lat, lng] => client
+      .set_matching_profile(UserMatchingProfile {
+        birth_year: birth_year.parse()?,
+        sex_gender: ProfileSexGender::try_from(*sex_gender)?,
+        geolocalisation: Some((lat.parse()?, lng.parse()?)),
       })
       .await
       .map(|()| (None, None)),
@@ -173,25 +183,17 @@ async fn exec_line_logged_in(
       .get_matching_query()
       .await
       .map(|p| (Some(format!("{:?}", p)), None)),
-    ["set_matching_query", distance, birth_year_min, birth_year_max, sex_gender] => client
+    ["set_matching_query", search_distance, birth_year_min, birth_year_max, sex_gender] => client
       .set_user_matching_query(UserMatchingQuery {
-        distance: distance.parse()?,
+        search_distance: search_distance.parse()?,
         birth_year_min: birth_year_min.parse()?,
         birth_year_max: birth_year_max.parse()?,
         sex_gender: QuerySexGender::try_from(*sex_gender)?,
       })
       .await
       .map(|()| (None, None)),
-    ["set_geoloc"] => client
-      .set_geolocalisation(None)
-      .await
-      .map(|()| (None, None)),
-    ["set_geoloc", lat, lng] => client
-      .set_geolocalisation(Some((lat.parse()?, lng.parse()?)))
-      .await
-      .map(|()| (None, None)),
-    ["get_matching_batch", new_batch] => client
-      .get_matching_match(new_batch.parse()?)
+    ["get_matching_page", page] => client
+      .get_matching_page(page.parse()?)
       .await
       .map(|user_ids| (Some(format!("{:?}", user_ids)), None)),
     _ => Err(ApiError::new().with_msg("invalid command")),
