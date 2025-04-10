@@ -432,10 +432,7 @@ impl RpcImpl for GetUserMatchingQuery {
 
 impl RpcImpl for GetUserMatchingBatch {
   async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
-    let Self {
-      session_token,
-      new_batch,
-    } = self;
+    let Self { session_token } = self;
 
     let session_token: SessionToken =
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
@@ -452,24 +449,12 @@ impl RpcImpl for GetUserMatchingBatch {
       .await?
       .ok_or_eyre("user matching query not found")?;
 
-    let mut batch_counter = txn
-      .get_user_search_batch_counter(&session_token.user_id)
-      .await?
-      .unwrap_or_default();
-
-    if new_batch {
-      batch_counter += 1;
-      txn.set_user_search_batch_counter(&session_token.user_id, batch_counter);
-    }
-
-    let user_ids = txn
-      .query_idx_search(matching_profile, matching_query, batch_counter)
+    let batch_res = txn
+      .query_idx_matching(&session_token.user_id, matching_profile, matching_query)
       .await?;
 
-    if new_batch {
-      txn.commit().await?;
-    }
+    txn.commit().await?;
 
-    Ok(Self::Ret { user_ids })
+    Ok(batch_res)
   }
 }

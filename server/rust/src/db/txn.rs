@@ -1,11 +1,13 @@
-use std::cmp;
+use std::f64::consts::PI;
 use std::fmt::Debug;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::{cmp, f64};
 
 use amadou_common_lib::newtypes::bytes_of::BytesOf;
 use amadou_common_lib::rpc::{
-  ProfileBirthSex, ProfileGender, ProfileSexGender, QueryBirthSex, QueryGender, QuerySexGender,
-  UserMasterkeySealed, UserMatchingProfile, UserMatchingQuery, UserSecretDataSealed,
+  MatchingBatchResult, ProfileBirthSex, ProfileGender, ProfileSexGender, QueryBirthSex,
+  QueryGender, QuerySexGender, UserMasterkeySealed, UserMatchingProfile, UserMatchingQuery,
+  UserSecretDataSealed,
 };
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::{self, bail, OptionExt};
@@ -15,14 +17,29 @@ use foundationdb::tuple::{Element, TupleUnpack};
 use foundationdb::RangeOption;
 use foundationdb::{directory::DirectorySubspace, tuple::TuplePack};
 use futures::TryStreamExt;
+use h3o::{LatLng, Resolution};
 use num_derive::{FromPrimitive, ToPrimitive};
 use num_traits::FromPrimitive;
 use num_traits::ToPrimitive;
-use opaque_ke::rand::rngs::StdRng;
-use opaque_ke::rand::{Rng, SeedableRng};
+use rand::{Rng, SeedableRng};
+use rand_xoshiro::Xoshiro256PlusPlus;
 use tracing::{error, instrument};
 
+use crate::crypto::perm64bits::KEY_SIZE as PERM64_KEY_SIZE;
+
 use super::geospatial;
+
+const GEOPERM_KEY: [u8; PERM64_KEY_SIZE] = [
+  0xe5, 0x20, 0x71, 0xb5, 0x48, 0x20, 0xf5, 0xb8, 0x35, 0xd5, 0x39, 0x60, 0x8b, 0x4a, 0x08, 0x11,
+];
+
+const MAX_SEARCHED_CELL: f64 = 100.0;
+/// at Resolution 4, the hexagonal cicumradius ~= 25km and area ~= 1600km2, good for distance search of a few hundred kms
+const RESOLUTION_COARSEST: Resolution = Resolution::Four;
+/// at Resoltion 8, the hexagonal cicumradius ~= 500m and area ~= 0.66km2, good for distance search of a few kms
+const RESOLUTION_FINEST: Resolution = Resolution::Eight;
+
+const MATCHING_GET_RANGE_LIMIT: usize = 10; // TODO(prod): change to a higher value
 
 pub struct Txn {
   inner: Option<foundationdb::Transaction>,
@@ -166,10 +183,11 @@ impl Txn {
     &self,
     start: &[u8],
     end: &[u8],
+    limit: Option<usize>,
     snapshot: bool,
   ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
     let opt = RangeOption {
-      limit: None,
+      limit,
       mode: StreamingMode::WantAll,
       ..RangeOption::from((start, end))
     };
@@ -189,12 +207,13 @@ impl Txn {
     &self,
     start: &(impl TuplePack + Debug),
     end: &(impl TuplePack + Debug),
+    limit: Option<usize>,
     snapshot: bool,
   ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
     let start = self.dss.pack(start);
     let end = self.dss.pack(end);
 
-    self._get_range(&start, &end, snapshot).await
+    self._get_range(&start, &end, limit, snapshot).await
   }
 
   fn _prefix_tuple_to_range(
@@ -223,11 +242,12 @@ impl Txn {
   async fn get_starts_with(
     &self,
     prefix: &(impl TuplePack + Debug),
+    limit: Option<usize>,
     snapshot: bool,
   ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
     let (start, end) = self._prefix_tuple_to_range(prefix)?;
 
-    self._get_range(&start, &end, snapshot).await
+    self._get_range(&start, &end, limit, snapshot).await
   }
 
   /// returns previous value if the key didn't exist yet and was created with the given value
@@ -265,12 +285,17 @@ impl Txn {
   // public api
 
   pub async fn debug_starts_with(&self, line: &str) -> eyre::Result<Vec<(String, String)>> {
+    let limit = Some(100);
     let split_line = line.split_ascii_whitespace().collect::<Vec<_>>();
     let res = match split_line.as_slice() {
-      ["idx_email", email] => self.get_starts_with(&("idx_email", email), true).await?,
+      ["idx_email", email] => {
+        self
+          .get_starts_with(&("idx_email", email), limit, true)
+          .await?
+      }
       ["idx_matching", date] => {
         self
-          .get_starts_with(&("idx_matching", date.parse::<u16>()?), true)
+          .get_starts_with(&("idx_matching", date.parse::<u16>()?), limit, true)
           .await?
       }
       ["idx_matching", date, geo] => {
@@ -281,6 +306,7 @@ impl Txn {
               date.parse::<u16>()?,
               HEXUPPER.decode(geo[2..].as_bytes())?,
             ),
+            limit,
             true,
           )
           .await?
@@ -294,6 +320,7 @@ impl Txn {
               HEXUPPER.decode(geo[2..].as_bytes())?,
               HEXUPPER.decode(user_id[2..].as_bytes())?,
             ),
+            limit,
             true,
           )
           .await?
@@ -302,6 +329,7 @@ impl Txn {
         self
           .get_starts_with(
             &("user_id", HEXUPPER.decode(user_id[2..].as_bytes())?),
+            limit,
             true,
           )
           .await?
@@ -310,11 +338,12 @@ impl Txn {
         self
           .get_starts_with(
             &("user_id", HEXUPPER.decode(user_id[2..].as_bytes())?, field),
+            limit,
             true,
           )
           .await?
       }
-      [prefix] => self.get_starts_with(prefix, true).await?,
+      [prefix] => self.get_starts_with(prefix, limit, true).await?,
       _ => {
         error!("invalid command");
         vec![]
@@ -554,7 +583,7 @@ impl Txn {
     query: &UserMatchingQuery,
   ) -> eyre::Result<()> {
     let UserMatchingQuery {
-      distance,
+      search_distance,
       birth_year_min,
       birth_year_max,
       sex_gender,
@@ -564,7 +593,7 @@ impl Txn {
 
     self.set(
       &("user_id", user_id, "matching_query_distance"),
-      &distance.to_be_bytes(),
+      &search_distance.to_be_bytes(),
     );
     self.set(
       &("user_id", user_id, "matching_query_birth_year_min"),
@@ -616,11 +645,11 @@ impl Txn {
       )
       .await?;
 
-    Ok(distance.and_then(|distance| {
+    Ok(distance.and_then(|search_distance| {
       birth_year_min.and_then(|birth_year_min| {
         birth_year_max.and_then(|birth_year_max| {
           sex_gender.map(|sex_gender| UserMatchingQuery {
-            distance,
+            search_distance,
             birth_year_min,
             birth_year_max,
             sex_gender,
@@ -630,23 +659,34 @@ impl Txn {
     }))
   }
 
-  pub fn set_user_search_batch_counter(&self, user_id: &[u8], value: u64) {
-    self.set(
-      &("user_id", user_id, "search_batch_counter"),
-      &value.to_be_bytes(),
-    );
+  // indexes
+
+  fn set_user_matching_pagination_state(
+    &self,
+    user_id: &[u8],
+    state: Option<UserMatchingPaginationState>,
+  ) {
+    if let Some(state) = state {
+      self.set(
+        &("user_id", user_id, "matching", "pagination_state"),
+        &borsh::to_vec(&state).expect("serializable"),
+      );
+    } else {
+      self.delete(&("user_id", user_id, "matching", "pagination_state"));
+    }
   }
 
-  pub async fn get_user_search_batch_counter(&self, user_id: &[u8]) -> eyre::Result<Option<u64>> {
+  async fn get_user_matching_pagination_state(
+    &self,
+    user_id: &[u8],
+  ) -> eyre::Result<Option<UserMatchingPaginationState>> {
     self
-      .get_with_conv(
-        &("user_id", user_id, "search_batch_counter"),
-        u64::from_be_bytes,
+      .get_with_conv_res(
+        &("user_id", user_id, "matching", "pagination_state"),
+        |v: Vec<u8>| borsh::from_slice(&v),
       )
       .await
   }
-
-  // indexes
 
   async fn update_idx_matching_before(&self, user_id: &[u8]) -> eyre::Result<UpdateIdxSearchState> {
     Ok(UpdateIdxSearchState {
@@ -659,132 +699,227 @@ impl Txn {
   async fn update_idx_matching_after(&self, before: UpdateIdxSearchState) -> eyre::Result<()> {
     let UpdateIdxSearchState {
       user_id,
-      matching_profile,
-      matching_query,
+      matching_profile: matching_profile_before,
+      matching_query: matching_query_before,
     } = before;
-    if let (Some(matching_profile), Some(matching_query)) = (matching_profile, matching_query) {
+    use crate::crypto::perm64bits::*;
+
+    // if the user had a profile and a query, it has an entry in the index, which needs to first be removed
+    if let (Some(matching_profile), Some(matching_query)) =
+      (&matching_profile_before, &matching_query_before)
+    {
       if let Some((lat, lng)) = matching_profile.geolocalisation {
-        let geo = geospatial::coords_to_h3prefix(lat, lng)?;
-        let idx_sex_gender =
-          IdxSexGender::from((matching_profile.sex_gender, matching_query.sex_gender));
-        self.delete(&(
-          "idx_matching",
-          idx_sex_gender,
-          geo.as_slice(),
-          "dist",
-          matching_query.distance,
-          &user_id,
-        ));
+        let coords = h3o::LatLng::new(lat, lng)?;
+        for resolution in Resolution::range(RESOLUTION_COARSEST, RESOLUTION_FINEST) {
+          let cell: u64 = coords.to_cell(resolution).into();
+
+          // Here we use a pseudorandom bijective function (aka a pseudo-random permutation (PRP))
+          // to spread out the geocell's storage and load across the cluster but with a guarantee
+          // that there will never be a conflicting outputs from different inputs.
+          // This PRP is a 64bit block cipher.
+          // A stream cipher can't work because small changes in the
+          // input don't have a cascading effect in the output. also, the key could me easily be recovered
+          // as we don't use a nonce.
+          // We can't use a block cipher with a smaller or bigger width because there's not easy way to use it
+          // to construct a PRP of a different width.
+          let cell_permuted = permute(cell, &GEOPERM_KEY);
+
+          self.delete(&(
+            "idx_matching",
+            "geo",
+            u8::from(resolution) as u16,
+            cell_permuted,
+            "dist",
+            matching_query.search_distance,
+            &user_id,
+          ));
+        }
       }
     }
 
-    let matching_profile = self.get_user_matching_profile(&user_id).await?;
-    let matching_query = self.get_user_matching_query(&user_id).await?;
+    let matching_profile_after = self.get_user_matching_profile(&user_id).await?;
+    let matching_query_after = self.get_user_matching_query(&user_id).await?;
 
-    if let (Some(matching_profile), Some(matching_query)) = (matching_profile, matching_query) {
+    // if our profile or query has changed, we need to reset the matching pagination state
+    if matching_profile_before != matching_profile_after
+      || matching_query_before != matching_query_after
+    {
+      self.set_user_matching_pagination_state(&user_id, None);
+    }
+
+    // if the user has a profile and a query, we need to insert an entry into the matching index
+    if let (Some(matching_profile), Some(matching_query)) =
+      (matching_profile_after, matching_query_after)
+    {
       if let Some((lat, lng)) = matching_profile.geolocalisation {
-        let geo = geospatial::coords_to_h3prefix(lat, lng)?;
-        let idx_sex_gender = IdxSexGender::from((
-          matching_profile.sex_gender.clone(),
-          matching_query.sex_gender.clone(),
-        ));
-        let distance = matching_query.distance;
-        let idx_matching_value = IdxMatchingValue {
+        let coords = h3o::LatLng::new(lat, lng)?;
+        let search_distance = matching_query.search_distance;
+        let idx_matching_value = borsh::to_vec(&IdxMatchingValue {
           profile: matching_profile,
           query: matching_query,
-        };
+        })?;
 
-        self.set(
-          &(
-            "idx_matching",
-            idx_sex_gender,
-            geo.as_slice(),
-            "dist",
-            distance,
-            &user_id,
-          ),
-          &borsh::to_vec(&idx_matching_value)?,
-        );
+        for resolution in Resolution::range(RESOLUTION_COARSEST, RESOLUTION_FINEST) {
+          let cell: u64 = coords.to_cell(resolution).into();
+          let cell_permuted = permute(cell, &GEOPERM_KEY);
+
+          self.set(
+            &(
+              "idx_matching",
+              "geo",
+              u8::from(resolution) as u16,
+              cell_permuted,
+              "dist",
+              search_distance,
+              &user_id,
+            ),
+            &idx_matching_value,
+          );
+        }
       }
     }
 
     Ok(())
   }
 
-  pub async fn query_idx_search(
+  pub async fn query_idx_matching(
     &self,
+    user_id: &[u8],
     matching_profile: UserMatchingProfile,
     matching_query: UserMatchingQuery,
-    batch_counter: u64,
-  ) -> eyre::Result<Vec<Vec<u8>>> {
-    let UserMatchingProfile {
-      sex_gender: profile_sex_gender,
-      geolocalisation,
-      ..
-    } = matching_profile.clone();
+  ) -> eyre::Result<MatchingBatchResult> {
+    use crate::crypto::perm64bits::*;
 
-    let UserMatchingQuery {
-      distance: query_distance,
-      sex_gender: query_sex_gender,
-      ..
-    } = matching_query.clone();
+    // find the finest resolution that doesn't blow our budget of maximum cell to search
+    let search_distance = matching_query.search_distance;
+    let search_area = PI * search_distance * search_distance;
+    let resolution = Resolution::range(Resolution::Four, Resolution::Eight)
+      .rev()
+      .find(|&r| search_area < MAX_SEARCHED_CELL * r.area_m2()) // good enough approximation
+      .ok_or_eyre("search distance too big")?;
 
-    let (lat, lng) = geolocalisation.ok_or_eyre("can't search a match without geolocalisation")?;
+    // compute the list of cells within the search distance
+    // along with their min distance to the search center
+    let (lat, lng) = matching_profile
+      .geolocalisation
+      .ok_or_eyre("can't search a match without geolocalisation")?;
+    let coords = LatLng::new(lat, lng)?;
+    let mut cells_and_min_distances =
+      geospatial::cap_to_cells_and_min_distances(coords, search_distance, resolution)
+        .collect::<Vec<_>>();
 
-    // construct all the ranges/batch in the index that contain some part of the query's result
-    let mut ranges = Vec::new();
-    for idx_sex_gender in
-      IdxSexGender::iter_from_sex_gender_prefs(&profile_sex_gender, &query_sex_gender)
-    {
-      for (geoprefix, geoprefix_distance) in
-        geospatial::distance_search_to_geo_prefixes_and_distances(lat, lng, query_distance)?
-      {
-        ranges.push((idx_sex_gender.clone(), geoprefix, geoprefix_distance));
-      }
-    }
-
-    // deterministically shuffle (=pseudorandomly sort) the ranges/batches
-    let mut rng = StdRng::seed_from_u64(0);
-    for i in (1..ranges.len()).rev() {
-      let j = rng.gen_range(0..=i);
-      ranges.swap(i, j);
-    }
-
-    if ranges.is_empty() {
+    if cells_and_min_distances.is_empty() {
       bail!("unexpected empty range list")
     }
 
-    // select one range/batch using the user's batch counter
-    let (idx_sex_gender, geoprefix, cell_distance) =
-      ranges[(batch_counter % ranges.len() as u64) as usize].clone();
+    // deterministically shuffle (=pseudorandom permutation) the cells
+    let mut rng = Xoshiro256PlusPlus::seed_from_u64(0); // no need for cryptographic Rng or seed
+    for i in (1..cells_and_min_distances.len()).rev() {
+      let j = rng.random_range(0..=i);
+      cells_and_min_distances.swap(i, j);
+    }
 
-    let mut matched_user_ids = Vec::new();
+    // based on the pagination state, determine the starting cell, distance and user id
+    let (cell_index, cell, min_distance, start_user_id) =
+      match self.get_user_matching_pagination_state(&user_id).await? {
+        None => {
+          let (cell, min_distance) = cells_and_min_distances[0];
+          (0, cell, min_distance, vec![])
+        }
+        Some(UserMatchingPaginationState {
+          cell_index,
+          opt_last_entry: None,
+        }) => {
+          let (cell, min_distance) = cells_and_min_distances[cell_index as usize];
+          (cell_index, cell, min_distance, vec![])
+        }
+        Some(UserMatchingPaginationState {
+          cell_index,
+          opt_last_entry: Some((last_min_distance, last_user_id)),
+        }) => {
+          let (cell, _) = cells_and_min_distances[cell_index as usize];
+          // we start our range search from the next user id after the last one
+          let start_user_id = ((u128::from_be_bytes(last_user_id.try_into().unwrap())) + 1)
+            .to_be_bytes()
+            .to_vec();
+          (cell_index, cell, last_min_distance, start_user_id)
+        }
+      };
+
+    // see comment in the index updating code for the logic behind this
+    let cell_permuted = permute(cell.into(), &GEOPERM_KEY);
+
     let kvs = self
       .get_range(
         &(
           "idx_matching",
-          idx_sex_gender.clone(),
-          geoprefix.clone(),
+          "geo",
+          u8::from(resolution) as u16,
+          cell_permuted,
           "dist",
-          cell_distance, // the people we query should also query as far as we are from them
+          min_distance,
+          start_user_id,
         ),
         &(
           "idx_matching",
-          idx_sex_gender.clone(),
-          geoprefix.clone(),
+          "geo",
+          u8::from(resolution) as u16,
+          cell_permuted,
           "dist",
           f64::INFINITY,
         ),
+        Some(MATCHING_GET_RANGE_LIMIT),
         true,
       )
       .await?;
+
+    // if we were at the end of this cell
+    if kvs.is_empty() {
+      // if there's more cells, set the state to the next one and return
+      if ((cell_index + 1) as usize) < cells_and_min_distances.len() {
+        self.set_user_matching_pagination_state(
+          &user_id,
+          Some(UserMatchingPaginationState {
+            cell_index: cell_index + 1,
+            opt_last_entry: None,
+          }),
+        );
+        return Ok(MatchingBatchResult::Ok { user_ids: vec![] });
+      } else {
+        // there's no more cells / batches
+        self.set_user_matching_pagination_state(&user_id, None);
+        return Ok(MatchingBatchResult::EndOfBatches);
+      }
+    }
+
+    // extract the last entry details needed to save in the pagination state
+    let (_, _, _, _, _, last_min_distance, last_user_id): (
+      String,
+      String,
+      u16,
+      u64,
+      String,
+      f64,
+      Vec<u8>,
+    ) = self.dss.unpack(&kvs.last().expect("not empty").0)?;
+
+    // save the last entry details in the pagination state
+    self.set_user_matching_pagination_state(
+      &user_id,
+      Some(UserMatchingPaginationState {
+        cell_index,
+        opt_last_entry: Some((last_min_distance, last_user_id)),
+      }),
+    );
+
+    let mut matched_user_ids = Vec::new();
     for (key, value) in kvs {
       // the index will overmatch by design, we need to filter out the surplus
       // we stored the matching profile and query of the indexed user in the value of the entry,
       // so use that to check for a reciprocal match
       let matched = IdxMatchingValue::try_from_slice(&value)?;
 
-      // check if the 2 users are a fully reciprocal match
+      // check if the 2 users are a complete reciprocal match
       if UserMatchingQuery::reciprocal_match(
         &matching_query,
         &matching_profile,
@@ -792,14 +927,16 @@ impl Txn {
         &matched.profile,
       )? {
         // extract the user_id from the key
-        let (_, _, _, _, _, user_id): (String, IdxSexGender, Vec<u8>, String, f64, Vec<u8>) =
+        let (_, _, _, _, _, _, user_id): (String, String, u16, u64, String, f64, Vec<u8>) =
           self.dss.unpack(&key)?;
         // add the user_id to the list of matches
         matched_user_ids.push(user_id);
       }
     }
 
-    Ok(matched_user_ids)
+    Ok(MatchingBatchResult::Ok {
+      user_ids: matched_user_ids,
+    })
   }
 
   async fn update_idx_email_before(&self, user_id: &[u8]) -> eyre::Result<UpdateIdxEmailState> {
@@ -1019,4 +1156,10 @@ impl<'de> TupleUnpack<'de> for IdxSexGender {
     TupleUnpack::unpack(input, tuple_depth)
       .map(|(s, u)| (s, Self::from_u16(u).expect("no overflow")))
   }
+}
+
+#[derive(Debug, BorshSerialize, BorshDeserialize)]
+struct UserMatchingPaginationState {
+  cell_index: u16,
+  opt_last_entry: Option<(f64, Vec<u8>)>,
 }

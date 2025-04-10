@@ -60,7 +60,7 @@ fn radius_to_k(
     .expect("the list of k has no higher bound so a match is certain")
 }
 
-fn cap_to_cells_and_distances(
+pub fn cap_to_cells_and_min_distances(
   center: LatLng,
   search_radius_m: f64, // in meters // TODO use radians
   resolution: Resolution,
@@ -71,20 +71,20 @@ fn cap_to_cells_and_distances(
 
   let filtered_cells = cells.into_iter().filter_map(move |cell| {
     let cell_center = LatLng::from(cell);
-    let distance = center.distance_m(cell_center) - resolution.edge_length_m();
-    (distance < search_radius_m).then_some((cell, distance))
+    let min_distance = center.distance_m(cell_center) - resolution.edge_length_m();
+    (min_distance < search_radius_m).then_some((cell, min_distance))
   });
   filtered_cells
 }
 
-pub fn distance_search_to_geo_prefixes_and_distances(
+pub fn distance_search_to_geo_prefixes_and_min_distances(
   lat: f64,
   lng: f64,
   distance: f64,
 ) -> eyre::Result<impl Iterator<Item = (Vec<u8>, f64)>> {
   let coord = LatLng::new(lat, lng)?;
   Ok(
-    cap_to_cells_and_distances(coord, distance, Resolution::Eight)
+    cap_to_cells_and_min_distances(coord, distance, Resolution::Eight)
       .map(|(c, d)| (CellIndexIntoPrefixNotation::into_prefix_notation(c), d)),
   )
 }
