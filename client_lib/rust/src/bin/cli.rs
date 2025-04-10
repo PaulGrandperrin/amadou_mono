@@ -2,9 +2,7 @@ use amadou_client_lib::{
   api_error::{ApiError, ApiResult},
   core::client::{AuthedClient, Client},
 };
-use amadou_common_lib::rpc::{
-  ProfileSexGender, QuerySexGender, UserMatchingProfile, UserMatchingQuery,
-};
+use amadou_common_lib::rpc::{UserMatchingProfile, UserMatchingQuery};
 use color_eyre::eyre;
 use rustyline::{error::ReadlineError, DefaultEditor};
 use tracing::{error, info};
@@ -126,7 +124,7 @@ async fn exec_line_logged_out(
             password,
             UserMatchingProfile {
               birth_year: birth_year.parse()?,
-              sex_gender: ProfileSexGender::try_from(*sex_gender)?,
+              sex_gender: sex_gender.parse()?,
               geolocalisation: None,
             },
           )
@@ -166,7 +164,7 @@ async fn exec_line_logged_in(
     ["set_matching_profile", birth_year, sex_gender] => client
       .set_matching_profile(UserMatchingProfile {
         birth_year: birth_year.parse()?,
-        sex_gender: ProfileSexGender::try_from(*sex_gender)?,
+        sex_gender: sex_gender.parse()?,
         geolocalisation: None,
       })
       .await
@@ -174,7 +172,7 @@ async fn exec_line_logged_in(
     ["set_matching_profile", birth_year, sex_gender, lat, lng] => client
       .set_matching_profile(UserMatchingProfile {
         birth_year: birth_year.parse()?,
-        sex_gender: ProfileSexGender::try_from(*sex_gender)?,
+        sex_gender: sex_gender.parse()?,
         geolocalisation: Some((lat.parse()?, lng.parse()?)),
       })
       .await
@@ -188,7 +186,7 @@ async fn exec_line_logged_in(
         search_distance: search_distance.parse()?,
         birth_year_min: birth_year_min.parse()?,
         birth_year_max: birth_year_max.parse()?,
-        sex_gender: QuerySexGender::try_from(*sex_gender)?,
+        sex_gender: sex_gender.parse()?,
       })
       .await
       .map(|()| (None, None)),
