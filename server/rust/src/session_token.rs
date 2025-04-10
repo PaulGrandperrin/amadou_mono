@@ -1,14 +1,14 @@
 use amadou_common_lib::{
   crypto::sealed::Sealable,
   newtypes::bytes_of::{BytesOf, Packable},
-  rpc::SessionTokenSealed,
+  rpc::{SessionTokenSealed, UserId},
 };
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre;
 
 #[derive(Debug, BorshSerialize, BorshDeserialize)]
 pub struct SessionToken {
-  pub user_id: Vec<u8>,
+  pub user_id: BytesOf<UserId>,
   pub timestamp: u64,
 }
 
@@ -25,7 +25,7 @@ impl Sealable for SessionTokenPackedPriv {
 }
 
 impl SessionToken {
-  pub fn new(user_id: Vec<u8>) -> Self {
+  pub fn new(user_id: BytesOf<UserId>) -> Self {
     Self {
       user_id,
       timestamp: chrono::Utc::now().timestamp() as u64,

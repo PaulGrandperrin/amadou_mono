@@ -7,7 +7,7 @@ use amadou_common_lib::{
     GetUserEmail, GetUserMatchingPage, GetUserMatchingProfile, GetUserMatchingQuery,
     GetUserSecretData, Greet, GreetRet, LoginFinish, LoginStart, NewCredentials,
     NewCredentialsAction, RpcTrait, ServerLoginStateSealed, ServerRegistrationStateSealed,
-    SetCredentials, SetUserMatchingProfile, SetUserMatchingQuery, SetUserSecretData,
+    SetCredentials, SetUserMatchingProfile, SetUserMatchingQuery, SetUserSecretData, UserId,
     UserMatchingProfile, UserSecretDataSealed,
   },
 };
@@ -34,7 +34,7 @@ use crate::{
 struct ServerRegistrationState {
   // TODO wrap in version enum
   // TODO add a timestamp to limit the lifetime
-  user_id: Vec<u8>,
+  user_id: BytesOf<UserId>,
   email: String,
   create_user: Option<(BytesOf<UserSecretDataSealed>, UserMatchingProfile)>,
 }
@@ -95,7 +95,7 @@ impl RpcImpl for NewCredentials {
           // in order to prevent leaking if an email is registered or not
 
           // gen random user_id
-          let user_id: Vec<_> = rand::thread_rng().gen::<[u8; 16]>().into(); // 128bits
+          let user_id = rand::thread_rng().gen::<[u8; 16]>().into(); // 128bits
           (user_id, Some(create_user.to_owned()))
         }
       };
@@ -182,11 +182,13 @@ impl RpcImpl for SetCredentials {
   }
 }
 
+enum OpaqueLoginState {}
+
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
 struct ServerLoginState {
   // TODO wrap in version enum
-  opq_state: Vec<u8>,
-  user_id: Vec<u8>,
+  opq_state: BytesOf<OpaqueLoginState>,
+  user_id: BytesOf<UserId>,
   // secret_masterkey: SecretBox<Masterkey>,
   // version_masterkey: u32,
   // TODO add timestamp to limit the lifetime
@@ -219,7 +221,9 @@ impl RpcImpl for LoginStart {
         .as_slice()
         .try_into()
         .unwrap();
-      blake3::keyed_hash(key, email.as_bytes()).as_bytes()[..16].to_vec() // generate a cryptographic hash of the email keyed with the server secret key
+      blake3::keyed_hash(key, email.as_bytes()).as_bytes()[..16]
+        .to_vec()
+        .into() // generate a cryptographic hash of the email keyed with the server secret key
 
       // let mut h = blake3::Hasher::new_keyed(key);
       // h.update(email.as_bytes());
@@ -243,7 +247,7 @@ impl RpcImpl for LoginStart {
       &core.opaque_setup,
       optional_opaque_registration, // NOTE it is important to pass None if the user is not registered to avoid leaking registration status
       opq_msg,
-      &user_id,
+      user_id.as_ref(),
       ServerLoginStartParameters {
         context: None,
         identifiers: Identifiers {
@@ -254,7 +258,7 @@ impl RpcImpl for LoginStart {
     )?;
 
     let opq_msg = message.serialize().to_vec().into();
-    let opq_state = state.serialize().to_vec();
+    let opq_state = state.serialize().to_vec().into();
 
     let secret_server_state = ServerLoginState { opq_state, user_id }
       .pack()?

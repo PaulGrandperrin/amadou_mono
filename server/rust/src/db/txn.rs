@@ -6,7 +6,7 @@ use std::{cmp, f64};
 use amadou_common_lib::newtypes::bytes_of::BytesOf;
 use amadou_common_lib::rpc::{
   MatchingPage, MatchingPageResult, ProfileBirthSex, ProfileGender, ProfileSexGender,
-  QueryBirthSex, QueryGender, QuerySexGender, UserMasterkeySealed, UserMatchingProfile,
+  QueryBirthSex, QueryGender, QuerySexGender, UserId, UserMasterkeySealed, UserMatchingProfile,
   UserMatchingQuery, UserSecretDataSealed,
 };
 use borsh::{BorshDeserialize, BorshSerialize};
@@ -404,7 +404,7 @@ impl Txn {
 
   pub async fn create_user(
     &self,
-    user_id: &[u8],
+    user_id: &BytesOf<UserId>,
     email: &str,
     secret_data: &BytesOf<UserSecretDataSealed>,
     matching_profile: &UserMatchingProfile,
@@ -413,14 +413,18 @@ impl Txn {
       return Ok(CreateUserRet::EMailAlreadyRegistered);
     }
 
-    if self.get(&("user_id", user_id, "email")).await?.is_some() {
+    if self
+      .get(&("user_id", user_id.as_ref(), "email"))
+      .await?
+      .is_some()
+    {
       return Ok(CreateUserRet::UserIDAlreaderRegistered);
     }
 
     let before_email = self.update_idx_email_before(user_id).await?;
     // let before_search = self.update_idx_search_before(user_id).await?; // useless because at this point geoloc is None so no entry is created
 
-    self.set(&("user_id", user_id, "email"), email.as_bytes());
+    self.set(&("user_id", user_id.as_ref(), "email"), email.as_bytes());
     self.set_user_secret_data(user_id, secret_data);
     self
       .set_user_matching_profile(user_id, matching_profile)
@@ -432,9 +436,17 @@ impl Txn {
     Ok(CreateUserRet::Created)
   }
 
-  pub async fn update_user_email(&self, user_id: &[u8], email: &str) -> eyre::Result<()> {
+  pub async fn update_user_email(
+    &self,
+    user_id: &BytesOf<UserId>,
+    email: &str,
+  ) -> eyre::Result<()> {
     // check that the new email is not already in use
-    if let Some(old_user_id) = self.get(&("idx_email", email, "user_id")).await? {
+    if let Some(old_user_id) = self
+      .get(&("idx_email", email, "user_id"))
+      .await?
+      .map(BytesOf::<UserId>::from)
+    {
       if old_user_id != user_id {
         return Err(eyre::eyre!("Email already in use"));
       }
@@ -443,66 +455,88 @@ impl Txn {
     let before = self.update_idx_email_before(user_id).await?;
 
     // create the new email association
-    self.set(&("user_id", user_id, "email"), email.as_bytes());
+    self.set(&("user_id", user_id.as_ref(), "email"), email.as_bytes());
 
     self.update_idx_email_after(before).await?;
     Ok(())
   }
 
-  pub async fn get_user_id(&self, email: &str) -> eyre::Result<Option<Vec<u8>>> {
-    self.get(&("idx_email", email, "user_id")).await
+  pub async fn get_user_id(&self, email: &str) -> eyre::Result<Option<BytesOf<UserId>>> {
+    Ok(
+      self
+        .get(&("idx_email", email, "user_id"))
+        .await?
+        .map(Into::into),
+    )
   }
 
-  pub async fn get_user_email(&self, user_id: &[u8]) -> eyre::Result<String> {
+  pub async fn get_user_email(&self, user_id: &BytesOf<UserId>) -> eyre::Result<String> {
     self
-      .get_with_conv_res(&("user_id", user_id, "email"), String::from_utf8)
+      .get_with_conv_res(&("user_id", user_id.as_ref(), "email"), String::from_utf8)
       .await?
       .ok_or_eyre("user_id not found")
   }
 
   pub async fn get_user_opaque_registration(
     &self,
-    user_id: &[u8],
+    user_id: &BytesOf<UserId>,
   ) -> eyre::Result<Option<Vec<u8>>> {
-    self.get(&("user_id", user_id, "opaque_registration")).await
+    self
+      .get(&("user_id", user_id.as_ref(), "opaque_registration"))
+      .await
   }
 
-  pub fn set_user_opaque_registration(&self, user_id: &[u8], opaque_registration: &[u8]) {
+  pub fn set_user_opaque_registration(
+    &self,
+    user_id: &BytesOf<UserId>,
+    opaque_registration: &[u8],
+  ) {
     self.set(
-      &("user_id", user_id, "opaque_registration"),
+      &("user_id", user_id.as_ref(), "opaque_registration"),
       opaque_registration,
     );
   }
 
   pub async fn get_user_masterkey(
     &self,
-    user_id: &[u8],
+    user_id: &BytesOf<UserId>,
   ) -> eyre::Result<Option<BytesOf<UserMasterkeySealed>>> {
     self
-      .get_with_conv(&("user_id", user_id, "masterkey"), Vec::<u8>::into)
+      .get_with_conv(&("user_id", user_id.as_ref(), "masterkey"), Vec::<u8>::into)
       .await
   }
 
-  pub fn set_user_masterkey(&self, user_id: &[u8], masterkey: &[u8]) {
-    self.set(&("user_id", user_id, "masterkey"), masterkey);
+  pub fn set_user_masterkey(
+    &self,
+    user_id: &BytesOf<UserId>,
+    masterkey: &BytesOf<UserMasterkeySealed>,
+  ) {
+    self.set(&("user_id", user_id.as_ref(), "masterkey"), masterkey);
   }
 
   pub async fn get_user_secret_data(
     &self,
-    user_id: &[u8],
+    user_id: &BytesOf<UserId>,
   ) -> eyre::Result<Option<BytesOf<UserSecretDataSealed>>> {
     self
-      .get_with_conv(&("user_id", user_id, "secret_data"), Vec::<u8>::into)
+      .get_with_conv(
+        &("user_id", user_id.as_ref(), "secret_data"),
+        Vec::<u8>::into,
+      )
       .await
   }
 
-  pub fn set_user_secret_data(&self, user_id: &[u8], secret_data: &BytesOf<UserSecretDataSealed>) {
-    self.set(&("user_id", user_id, "secret_data"), secret_data);
+  pub fn set_user_secret_data(
+    &self,
+    user_id: &BytesOf<UserId>,
+    secret_data: &BytesOf<UserSecretDataSealed>,
+  ) {
+    self.set(&("user_id", user_id.as_ref(), "secret_data"), secret_data);
   }
 
   pub async fn set_user_matching_profile(
     &self,
-    user_id: &[u8],
+    user_id: &BytesOf<UserId>,
     profile: &UserMatchingProfile,
   ) -> eyre::Result<()> {
     let UserMatchingProfile {
@@ -514,26 +548,26 @@ impl Txn {
     let before = self.update_idx_matching_before(user_id).await?;
 
     self.set(
-      &("user_id", user_id, "matching_profile_birth_year"),
+      &("user_id", user_id.as_ref(), "matching_profile_birth_year"),
       &birth_year.to_be_bytes(),
     );
     self.set(
-      &("user_id", user_id, "matching_profile_sex_gender"),
+      &("user_id", user_id.as_ref(), "matching_profile_sex_gender"),
       &borsh::to_vec(sex_gender)?,
     );
 
     if let Some(geolocalisation) = geolocalisation {
       self.set(
-        &("user_id", user_id, "geoloc_lat"),
+        &("user_id", user_id.as_ref(), "geoloc_lat"),
         &geolocalisation.0.to_be_bytes(),
       );
       self.set(
-        &("user_id", user_id, "geoloc_lng"),
+        &("user_id", user_id.as_ref(), "geoloc_lng"),
         &geolocalisation.1.to_be_bytes(),
       );
     } else {
-      self.delete(&("user_id", user_id, "geoloc_lat"));
-      self.delete(&("user_id", user_id, "geoloc_lng"));
+      self.delete(&("user_id", user_id.as_ref(), "geoloc_lat"));
+      self.delete(&("user_id", user_id.as_ref(), "geoloc_lng"));
     }
 
     self.update_idx_matching_after(before).await?;
@@ -543,27 +577,33 @@ impl Txn {
 
   pub async fn get_user_matching_profile(
     &self,
-    user_id: &[u8],
+    user_id: &BytesOf<UserId>,
   ) -> eyre::Result<Option<UserMatchingProfile>> {
     let birth_year = self
       .get_with_conv(
-        &("user_id", user_id, "matching_profile_birth_year"),
+        &("user_id", user_id.as_ref(), "matching_profile_birth_year"),
         u16::from_be_bytes,
       )
       .await?;
 
     let sex_gender = self
       .get_with_conv_res(
-        &("user_id", user_id, "matching_profile_sex_gender"),
+        &("user_id", user_id.as_ref(), "matching_profile_sex_gender"),
         |v: Vec<_>| ProfileSexGender::try_from_slice(&v),
       )
       .await?;
 
     let lat = self
-      .get_with_conv(&("user_id", user_id, "geoloc_lat"), f64::from_be_bytes)
+      .get_with_conv(
+        &("user_id", user_id.as_ref(), "geoloc_lat"),
+        f64::from_be_bytes,
+      )
       .await?;
     let lng = self
-      .get_with_conv(&("user_id", user_id, "geoloc_lng"), f64::from_be_bytes)
+      .get_with_conv(
+        &("user_id", user_id.as_ref(), "geoloc_lng"),
+        f64::from_be_bytes,
+      )
       .await?;
 
     let geolocalisation = lat.zip(lng);
@@ -579,7 +619,7 @@ impl Txn {
 
   pub async fn set_user_matching_query(
     &self,
-    user_id: &[u8],
+    user_id: &BytesOf<UserId>,
     query: &UserMatchingQuery,
   ) -> eyre::Result<()> {
     let UserMatchingQuery {
@@ -592,19 +632,19 @@ impl Txn {
     let before = self.update_idx_matching_before(user_id).await?;
 
     self.set(
-      &("user_id", user_id, "matching_query_distance"),
+      &("user_id", user_id.as_ref(), "matching_query_distance"),
       &search_distance.to_be_bytes(),
     );
     self.set(
-      &("user_id", user_id, "matching_query_birth_year_min"),
+      &("user_id", user_id.as_ref(), "matching_query_birth_year_min"),
       &birth_year_min.to_be_bytes(),
     );
     self.set(
-      &("user_id", user_id, "matching_query_birth_year_max"),
+      &("user_id", user_id.as_ref(), "matching_query_birth_year_max"),
       &birth_year_max.to_be_bytes(),
     );
     self.set(
-      &("user_id", user_id, "matching_query_sex_gender"),
+      &("user_id", user_id.as_ref(), "matching_query_sex_gender"),
       &borsh::to_vec(&sex_gender)?,
     );
 
@@ -615,32 +655,32 @@ impl Txn {
 
   pub async fn get_user_matching_query(
     &self,
-    user_id: &[u8],
+    user_id: &BytesOf<UserId>,
   ) -> eyre::Result<Option<UserMatchingQuery>> {
     let distance = self
       .get_with_conv(
-        &("user_id", user_id, "matching_query_distance"),
+        &("user_id", user_id.as_ref(), "matching_query_distance"),
         f64::from_be_bytes,
       )
       .await?;
 
     let birth_year_min = self
       .get_with_conv(
-        &("user_id", user_id, "matching_query_birth_year_min"),
+        &("user_id", user_id.as_ref(), "matching_query_birth_year_min"),
         u16::from_be_bytes,
       )
       .await?;
 
     let birth_year_max = self
       .get_with_conv(
-        &("user_id", user_id, "matching_query_birth_year_max"),
+        &("user_id", user_id.as_ref(), "matching_query_birth_year_max"),
         u16::from_be_bytes,
       )
       .await?;
 
     let sex_gender = self
       .get_with_conv_res(
-        &("user_id", user_id, "matching_query_sex_gender"),
+        &("user_id", user_id.as_ref(), "matching_query_sex_gender"),
         |v: Vec<u8>| QuerySexGender::try_from_slice(&v),
       )
       .await?;
@@ -663,7 +703,7 @@ impl Txn {
 
   fn set_user_matching_pagination_state(
     &self,
-    user_id: &[u8],
+    user_id: &BytesOf<UserId>,
     state: Option<UserMatchingPaginationState>,
     page: MatchingPage,
   ) {
@@ -671,7 +711,7 @@ impl Txn {
       self.set(
         &(
           "user_id",
-          user_id,
+          user_id.as_ref(),
           "matching",
           "pagination_state",
           if page == MatchingPage::Current {
@@ -685,7 +725,7 @@ impl Txn {
     } else {
       self.delete(&(
         "user_id",
-        user_id,
+        user_id.as_ref(),
         "matching",
         "pagination_state",
         if page == MatchingPage::Current {
@@ -699,14 +739,14 @@ impl Txn {
 
   async fn get_user_matching_pagination_state(
     &self,
-    user_id: &[u8],
+    user_id: &BytesOf<UserId>,
     page: MatchingPage,
   ) -> eyre::Result<Option<UserMatchingPaginationState>> {
     self
       .get_with_conv_res(
         &(
           "user_id",
-          user_id,
+          user_id.as_ref(),
           "matching",
           "pagination_state",
           if page == MatchingPage::Current {
@@ -720,7 +760,10 @@ impl Txn {
       .await
   }
 
-  async fn update_idx_matching_before(&self, user_id: &[u8]) -> eyre::Result<UpdateIdxSearchState> {
+  async fn update_idx_matching_before(
+    &self,
+    user_id: &BytesOf<UserId>,
+  ) -> eyre::Result<UpdateIdxSearchState> {
     Ok(UpdateIdxSearchState {
       user_id: user_id.to_owned(),
       matching_profile: self.get_user_matching_profile(user_id).await?,
@@ -763,7 +806,7 @@ impl Txn {
             cell_permuted,
             "dist",
             matching_query.search_distance,
-            &user_id,
+            user_id.as_ref(),
           ));
         }
       }
@@ -804,7 +847,7 @@ impl Txn {
               cell_permuted,
               "dist",
               search_distance,
-              &user_id,
+              user_id.as_ref(),
             ),
             &idx_matching_value,
           );
@@ -817,7 +860,7 @@ impl Txn {
 
   pub async fn get_idx_matching_page(
     &self,
-    user_id: &[u8],
+    user_id: &BytesOf<UserId>,
     matching_profile: UserMatchingProfile,
     matching_query: UserMatchingQuery,
     page: MatchingPage,
@@ -860,7 +903,7 @@ impl Txn {
     {
       None => {
         let (cell, min_distance) = cells_and_min_distances[0];
-        (0, cell, min_distance, vec![])
+        (0, cell, min_distance, vec![].into())
       }
       Some(UserMatchingPaginationState {
         cell_index,
@@ -878,7 +921,7 @@ impl Txn {
             MatchingPage::Current,
           );
         }
-        (cell_index, cell, min_distance, vec![])
+        (cell_index, cell, min_distance, vec![].into())
       }
       Some(UserMatchingPaginationState {
         cell_index,
@@ -886,9 +929,11 @@ impl Txn {
       }) => {
         let (cell, _) = cells_and_min_distances[cell_index as usize];
         // we start our range search from the next user id after the last one
-        let start_user_id = ((u128::from_be_bytes(last_user_id.try_into().unwrap())) + 1)
-          .to_be_bytes()
-          .to_vec();
+        let start_user_id: BytesOf<UserId> =
+          ((u128::from_be_bytes(last_user_id.as_ref().try_into().unwrap())) + 1)
+            .to_be_bytes()
+            .to_vec()
+            .into();
         // if we are fetching a new page, update the current pagination state to it
         if page == MatchingPage::Next {
           self.set_user_matching_pagination_state(
@@ -916,7 +961,7 @@ impl Txn {
           cell_permuted,
           "dist",
           min_distance,
-          start_user_id,
+          start_user_id.as_ref(),
         ),
         &(
           "idx_matching",
@@ -971,6 +1016,7 @@ impl Txn {
       f64,
       Vec<u8>,
     ) = self.dss.unpack(&kvs.last().expect("not empty").0)?;
+    let last_user_id = last_user_id.into();
 
     dbg!(&kvs);
     dbg!(&last_user_id);
@@ -1003,7 +1049,7 @@ impl Txn {
         let (_, _, _, _, _, _, user_id): (String, String, u16, u64, String, f64, Vec<u8>) =
           self.dss.unpack(&key)?;
         // add the user_id to the list of matches
-        matched_user_ids.push(user_id);
+        matched_user_ids.push(user_id.into());
       }
     }
 
@@ -1012,10 +1058,13 @@ impl Txn {
     })
   }
 
-  async fn update_idx_email_before(&self, user_id: &[u8]) -> eyre::Result<UpdateIdxEmailState> {
+  async fn update_idx_email_before(
+    &self,
+    user_id: &BytesOf<UserId>,
+  ) -> eyre::Result<UpdateIdxEmailState> {
     Ok(UpdateIdxEmailState {
       user_id: user_id.to_owned(),
-      email: self.get(&("user_id", user_id, "email")).await?,
+      email: self.get(&("user_id", user_id.as_ref(), "email")).await?,
     })
   }
 
@@ -1039,13 +1088,13 @@ struct IdxMatchingValue {
 
 #[derive(Debug)]
 struct UpdateIdxEmailState {
-  user_id: Vec<u8>,
+  user_id: BytesOf<UserId>,
   email: Option<Vec<u8>>,
 }
 
 #[derive(Debug)]
 struct UpdateIdxSearchState {
-  user_id: Vec<u8>,
+  user_id: BytesOf<UserId>,
   matching_profile: Option<UserMatchingProfile>,
   matching_query: Option<UserMatchingQuery>,
 }
@@ -1234,5 +1283,5 @@ impl<'de> TupleUnpack<'de> for IdxSexGender {
 #[derive(Debug, BorshSerialize, BorshDeserialize)]
 struct UserMatchingPaginationState {
   cell_index: u16,
-  opt_last_entry: Option<(f64, Vec<u8>)>,
+  opt_last_entry: Option<(f64, BytesOf<UserId>)>,
 }
