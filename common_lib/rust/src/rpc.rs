@@ -87,7 +87,7 @@ nest! {
         pub session_token: BytesOf<SessionTokenSealed>,
         pub matching_query: pub struct UserMatchingQuery {
           /// in meters
-          pub distance: f64,
+          pub search_distance: f64,
           /// inclusive
           pub birth_year_min: u16,
           /// inclusive
@@ -98,7 +98,6 @@ nest! {
       }),
       GetUserMatchingBatch(pub struct GetUserMatchingBatch {
         pub session_token: BytesOf<SessionTokenSealed>,
-        pub new_batch: bool,
       }),
     },
     pub client_version: String, // TODO split into platform, api support and build
@@ -224,7 +223,7 @@ impl UserMatchingQuery {
         {
           let distance = h3o::LatLng::new(this_geo.0, this_geo.1)?
             .distance_m(h3o::LatLng::new(other_geo.0, other_geo.1)?);
-          distance <= this_query.distance && distance <= other_query.distance
+          distance <= this_query.search_distance && distance <= other_query.search_distance
         } else {
           tracing::error!("recripocal matching without both geolocalisations");
           false
@@ -413,11 +412,12 @@ impl RpcTrait for SetUserMatchingQuery {
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
-pub struct MatchingBatch {
-  pub user_ids: Vec<Vec<u8>>,
+pub enum MatchingBatchResult {
+  Ok { user_ids: Vec<Vec<u8>> },
+  EndOfBatches,
 }
 impl RpcTrait for GetUserMatchingBatch {
-  type Ret = MatchingBatch;
+  type Ret = MatchingBatchResult;
   fn into_enum(self) -> RpcEnum {
     RpcEnum::GetUserMatchingBatch(self)
   }
