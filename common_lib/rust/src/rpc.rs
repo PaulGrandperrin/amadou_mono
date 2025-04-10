@@ -145,11 +145,11 @@ nest! {
   }
 }
 
-impl TryFrom<&str> for ProfileSexGender {
-  type Error = eyre::Report;
+impl FromStr for ProfileSexGender {
+  type Err = eyre::Report;
 
-  fn try_from(value: &str) -> Result<Self, Self::Error> {
-    Ok(match value {
+  fn from_str(s: &str) -> Result<Self, Self::Err> {
+    Ok(match s {
       "FF" => Self {
         birth_sex: ProfileBirthSex::Female,
         gender: ProfileGender::Female,
@@ -251,11 +251,11 @@ impl UserMatchingQuery {
   }
 }
 
-impl TryFrom<&str> for QuerySexGender {
-  type Error = eyre::Report;
+impl FromStr for QuerySexGender {
+  type Err = eyre::Report;
 
-  fn try_from(value: &str) -> Result<Self, Self::Error> {
-    let mut parts = value.split(',');
+  fn from_str(s: &str) -> Result<Self, Self::Err> {
+    let mut parts = s.split(',');
 
     // Parse birth_sex preferences
     let birth_sex = parts.next().map(|str| QueryBirthSex {
