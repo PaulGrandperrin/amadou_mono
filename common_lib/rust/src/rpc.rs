@@ -9,6 +9,8 @@ use crate::newtypes::bytes_of::BytesOf;
 
 // -- Newtypes markers --
 
+pub enum UserId {}
+
 pub enum OpqMsgRegStart {}
 pub enum OpqMsgRegFinish {}
 pub enum OpqMsgLogStart {}
@@ -432,7 +434,7 @@ impl RpcTrait for SetUserMatchingQuery {
 
 #[derive(BorshSerialize, BorshDeserialize, Debug)]
 pub enum MatchingPageResult {
-  Ok { user_ids: Vec<Vec<u8>> },
+  Ok { user_ids: Vec<BytesOf<UserId>> },
   EndOfPages,
 }
 impl RpcTrait for GetUserMatchingPage {

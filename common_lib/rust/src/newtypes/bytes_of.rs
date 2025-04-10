@@ -21,13 +21,13 @@ impl<T: Into<Vec<u8>>, P> From<T> for BytesOf<P> {
   }
 }
 
-impl<P> Clone for BytesOf<P> {
+impl<M> Clone for BytesOf<M> {
   fn clone(&self) -> Self {
     Self(self.0.clone(), PhantomData)
   }
 }
 
-impl<P> BytesOf<P> {
+impl<M> BytesOf<M> {
   //   pub fn new() -> Self {
   //     BytesOf::from(Vec::new())
   //   }
@@ -63,7 +63,7 @@ impl<P> BytesOf<P> {
   //   }
 }
 
-impl<P> fmt::Debug for BytesOf<P> {
+impl<M> fmt::Debug for BytesOf<M> {
   fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
     // fmt::Debug::fmt(&self.0, f)
     write!(f, "Bytes({}B)", self.0.len())
@@ -74,19 +74,19 @@ impl<P> fmt::Debug for BytesOf<P> {
   }
 }
 
-impl<P> AsRef<[u8]> for BytesOf<P> {
+impl<M> AsRef<[u8]> for BytesOf<M> {
   fn as_ref(&self) -> &[u8] {
     &self.0
   }
 }
 
-impl<P> AsMut<[u8]> for BytesOf<P> {
+impl<M> AsMut<[u8]> for BytesOf<M> {
   fn as_mut(&mut self) -> &mut [u8] {
     &mut self.0
   }
 }
 
-impl<P> Deref for BytesOf<P> {
+impl<M> Deref for BytesOf<M> {
   type Target = Vec<u8>;
 
   fn deref(&self) -> &Self::Target {
@@ -94,13 +94,13 @@ impl<P> Deref for BytesOf<P> {
   }
 }
 
-impl<P> DerefMut for BytesOf<P> {
+impl<M> DerefMut for BytesOf<M> {
   fn deref_mut(&mut self) -> &mut Self::Target {
     &mut self.0
   }
 }
 
-impl<Rhs, P> PartialEq<Rhs> for BytesOf<P>
+impl<Rhs, M> PartialEq<Rhs> for BytesOf<M>
 where
   Rhs: ?Sized + AsRef<[u8]>,
 {
@@ -109,7 +109,7 @@ where
   }
 }
 
-// impl<Rhs, P> PartialOrd<Rhs> for BytesOf<P>
+// impl<Rhs, M> PartialOrd<Rhs> for BytesOf<M>
 // where
 //   Rhs: ?Sized + AsRef<[u8]>,
 // {
@@ -118,13 +118,13 @@ where
 //   }
 // }
 
-// impl<P> Hash for BytesOf<P> {
+// impl<M> Hash for BytesOf<M> {
 //   fn hash<H: Hasher>(&self, state: &mut H) {
 //     self.0.hash(state);
 //   }
 // }
 
-// impl<P> IntoIterator for BytesOf<P> {
+// impl<M> IntoIterator for BytesOf<M> {
 //   type Item = u8;
 //   type IntoIter = <Vec<u8> as IntoIterator>::IntoIter;
 
@@ -133,7 +133,7 @@ where
 //   }
 // }
 
-// impl<'a, P> IntoIterator for &'a BytesOf<P> {
+// impl<'a, M> IntoIterator for &'a BytesOf<M> {
 //   type Item = &'a u8;
 //   type IntoIter = <&'a [u8] as IntoIterator>::IntoIter;
 
@@ -142,7 +142,7 @@ where
 //   }
 // }
 
-// impl<'a, P> IntoIterator for &'a mut BytesOf<P> {
+// impl<'a, M> IntoIterator for &'a mut BytesOf<M> {
 //   type Item = &'a mut u8;
 //   type IntoIter = <&'a mut [u8] as IntoIterator>::IntoIter;
 
@@ -151,20 +151,20 @@ where
 //   }
 // }
 
-impl<P> BorshSerialize for BytesOf<P> {
+impl<M> BorshSerialize for BytesOf<M> {
   fn serialize<W: std::io::Write>(&self, writer: &mut W) -> std::io::Result<()> {
     self.0.serialize(writer)
   }
 }
 
-impl<P> BorshDeserialize for BytesOf<P> {
+impl<M> BorshDeserialize for BytesOf<M> {
   fn deserialize_reader<R: std::io::Read>(reader: &mut R) -> std::io::Result<Self> {
     let v = BorshDeserialize::deserialize_reader(reader)?;
     Ok(Self(v, PhantomData))
   }
 }
 
-// impl<P> Serialize for Bytes<P> {
+// impl<M> Serialize for BytesOf<M> {
 //   fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
 //   where
 //     S: Serializer,
@@ -173,10 +173,10 @@ impl<P> BorshDeserialize for BytesOf<P> {
 //   }
 // }
 
-// struct BytesVisitor<P>(PhantomData<P>);
+// struct BytesOfVisitor<M>(PhantomData<M>);
 
-// impl<'de, P> Visitor<'de> for BytesVisitor<P> {
-//   type Value = Bytes<P>;
+// impl<'de, M> Visitor<'de> for BytesOfVisitor<M> {
+//   type Value = BytesOf<M>;
 
 //   fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
 //     formatter.write_str("byte array")
@@ -193,44 +193,44 @@ impl<P> BorshDeserialize for BytesOf<P> {
 //       bytes.push(b);
 //     }
 
-//     Ok(Bytes::from(bytes))
+//     Ok(BytesOf::from(bytes))
 //   }
 
 //   fn visit_bytes<E>(self, v: &[u8]) -> Result<Self::Value, E>
 //   where
 //     E: serde::de::Error,
 //   {
-//     Ok(Bytes::from(v))
+//     Ok(BytesOf::from(v))
 //   }
 
 //   fn visit_byte_buf<E>(self, v: Vec<u8>) -> Result<Self::Value, E>
 //   where
 //     E: serde::de::Error,
 //   {
-//     Ok(Bytes::from(v))
+//     Ok(BytesOf::from(v))
 //   }
 
 //   fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
 //   where
 //     E: serde::de::Error,
 //   {
-//     Ok(Bytes::from(v))
+//     Ok(BytesOf::from(v))
 //   }
 
 //   fn visit_string<E>(self, v: String) -> Result<Self::Value, E>
 //   where
 //     E: serde::de::Error,
 //   {
-//     Ok(Bytes::from(v))
+//     Ok(BytesOf::from(v))
 //   }
 // }
 
-// impl<'de, P> Deserialize<'de> for Bytes<P> {
+// impl<'de, M> Deserialize<'de> for BytesOf<M> {
 //   fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
 //   where
 //     D: Deserializer<'de>,
 //   {
-//     deserializer.deserialize_byte_buf(BytesVisitor(PhantomData))
+//     deserializer.deserialize_byte_buf(BytesOfVisitor(PhantomData))
 //   }
 // }
 
@@ -247,10 +247,10 @@ pub trait Packable: BorshSerialize + BorshDeserialize + Sized {
   }
 }
 
-impl<P> BytesOf<P> {
+impl<M> BytesOf<M> {
   pub fn unpack<T>(&self) -> eyre::Result<T>
   where
-    T: Packable<PackedNewtype = P>,
+    T: Packable<PackedNewtype = M>,
   {
     Ok(borsh::from_slice(&self.0)?)
   }

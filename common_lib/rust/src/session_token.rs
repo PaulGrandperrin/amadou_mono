@@ -10,7 +10,7 @@ pub struct SessionTokenClear {}
 
 #[derive(Debug, BorshSerialize, BorshDeserialize)]
 pub struct SessionTokenSecret {
-  pub user_id: Vec<u8>,
+  pub user_id: BytesOf<UserId>,
   pub timestamp: u64,
 }
 
@@ -20,7 +20,7 @@ pub struct SessionToken {
 }
 
 impl SessionToken {
-  pub fn new(user_id: Vec<u8>) -> Self {
+  pub fn new(user_id: BytesOf<UserId>) -> Self {
     Self {
       public: SessionTokenClear {},
       secret: SessionTokenSecret {
