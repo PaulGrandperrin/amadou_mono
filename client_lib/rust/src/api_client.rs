@@ -1,4 +1,7 @@
-use amadou_common_lib::rpc::{Request, Response, RpcTrait};
+use amadou_common_lib::api::{
+  error_response::Response,
+  rpc::{Request, RpcTrait},
+};
 use tracing::error;
 //pub use amadou_common_api::HTTP_PATH; // TODO add again when fix
 

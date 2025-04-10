@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use amadou_common_lib::{
-  crypto::sealed::Sealable, newtypes::bytes_of::Packable, rpc::UserSecretDataSealed,
+  api::markers::UserSecretDataSealed, crypto::sealed::Sealable, newtypes::bytes_of::Packable,
 };
 use borsh::{BorshDeserialize, BorshSerialize};
 

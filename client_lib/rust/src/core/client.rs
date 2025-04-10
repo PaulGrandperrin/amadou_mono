@@ -5,16 +5,20 @@ use crate::{
   opaque::OpaqueConf,
 };
 use amadou_common_lib::{
+  api::{
+    markers::{SessionTokenSealed, UserSecretDataSealed},
+    matching_page::MatchingPage,
+    matching_profile::MatchingProfile,
+    matching_query::MatchingQuery,
+    rpc::{
+      GetUserEmail, GetUserMatchingPage, GetUserMatchingProfile, GetUserMatchingQuery,
+      GetUserSecretData, Greet, LoginFinish, LoginFinishRet, LoginStart, LoginStartRet,
+      MatchingPageResult, NewCredentials, NewCredentialsAction, NewCredentialsRet, SetCredentials,
+      SetCredentialsRet, SetUserMatchingProfile, SetUserMatchingQuery, SetUserSecretData,
+    },
+  },
   constants::APP_ID,
   newtypes::bytes_of::{BytesOf, Packable},
-  rpc::{
-    GetUserEmail, GetUserMatchingPage, GetUserMatchingProfile, GetUserMatchingQuery,
-    GetUserSecretData, Greet, LoginFinish, LoginFinishRet, LoginStart, LoginStartRet, MatchingPage,
-    MatchingPageResult, NewCredentials, NewCredentialsAction, NewCredentialsRet,
-    SessionTokenSealed, SetCredentials, SetCredentialsRet, SetUserMatchingProfile,
-    SetUserMatchingQuery, SetUserSecretData, UserMatchingProfile, UserMatchingQuery,
-    UserSecretDataSealed,
-  },
 };
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::eyre;
@@ -144,7 +148,7 @@ impl Client {
     &self,
     email: &str,
     password: &str,
-    matching_profile: UserMatchingProfile,
+    matching_profile: MatchingProfile,
   ) -> ApiResult<AuthedClient> {
     // gen master key
     let masterkey = rand::thread_rng().gen::<[u8; 32]>().to_vec().into();
@@ -333,7 +337,7 @@ impl AuthedClient {
     Ok(())
   }
 
-  pub async fn get_matching_profile(&mut self) -> ApiResult<UserMatchingProfile> {
+  pub async fn get_matching_profile(&mut self) -> ApiResult<MatchingProfile> {
     self
       .api_client
       .call(GetUserMatchingProfile {
@@ -342,7 +346,7 @@ impl AuthedClient {
       .await
   }
 
-  pub async fn set_matching_profile(&self, matching_profile: UserMatchingProfile) -> ApiResult<()> {
+  pub async fn set_matching_profile(&self, matching_profile: MatchingProfile) -> ApiResult<()> {
     self
       .api_client
       .call(SetUserMatchingProfile {
@@ -354,7 +358,7 @@ impl AuthedClient {
     Ok(())
   }
 
-  pub async fn get_matching_query(&mut self) -> ApiResult<UserMatchingQuery> {
+  pub async fn get_matching_query(&mut self) -> ApiResult<MatchingQuery> {
     self
       .api_client
       .call(GetUserMatchingQuery {
@@ -363,7 +367,7 @@ impl AuthedClient {
       .await
   }
 
-  pub async fn set_user_matching_query(&self, matching_query: UserMatchingQuery) -> ApiResult<()> {
+  pub async fn set_user_matching_query(&self, matching_query: MatchingQuery) -> ApiResult<()> {
     self
       .api_client
       .call(SetUserMatchingQuery {
