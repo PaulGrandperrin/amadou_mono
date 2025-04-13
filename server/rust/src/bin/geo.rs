@@ -1,6 +1,6 @@
 use amadou_server::persistence::geospatial;
 use color_eyre::eyre;
-use h3o::{CellIndex, LatLng, Resolution};
+use h3o::{LatLng, Resolution};
 
 fn main() -> eyre::Result<()> {
   let args: Vec<String> = std::env::args().collect();

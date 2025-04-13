@@ -4,10 +4,7 @@ use color_eyre::eyre::{self, eyre};
 use foundationdb::directory::{Directory, DirectoryOutput, DirectorySubspace};
 use opaque_ke::rand::{self, Rng};
 
-use crate::persistence::{
-  business::TxnBusiness,
-  traits::{DbTrait, TxnTrait},
-};
+use crate::persistence::{business::TxnBusiness, traits::DbTrait};
 
 static FDB_INITIALIZED: AtomicBool = AtomicBool::new(false);
 pub struct FdbDb {
