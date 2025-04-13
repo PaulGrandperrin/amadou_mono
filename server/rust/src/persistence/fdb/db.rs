@@ -1,12 +1,12 @@
-mod geospatial;
-pub mod txn;
-
 use std::sync::atomic::AtomicBool;
 
 use color_eyre::eyre::{self, eyre};
 use foundationdb::directory::{Directory, DirectoryOutput, DirectorySubspace};
 use opaque_ke::rand::{self, Rng};
-use txn::Txn;
+
+use crate::persistence::{business::TxnBusiness, traits::TxnTrait};
+
+use super::txn::Txn;
 
 static FDB_INITIALIZED: AtomicBool = AtomicBool::new(false);
 pub struct Db {
@@ -17,8 +17,10 @@ pub struct Db {
   instance_id: [u8; 16], // 128bits random ID
 }
 
-impl Db {
-  pub async fn new(dir_path: &[String]) -> eyre::Result<Self> {
+impl crate::persistence::traits::DbTrait for Db {
+  type Txn = Txn;
+
+  async fn new(dir_path: &[String]) -> eyre::Result<Self> {
     tracing::info!("Initializing FoundationDB");
     if FDB_INITIALIZED.swap(true, std::sync::atomic::Ordering::SeqCst) {
       Err(eyre::eyre!("FoundationDB can only be initialized once"))
@@ -53,6 +55,22 @@ impl Db {
     }
   }
 
+  async fn create_txn(&self) -> eyre::Result<TxnBusiness<Self::Txn>> {
+    let trans = self.inner.create_trx()?;
+    #[cfg(debug_assertions)]
+    // when in dev mode, reopen the directory all the time and check the instance_id in case the database recreated from scratch while the server is running
+    let txn = {
+      let (dss, instance_id) = Self::create_or_open_dir(&trans, &self.dir_path).await?;
+      assert_eq!(instance_id, Some(self.instance_id), "Instance ID mismatch");
+      Txn::from_parts(trans, dss)
+    };
+    #[cfg(not(debug_assertions))]
+    let txn = Txn::from_parts(trans, self.dss.clone());
+    Ok(TxnBusiness::from(txn))
+  }
+}
+
+impl Db {
   async fn create_or_open_dir(
     trans: &foundationdb::Transaction,
     dir_path: &[String],
@@ -77,19 +95,5 @@ impl Db {
       })
       .transpose()?;
     Ok((dss, instance_id))
-  }
-
-  pub async fn create_txn(&self) -> eyre::Result<Txn> {
-    let trans = self.inner.create_trx()?;
-    #[cfg(debug_assertions)]
-    // when in dev mode, reopen the directory all the time and check the instance_id in case the database recreated from scratch while the server is running
-    let txn = {
-      let (dss, instance_id) = Self::create_or_open_dir(&trans, &self.dir_path).await?;
-      assert_eq!(instance_id, Some(self.instance_id), "Instance ID mismatch");
-      Txn::from_parts(trans, dss)
-    };
-    #[cfg(not(debug_assertions))]
-    let txn = Txn::from_parts(trans, self.dss.clone());
-    Ok(txn)
   }
 }

@@ -13,8 +13,8 @@ use tracing::{field, Instrument};
 
 use crate::{
   constants::FDB_DIRECTORY,
-  db::Db,
   error::{ServerError, ServerResult},
+  persistence::{fdb::db::Db, traits::DbTrait},
   rpc::{ServerLoginStateKey, ServerRegistrationStateKey},
   session_token::SessionTokenKey,
 };

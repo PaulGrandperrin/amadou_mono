@@ -21,9 +21,9 @@ use tracing_subscriber::{
 pub mod constants;
 pub mod core;
 pub mod crypto;
-pub mod db;
 pub mod error;
 pub mod http_server;
+pub mod persistence;
 pub mod rpc;
 pub mod session_token;
 

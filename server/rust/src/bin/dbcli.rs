@@ -1,4 +1,7 @@
-use amadou_server::{constants::FDB_DIRECTORY, db::Db};
+use amadou_server::{
+  constants::FDB_DIRECTORY,
+  persistence::{fdb::db::Db, traits::DbTrait},
+};
 use color_eyre::eyre;
 use rustyline::{error::ReadlineError, DefaultEditor};
 use tracing_error::ErrorLayer;
