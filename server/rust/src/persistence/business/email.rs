@@ -12,17 +12,20 @@ impl<T: TxnTrait> TxnBusiness<T> {
   ) -> eyre::Result<UpdateIdxEmailState> {
     Ok(UpdateIdxEmailState {
       user_id: user_id.to_owned(),
-      email: self.get(&("user_id", user_id.as_ref(), "email")).await?,
+      email: self
+        .inner
+        .get(&("user_id", user_id.as_ref(), "email"))
+        .await?,
     })
   }
 
   pub async fn update_idx_email_after(&self, before: UpdateIdxEmailState) -> eyre::Result<()> {
     let UpdateIdxEmailState { user_id, email } = before;
     if let Some(email) = email {
-      self.delete(&("idx_email", email, "user_id"));
+      self.inner.delete(&("idx_email", email, "user_id"));
     }
     let email = self.get_user_email(&user_id).await?;
-    self.set(&("idx_email", email, "user_id"), &user_id);
+    self.inner.set(&("idx_email", email, "user_id"), &user_id);
     Ok(())
   }
 }

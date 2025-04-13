@@ -25,7 +25,7 @@ impl DbTrait for FdbDb {
     let txn = {
       let (dss, instance_id) = Self::create_or_open_dir(&trans, &self.dir_path).await?;
       assert_eq!(instance_id, Some(self.instance_id), "Instance ID mismatch");
-      TxnBusiness::from_parts(trans, dss)
+      TxnBusiness::new(trans, dss)
     };
     #[cfg(not(debug_assertions))]
     let txn = TxnBusiness::from_parts(trans, self.dss.clone());
