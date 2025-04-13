@@ -35,19 +35,13 @@ pub enum CreateUserRet {
   UserIDAlreaderRegistered,
 }
 
-pub struct TxnBusiness<T>
-// where
-//   Option<T>: TxnTrait,
-{
+pub struct TxnBusiness<T> {
   dss: DirectorySubspace,
   inner: Option<T>,
   dirty: AtomicBool,
 }
 
-impl<T> Drop for TxnBusiness<T>
-// where
-//   Option<T>: TxnTrait,
-{
+impl<T> Drop for TxnBusiness<T> {
   fn drop(&mut self) {
     if self.inner.is_some() && self.dirty.load(Ordering::SeqCst) {
       tracing::warn!("Dirty transaction neither committed nor canceled (probably because of an error interrupting the request)");
@@ -55,10 +49,7 @@ impl<T> Drop for TxnBusiness<T>
   }
 }
 
-impl<T: TxnTrait> TxnBusiness<T>
-// where
-//   Option<T>: TxnTrait,
-{
+impl<T: TxnTrait> TxnBusiness<T> {
   fn dirty(&self) {
     self.dirty.store(true, Ordering::SeqCst);
   }
