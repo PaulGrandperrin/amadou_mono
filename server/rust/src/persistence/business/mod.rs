@@ -54,15 +54,15 @@ impl<T: TxnTrait> TxnBusiness<T> {
     self.dirty.store(true, Ordering::SeqCst);
   }
 
-  pub fn ref_inner(&self) -> &T {
+  fn ref_inner(&self) -> &T {
     self.inner.as_ref().expect("CheckedTxn is not empty")
   }
 
-  pub fn take_inner(&mut self) -> T {
+  fn take_inner(&mut self) -> T {
     self.inner.take().expect("CheckedTxn is not empty")
   }
 
-  fn _prefix_tuple_to_range(
+  fn prefix_tuple_to_range(
     &self,
     prefix: &(impl TuplePack + Debug),
   ) -> eyre::Result<(Vec<u8>, Vec<u8>)> {
@@ -179,7 +179,7 @@ impl<T: TxnTrait> TxnBusiness<T> {
     limit: Option<usize>,
     snapshot: bool,
   ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
-    let (start, end) = self._prefix_tuple_to_range(prefix)?;
+    let (start, end) = self.prefix_tuple_to_range(prefix)?;
 
     self
       .ref_inner()
@@ -198,7 +198,7 @@ impl<T: TxnTrait> TxnBusiness<T> {
     }
   }
 
-  fn _element_to_pretty_string(e: Element) -> String {
+  fn element_to_pretty_string(e: Element) -> String {
     match e {
       Element::String(s) => format!("\"{}\"", s.to_string()),
       Element::Bytes(b) => format!("0x{}", HEXUPPER.encode(&b)),
@@ -208,7 +208,7 @@ impl<T: TxnTrait> TxnBusiness<T> {
       Element::Nil => "null".to_string(),
       Element::Tuple(v) => v
         .into_iter()
-        .map(Self::_element_to_pretty_string)
+        .map(Self::element_to_pretty_string)
         .collect::<Vec<_>>()
         .join(" | "), // ·
       e @ _ => format!("{:?}", e),
@@ -216,7 +216,37 @@ impl<T: TxnTrait> TxnBusiness<T> {
   }
 
   fn key_to_pretty_string(&self, key: &[u8]) -> eyre::Result<String> {
-    Ok(Self::_element_to_pretty_string(self.dss.unpack(key)?))
+    Ok(Self::element_to_pretty_string(self.dss.unpack(key)?))
+  }
+
+  fn _drop_database(&self) {
+    #[cfg(not(debug_assertions))]
+    panic!("Attempted to drop database in release mode !!!");
+    self.dirty();
+    self
+      .ref_inner()
+      .clear_range(&self.dss.range().0, &self.dss.range().1);
+  }
+
+  async fn _commit(mut self) -> eyre::Result<()> {
+    if self.dirty.load(Ordering::SeqCst) {
+      self
+        .take_inner()
+        .commit()
+        .await
+        .map_err(|e| eyre::eyre!("Transaction failed: {}", e))?;
+    } else {
+      tracing::warn!("Commit on clean transaction");
+    }
+    Ok(())
+  }
+
+  fn _cancel(mut self) {
+    if self.dirty.load(Ordering::SeqCst) {
+      self.take_inner().cancel();
+    } else {
+      tracing::warn!("Cancel on clean transaction");
+    }
   }
 
   // public
@@ -230,33 +260,15 @@ impl<T: TxnTrait> TxnBusiness<T> {
   }
 
   pub fn drop_database(&self) {
-    #[cfg(not(debug_assertions))]
-    panic!("Attempted to drop database in release mode !!!");
-    self.dirty();
-    self
-      .ref_inner()
-      .clear_range(&self.dss.range().0, &self.dss.range().1);
+    self._drop_database();
   }
 
-  pub async fn commit(mut self) -> eyre::Result<()> {
-    if self.dirty.load(Ordering::SeqCst) {
-      self
-        .take_inner()
-        .commit()
-        .await
-        .map_err(|e| eyre::eyre!("Transaction failed: {}", e))?;
-    } else {
-      tracing::warn!("Commit on clean transaction");
-    }
-    Ok(())
+  pub async fn commit(self) -> eyre::Result<()> {
+    self._commit().await
   }
 
-  pub fn cancel(mut self) {
-    if self.dirty.load(Ordering::SeqCst) {
-      self.take_inner().cancel();
-    } else {
-      tracing::warn!("Cancel on clean transaction");
-    }
+  pub fn cancel(self) {
+    self._cancel();
   }
 
   pub async fn debug_starts_with(&self, line: &str) -> eyre::Result<Vec<(String, String)>> {
