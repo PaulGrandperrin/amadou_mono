@@ -142,12 +142,12 @@ impl<T: TxnTrait> HighLevelTxn<T> {
     self.ref_inner().set(&self.dss.pack(key), value);
   }
 
-  pub fn atomic_add_u64(&self, key: &(impl TuplePack + Debug), value: u64) {
+  pub fn atomic_add_i64_and_clear_if_zero(&self, key: &(impl TuplePack + Debug), value: i64) {
     tracing::trace!("Atomic add to key: {:?}, value: {:?}", key, value);
     self.dirty();
-    self
-      .ref_inner()
-      .atomic_add(&self.dss.pack(key), &value.to_be_bytes());
+    let key = self.dss.pack(key);
+    self.ref_inner().atomic_add_i64(&key, value);
+    self.ref_inner().atomic_compare_and_clear_i64(&key, 0);
   }
 
   pub fn delete(&self, key: &(impl TuplePack + Debug)) {

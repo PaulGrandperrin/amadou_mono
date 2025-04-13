@@ -28,8 +28,17 @@ impl TxnTrait for foundationdb::Transaction {
     Transaction::set(self, key, value);
   }
 
-  fn atomic_add(&self, key: &[u8], value: &[u8]) {
-    Transaction::atomic_op(self, key, value, MutationType::And);
+  fn atomic_add_i64(&self, key: &[u8], value: i64) {
+    Transaction::atomic_op(self, key, &value.to_le_bytes(), MutationType::Add);
+  }
+
+  fn atomic_compare_and_clear_i64(&self, key: &[u8], value: i64) {
+    Transaction::atomic_op(
+      self,
+      key,
+      &value.to_le_bytes(),
+      MutationType::CompareAndClear,
+    );
   }
 
   fn clear(&self, key: &[u8]) {

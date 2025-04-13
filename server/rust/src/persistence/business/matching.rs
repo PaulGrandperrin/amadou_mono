@@ -147,6 +147,17 @@ impl<T: TxnTrait> TxnBusiness<T> {
             matching_query.search_distance,
             user_id.as_ref(),
           ));
+
+          self.inner.atomic_add_i64_and_clear_if_zero(
+            &(
+              "idx_matching",
+              "geo",
+              u8::from(resolution) as u16,
+              cell_permuted,
+              "counter",
+            ),
+            -1,
+          );
         }
       }
     }
@@ -189,6 +200,17 @@ impl<T: TxnTrait> TxnBusiness<T> {
               user_id.as_ref(),
             ),
             &idx_matching_value,
+          );
+
+          self.inner.atomic_add_i64_and_clear_if_zero(
+            &(
+              "idx_matching",
+              "geo",
+              u8::from(resolution) as u16,
+              cell_permuted,
+              "counter",
+            ),
+            1,
           );
         }
       }
