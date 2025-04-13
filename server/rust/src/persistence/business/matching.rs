@@ -46,7 +46,7 @@ impl<T: TxnTrait> TxnBusiness<T> {
     page: MatchingPage,
   ) {
     if let Some(state) = state {
-      self.inner.set(
+      self.set(
         &(
           "user_id",
           user_id.as_ref(),
@@ -61,7 +61,7 @@ impl<T: TxnTrait> TxnBusiness<T> {
         &borsh::to_vec(&state).expect("serializable"),
       );
     } else {
-      self.inner.delete(&(
+      self.delete(&(
         "user_id",
         user_id.as_ref(),
         "matching",
@@ -81,7 +81,6 @@ impl<T: TxnTrait> TxnBusiness<T> {
     page: MatchingPage,
   ) -> eyre::Result<Option<UserMatchingPaginationState>> {
     self
-      .inner
       .get_with_conv_res(
         &(
           "user_id",
@@ -138,7 +137,7 @@ impl<T: TxnTrait> TxnBusiness<T> {
           // to construct a PRP of a different width.
           let cell_permuted = permute(cell, &GEOPERM_KEY);
 
-          self.inner.delete(&(
+          self.delete(&(
             "idx_matching",
             "geo",
             u8::from(resolution) as u16,
@@ -178,7 +177,7 @@ impl<T: TxnTrait> TxnBusiness<T> {
           let cell: u64 = coords.to_cell(resolution).into();
           let cell_permuted = permute(cell, &GEOPERM_KEY);
 
-          self.inner.set(
+          self.set(
             &(
               "idx_matching",
               "geo",
@@ -292,7 +291,6 @@ impl<T: TxnTrait> TxnBusiness<T> {
     let cell_permuted = permute(cell.into(), &GEOPERM_KEY);
 
     let kvs = self
-      .inner
       .get_range(
         &(
           "idx_matching",
@@ -355,10 +353,7 @@ impl<T: TxnTrait> TxnBusiness<T> {
       String,
       f64,
       Vec<u8>,
-    ) = self
-      .inner
-      .get_dss()
-      .unpack(&kvs.last().expect("not empty").0)?;
+    ) = self.dss.unpack(&kvs.last().expect("not empty").0)?;
     let last_user_id = last_user_id.into();
 
     // save the last entry details in the pagination state
@@ -387,7 +382,7 @@ impl<T: TxnTrait> TxnBusiness<T> {
       )? {
         // extract the user_id from the key
         let (_, _, _, _, _, _, user_id): (String, String, u16, u64, String, f64, Vec<u8>) =
-          self.inner.get_dss().unpack(&key)?;
+          self.dss.unpack(&key)?;
         // add the user_id to the list of matches
         matched_user_ids.push(user_id.into());
       }

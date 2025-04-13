@@ -4,12 +4,13 @@ use color_eyre::eyre::{self, eyre};
 use foundationdb::directory::{Directory, DirectoryOutput, DirectorySubspace};
 use opaque_ke::rand::{self, Rng};
 
-use crate::persistence::{business::TxnBusiness, traits::TxnTrait};
-
-use super::txn::Txn;
+use crate::persistence::{
+  business::TxnBusiness,
+  traits::{DbTrait, TxnTrait},
+};
 
 static FDB_INITIALIZED: AtomicBool = AtomicBool::new(false);
-pub struct Db {
+pub struct FdbDb {
   inner: foundationdb::Database,
   _guard: foundationdb::api::NetworkAutoStop,
   dss: DirectorySubspace,
@@ -17,10 +18,26 @@ pub struct Db {
   instance_id: [u8; 16], // 128bits random ID
 }
 
-impl crate::persistence::traits::DbTrait for Db {
-  type Txn = Txn;
+impl DbTrait for FdbDb {
+  type Txn = foundationdb::Transaction;
 
-  async fn new(dir_path: &[String]) -> eyre::Result<Self> {
+  async fn create_txn(&self) -> eyre::Result<TxnBusiness<Self::Txn>> {
+    let trans = self.inner.create_trx()?;
+    #[cfg(debug_assertions)]
+    // when in dev mode, reopen the directory all the time and check the instance_id in case the database recreated from scratch while the server is running
+    let txn = {
+      let (dss, instance_id) = Self::create_or_open_dir(&trans, &self.dir_path).await?;
+      assert_eq!(instance_id, Some(self.instance_id), "Instance ID mismatch");
+      TxnBusiness::from_parts(trans, dss)
+    };
+    #[cfg(not(debug_assertions))]
+    let txn = TxnBusiness::from_parts(trans, self.dss.clone());
+    Ok(TxnBusiness::from(txn))
+  }
+}
+
+impl FdbDb {
+  pub async fn new(dir_path: &[String]) -> eyre::Result<Self> {
     tracing::info!("Initializing FoundationDB");
     if FDB_INITIALIZED.swap(true, std::sync::atomic::Ordering::SeqCst) {
       Err(eyre::eyre!("FoundationDB can only be initialized once"))
@@ -54,23 +71,6 @@ impl crate::persistence::traits::DbTrait for Db {
       })
     }
   }
-
-  async fn create_txn(&self) -> eyre::Result<TxnBusiness<Self::Txn>> {
-    let trans = self.inner.create_trx()?;
-    #[cfg(debug_assertions)]
-    // when in dev mode, reopen the directory all the time and check the instance_id in case the database recreated from scratch while the server is running
-    let txn = {
-      let (dss, instance_id) = Self::create_or_open_dir(&trans, &self.dir_path).await?;
-      assert_eq!(instance_id, Some(self.instance_id), "Instance ID mismatch");
-      Txn::from_parts(trans, dss)
-    };
-    #[cfg(not(debug_assertions))]
-    let txn = Txn::from_parts(trans, self.dss.clone());
-    Ok(TxnBusiness::from(txn))
-  }
-}
-
-impl Db {
   async fn create_or_open_dir(
     trans: &foundationdb::Transaction,
     dir_path: &[String],

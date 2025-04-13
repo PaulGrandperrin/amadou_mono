@@ -14,7 +14,7 @@ use tracing::{field, Instrument};
 use crate::{
   constants::FDB_DIRECTORY,
   error::{ServerError, ServerResult},
-  persistence::{fdb::db::Db, traits::DbTrait},
+  persistence::{fdb::db::FdbDb, traits::DbTrait},
   rpc::{ServerLoginStateKey, ServerRegistrationStateKey},
   session_token::SessionTokenKey,
 };
@@ -24,7 +24,7 @@ pub trait RpcImpl: RpcTrait {
 }
 
 pub struct Core {
-  pub db: Db,
+  pub db: FdbDb,
   pub opaque_setup: ServerSetup<OpaqueConf>,
   pub secret_key_opaque_fake_user_id_generation: [u8; 32],
   pub secret_key_session_token: BytesOf<SessionTokenKey>,
@@ -34,7 +34,7 @@ pub struct Core {
 
 impl Core {
   pub async fn new() -> eyre::Result<Self> {
-    let db = Db::new(&vec![String::from(FDB_DIRECTORY)]).await?;
+    let db = FdbDb::new(&vec![String::from(FDB_DIRECTORY)]).await?;
     let txn = db.create_txn().await?;
     let opaque_setup = txn
       .get_opaque_setup()

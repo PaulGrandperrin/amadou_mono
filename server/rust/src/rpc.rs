@@ -28,7 +28,7 @@ use opaque_ke::{
 use crate::{
   core::{Core, RpcImpl},
   error::ServerResult,
-  persistence::{fdb::txn::CreateUserRet, traits::DbTrait},
+  persistence::{business::CreateUserRet, traits::DbTrait},
   server_bail,
   session_token::SessionToken,
 };

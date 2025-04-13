@@ -1,6 +1,6 @@
 use amadou_server::{
   constants::FDB_DIRECTORY,
-  persistence::{fdb::db::Db, traits::DbTrait},
+  persistence::{fdb::db::FdbDb, traits::DbTrait},
 };
 use color_eyre::eyre;
 use rustyline::{error::ReadlineError, DefaultEditor};
@@ -43,7 +43,7 @@ fn main() -> eyre::Result<()> {
 const HISTORY_FILE: &str = "dbcli.history";
 
 async fn async_main() -> eyre::Result<()> {
-  let db = Db::new(&vec![String::from(FDB_DIRECTORY)]).await?;
+  let db = FdbDb::new(&vec![String::from(FDB_DIRECTORY)]).await?;
 
   let mut rl = DefaultEditor::new()?;
   if rl.load_history(HISTORY_FILE).is_err() {
