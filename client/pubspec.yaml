@@ -32,7 +32,7 @@ dependencies:
       url: https://github.com/PaulGrandperrin/morphing_text.git
   rust_lib_amadou:
     path: rust_builder
-  flutter_rust_bridge: ^2.8.0
+  flutter_rust_bridge: 2.9.0
   msgpack_dart: ^1.0.1
   rxdart: ^0.28.0
 

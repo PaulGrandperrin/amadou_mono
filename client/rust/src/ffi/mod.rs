@@ -1,6 +1,11 @@
-use amadou_common_lib::{newtypes::bytes_of::BytesOf, rpc::RpcError};
 use amadou_client_lib::core::client::AuthedClientStatePacked;
 use amadou_client_lib::core::client::{AuthedClient, Client};
+use amadou_common_lib::api::error_response::RpcError;
+use amadou_common_lib::api::matching_profile::MatchingProfile;
+use amadou_common_lib::api::profile_sex_gender::{
+  ProfileBirthSex, ProfileGender, ProfileSexGender,
+};
+use amadou_common_lib::newtypes::bytes_of::BytesOf;
 use flutter_rust_bridge::frb;
 use tracing::{error, info};
 use tracing_error::ErrorLayer;
@@ -157,7 +162,18 @@ impl FfiClient {
   ) -> Result<FfiAuthedClient, RpcError> {
     self
       .client
-      .signup(&email, &password)
+      .signup(
+        &email,
+        &password,
+        MatchingProfile {
+          birth_year: 1900,
+          sex_gender: ProfileSexGender {
+            birth_sex: ProfileBirthSex::Male,
+            gender: ProfileGender::Male,
+          },
+          geolocalisation: None,
+        },
+      )
       .await
       .map(|s| FfiAuthedClient { client: s })
       .map_err(|e| {
