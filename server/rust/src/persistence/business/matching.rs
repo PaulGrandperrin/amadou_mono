@@ -148,6 +148,9 @@ impl<T: TxnTrait> TxnBusiness<T> {
             user_id.as_ref(),
           ));
 
+          // TODO
+          // - only update counter when needed
+          // - only update counter for a pseudorandom fraction of users
           self.inner.atomic_add_i64_and_clear_if_zero(
             &(
               "idx_matching",
