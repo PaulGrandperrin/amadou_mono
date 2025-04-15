@@ -13,7 +13,7 @@ use amadou_common_lib::{
 use borsh::BorshDeserialize;
 use color_eyre::eyre::{self, OptionExt};
 use data_encoding::HEXUPPER;
-use foundationdb::directory::DirectorySubspace;
+use foundationdb::tuple::Subspace;
 use tracing::error;
 
 use super::{high_level_txn::HighLevelTxn, traits::TxnTrait};
@@ -22,6 +22,7 @@ mod email;
 mod matching;
 
 #[must_use]
+#[derive(Debug)]
 pub enum CreateUserRet {
   Created,
   EMailAlreadyRegistered,
@@ -33,9 +34,9 @@ pub struct TxnBusiness<T> {
 }
 
 impl<T: TxnTrait> TxnBusiness<T> {
-  pub fn new(inner: T, dss: DirectorySubspace) -> Self {
+  pub fn new(inner: T, ss: Subspace) -> Self {
     Self {
-      inner: HighLevelTxn::new(inner, dss),
+      inner: HighLevelTxn::new(inner, ss),
     }
   }
 
@@ -117,6 +118,7 @@ impl<T: TxnTrait> TxnBusiness<T> {
           .await?
       }
       [prefix] => self.inner.get_starts_with(prefix, limit, true).await?,
+      [] => self.inner.get_starts_with(&"", limit, true).await?,
       _ => {
         error!("invalid command");
         vec![]

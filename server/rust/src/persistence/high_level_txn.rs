@@ -2,10 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use color_eyre::eyre::{self, bail};
 use data_encoding::HEXUPPER;
-use foundationdb::{
-  directory::DirectorySubspace,
-  tuple::{Element, TuplePack},
-};
+use foundationdb::tuple::{Element, Subspace, TuplePack};
 use std::fmt::Debug;
 use tracing::instrument;
 
@@ -13,7 +10,7 @@ use super::traits::TxnTrait;
 
 pub struct HighLevelTxn<T> {
   inner: Option<T>,
-  dss: DirectorySubspace,
+  ss: Subspace,
   dirty: AtomicBool,
 }
 
@@ -26,10 +23,10 @@ impl<T> Drop for HighLevelTxn<T> {
 }
 
 impl<T: TxnTrait> HighLevelTxn<T> {
-  pub fn new(inner: T, dss: DirectorySubspace) -> Self {
+  pub fn new(inner: T, ss: Subspace) -> Self {
     Self {
       inner: Some(inner),
-      dss,
+      ss,
       dirty: AtomicBool::new(false),
     }
   }
@@ -50,7 +47,7 @@ impl<T: TxnTrait> HighLevelTxn<T> {
     &self,
     prefix: &(impl TuplePack + Debug),
   ) -> eyre::Result<(Vec<u8>, Vec<u8>)> {
-    let mut prefix = self.dss.pack(prefix);
+    let mut prefix = self.ss.pack(prefix);
     let start = prefix.clone();
     let _term_byte = prefix.pop_if(|last| *last == 0x00); // remove the \x00 added for terminating the variable length data (string or bytes)
 
@@ -87,21 +84,24 @@ impl<T: TxnTrait> HighLevelTxn<T> {
   }
 
   // public
-  pub fn get_dss(&self) -> &DirectorySubspace {
-    &self.dss
+  pub fn get_ss(&self) -> &Subspace {
+    &self.ss
   }
 
   pub fn key_to_pretty_string(&self, key: &[u8]) -> eyre::Result<String> {
-    Ok(Self::element_to_pretty_string(self.dss.unpack(key)?))
+    Ok(Self::element_to_pretty_string(self.ss.unpack(key)?))
   }
 
   pub fn drop_database(&self) {
     #[cfg(not(debug_assertions))]
     panic!("Attempted to drop database in release mode !!!");
-    self.dirty();
-    self
-      .ref_inner()
-      .clear_range(&self.dss.range().0, &self.dss.range().1);
+    #[cfg(debug_assertions)]
+    {
+      self.dirty();
+      self
+        .ref_inner()
+        .clear_range(&self.ss.range().0, &self.ss.range().1);
+    }
   }
 
   pub async fn commit(mut self) -> eyre::Result<()> {
@@ -139,13 +139,13 @@ impl<T: TxnTrait> HighLevelTxn<T> {
   pub fn set(&self, key: &(impl TuplePack + Debug), value: &[u8]) {
     tracing::trace!("Inserting key: {:?}, value: {:?}", key, value);
     self.dirty();
-    self.ref_inner().set(&self.dss.pack(key), value);
+    self.ref_inner().set(&self.ss.pack(key), value);
   }
 
   pub fn atomic_add_i64_and_clear_if_zero(&self, key: &(impl TuplePack + Debug), value: i64) {
     tracing::trace!("Atomic add to key: {:?}, value: {:?}", key, value);
     self.dirty();
-    let key = self.dss.pack(key);
+    let key = self.ss.pack(key);
     self.ref_inner().atomic_add_i64(&key, value);
     self.ref_inner().atomic_compare_and_clear_i64(&key, 0);
   }
@@ -153,13 +153,13 @@ impl<T: TxnTrait> HighLevelTxn<T> {
   pub fn delete(&self, key: &(impl TuplePack + Debug)) {
     tracing::trace!("Deleting key: {:?}", key);
     self.dirty();
-    self.ref_inner().clear(&self.dss.pack(key));
+    self.ref_inner().clear(&self.ss.pack(key));
   }
 
   pub async fn get(&self, key: &(impl TuplePack + Debug)) -> eyre::Result<Option<Vec<u8>>> {
     let value = self
       .ref_inner()
-      .get(&self.dss.pack(key), false)
+      .get(&self.ss.pack(key), false)
       .await
       .map_err(|e| eyre::eyre!("Transaction failed: {}", e))?;
     tracing::trace!("Retrieved key: {:?}, value: {:?}", key, value);
@@ -215,8 +215,8 @@ impl<T: TxnTrait> HighLevelTxn<T> {
     limit: Option<usize>,
     snapshot: bool,
   ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
-    let start = self.dss.pack(start);
-    let end = self.dss.pack(end);
+    let start = self.ss.pack(start);
+    let end = self.ss.pack(end);
 
     self
       .ref_inner()

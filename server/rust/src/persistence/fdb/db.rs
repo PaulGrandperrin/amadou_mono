@@ -1,7 +1,10 @@
 use std::sync::atomic::AtomicBool;
 
 use color_eyre::eyre::{self, eyre};
-use foundationdb::directory::{Directory, DirectoryOutput, DirectorySubspace};
+use foundationdb::{
+  directory::{Directory, DirectoryOutput, DirectorySubspace},
+  tuple::Subspace,
+};
 use opaque_ke::rand::{self, Rng};
 
 use crate::persistence::{business::TxnBusiness, traits::DbTrait};
@@ -25,10 +28,10 @@ impl DbTrait for FdbDb {
     let txn = {
       let (dss, instance_id) = Self::create_or_open_dir(&trans, &self.dir_path).await?;
       assert_eq!(instance_id, Some(self.instance_id), "Instance ID mismatch");
-      TxnBusiness::new(trans, dss)
+      TxnBusiness::new(trans, Subspace::from_bytes(dss.bytes()))
     };
     #[cfg(not(debug_assertions))]
-    let txn = TxnBusiness::from_parts(trans, self.dss.clone());
+    let txn = TxnBusiness::new(trans, Subspace::from_bytes(self.dss.bytes()));
     Ok(TxnBusiness::from(txn))
   }
 }

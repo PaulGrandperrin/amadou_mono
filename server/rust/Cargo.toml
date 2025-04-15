@@ -64,6 +64,7 @@ speck-cipher = "0.0.1"
 cipher = "0.4.4"
 rand = "0.9.0"
 rand_xoshiro = "0.7.0"
+itertools = "0.14.0"
 
 [target.'cfg(tokio_unstable)'.dependencies] # enabled in .cargo/config.toml
 console-subscriber = "0.4"
