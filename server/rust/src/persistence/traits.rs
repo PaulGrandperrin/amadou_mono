@@ -3,14 +3,18 @@ use std::future::Future;
 
 use super::business::TxnBusiness;
 
-pub trait DbTrait: Sized {
-  type Txn: TxnTrait;
-  fn create_txn(&self) -> impl Future<Output = eyre::Result<TxnBusiness<Self::Txn>>>;
+pub trait DbTrait: Sync {
+  type Txn: TxnTrait + Send + Sync;
+  fn create_txn(&self) -> impl Future<Output = eyre::Result<TxnBusiness<Self::Txn>>> + Send;
 }
 
 pub trait TxnTrait {
-  fn get(&self, key: &[u8], snapshot: bool) -> impl Future<Output = eyre::Result<Option<Vec<u8>>>>;
-  fn commit(self) -> impl Future<Output = eyre::Result<()>>;
+  fn get(
+    &self,
+    key: &[u8],
+    snapshot: bool,
+  ) -> impl Future<Output = eyre::Result<Option<Vec<u8>>>> + Send;
+  fn commit(self) -> impl Future<Output = eyre::Result<()>> + Send;
   fn cancel(self);
   fn set(&self, key: &[u8], value: &[u8]);
   fn atomic_add_i64(&self, key: &[u8], value: i64);
@@ -23,5 +27,5 @@ pub trait TxnTrait {
     end: &[u8],
     limit: Option<usize>,
     snapshot: bool,
-  ) -> impl Future<Output = eyre::Result<Vec<(Vec<u8>, Vec<u8>)>>>;
+  ) -> impl Future<Output = eyre::Result<Vec<(Vec<u8>, Vec<u8>)>>> + Send;
 }

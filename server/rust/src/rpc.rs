@@ -56,7 +56,7 @@ impl Sealable for ServerRegistrationStatePacked {
 }
 
 impl RpcImpl for Greet {
-  async fn call(self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
+  async fn call<Db: DbTrait>(self, core: &Core<Db>) -> ServerResult<<Self as RpcTrait>::Ret> {
     let Self {
       session_token,
       name,
@@ -76,7 +76,7 @@ impl RpcImpl for Greet {
 }
 
 impl RpcImpl for NewCredentials {
-  async fn call(self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
+  async fn call<Db: DbTrait>(self, core: &Core<Db>) -> ServerResult<<Self as RpcTrait>::Ret> {
     let Self {
       opq_msg,
       email,
@@ -136,7 +136,7 @@ impl RpcImpl for NewCredentials {
 }
 
 impl RpcImpl for SetCredentials {
-  async fn call(self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
+  async fn call<Db: DbTrait>(self, core: &Core<Db>) -> ServerResult<<Self as RpcTrait>::Ret> {
     let Self {
       secret_server_state,
       opq_msg,
@@ -211,7 +211,7 @@ impl Sealable for ServerLoginStatePacked {
 }
 
 impl RpcImpl for LoginStart {
-  async fn call(self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
+  async fn call<Db: DbTrait>(self, core: &Core<Db>) -> ServerResult<<Self as RpcTrait>::Ret> {
     let Self { opq_msg, email } = self;
 
     let opq_msg = CredentialRequest::deserialize(&opq_msg)?;
@@ -277,7 +277,7 @@ impl RpcImpl for LoginStart {
 }
 
 impl RpcImpl for LoginFinish {
-  async fn call(self, core: &Core) -> ServerResult<<Self as RpcTrait>::Ret> {
+  async fn call<Db: DbTrait>(self, core: &Core<Db>) -> ServerResult<<Self as RpcTrait>::Ret> {
     let Self {
       secret_server_state,
       opq_msg,
@@ -317,7 +317,7 @@ impl RpcImpl for LoginFinish {
 }
 
 impl RpcImpl for GetUserEmail {
-  async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
+  async fn call<Db: DbTrait>(self, core: &Core<Db>) -> ServerResult<<Self as RpcTrait>::Ret> {
     let Self { session_token } = self;
 
     let session_token: SessionToken =
@@ -331,7 +331,7 @@ impl RpcImpl for GetUserEmail {
 }
 
 impl RpcImpl for GetUserSecretData {
-  async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
+  async fn call<Db: DbTrait>(self, core: &Core<Db>) -> ServerResult<<Self as RpcTrait>::Ret> {
     let Self { session_token } = self;
 
     let session_token: SessionToken =
@@ -348,7 +348,7 @@ impl RpcImpl for GetUserSecretData {
 }
 
 impl RpcImpl for SetUserSecretData {
-  async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
+  async fn call<Db: DbTrait>(self, core: &Core<Db>) -> ServerResult<<Self as RpcTrait>::Ret> {
     let Self {
       session_token,
       user_secret_data,
@@ -366,7 +366,7 @@ impl RpcImpl for SetUserSecretData {
 }
 
 impl RpcImpl for SetUserMatchingProfile {
-  async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
+  async fn call<Db: DbTrait>(self, core: &Core<Db>) -> ServerResult<<Self as RpcTrait>::Ret> {
     let Self {
       session_token,
       matching_profile,
@@ -386,7 +386,7 @@ impl RpcImpl for SetUserMatchingProfile {
 }
 
 impl RpcImpl for GetUserMatchingProfile {
-  async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
+  async fn call<Db: DbTrait>(self, core: &Core<Db>) -> ServerResult<<Self as RpcTrait>::Ret> {
     let Self { session_token } = self;
 
     let session_token: SessionToken =
@@ -403,7 +403,7 @@ impl RpcImpl for GetUserMatchingProfile {
 }
 
 impl RpcImpl for SetUserMatchingQuery {
-  async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
+  async fn call<Db: DbTrait>(self, core: &Core<Db>) -> ServerResult<<Self as RpcTrait>::Ret> {
     let Self {
       session_token,
       matching_query,
@@ -423,7 +423,7 @@ impl RpcImpl for SetUserMatchingQuery {
 }
 
 impl RpcImpl for GetUserMatchingQuery {
-  async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
+  async fn call<Db: DbTrait>(self, core: &Core<Db>) -> ServerResult<<Self as RpcTrait>::Ret> {
     let Self { session_token } = self;
 
     let session_token: SessionToken =
@@ -440,7 +440,7 @@ impl RpcImpl for GetUserMatchingQuery {
 }
 
 impl RpcImpl for GetUserMatchingPage {
-  async fn call(self, core: &Core) -> ServerResult<Self::Ret> {
+  async fn call<Db: DbTrait>(self, core: &Core<Db>) -> ServerResult<<Self as RpcTrait>::Ret> {
     let Self {
       session_token,
       page,

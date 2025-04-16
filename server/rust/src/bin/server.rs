@@ -14,7 +14,9 @@ dead_code,
 
 use std::sync::Arc;
 
-use amadou_server::{core::Core, http_server, setup_logger};
+use amadou_server::{
+  constants::FDB_DIRECTORY, core::Core, http_server, persistence::fdb::db::FdbDb, setup_logger,
+};
 use color_eyre::eyre;
 
 fn main() -> eyre::Result<()> {
@@ -26,7 +28,8 @@ fn main() -> eyre::Result<()> {
     .build()
     .unwrap()
     .block_on(async {
-      let core = Arc::new(Core::new().await?);
+      let db = FdbDb::new(&vec![String::from(FDB_DIRECTORY)]).await?;
+      let core = Arc::new(Core::new(db).await?);
       http_server::http_server(core, 8080).await
     })?;
 

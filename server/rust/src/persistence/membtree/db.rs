@@ -1,4 +1,7 @@
-use std::{cell::RefCell, collections::BTreeMap, sync::Arc};
+use std::{
+  collections::BTreeMap,
+  sync::{Arc, RwLock},
+};
 
 use color_eyre::eyre;
 use foundationdb::tuple::Subspace;
@@ -21,12 +24,14 @@ enum WriteCacheValue {
   Clear,
 }
 
+// TODO use tokio's RWLock
+
 pub struct MemTxn {
   /// used to store writes in case the transaction isn't commited
   // NOTE invariant: if a key is not present in the db, there
   // shouldn't be a `Clear` marker in the `write_cache` as it
   // would be redondant.
-  write_cache: RefCell<BTreeMap<Vec<u8>, WriteCacheValue>>,
+  write_cache: RwLock<BTreeMap<Vec<u8>, WriteCacheValue>>,
   db_guard: OwnedMutexGuard<BTreeMap<Vec<u8>, Vec<u8>>>,
 }
 
@@ -57,7 +62,7 @@ impl MemTxn {
   }
 
   fn get(&self, key: &[u8]) -> Option<Vec<u8>> {
-    match self.write_cache.borrow().get(key) {
+    match self.write_cache.read().unwrap().get(key) {
       Some(WriteCacheValue::Set(value)) => Some(value.clone()),
       Some(WriteCacheValue::Clear) => None,
       None => self.db_guard.get(key).cloned(),
@@ -78,7 +83,7 @@ impl TxnTrait for MemTxn {
   }
 
   async fn commit(mut self) -> eyre::Result<()> {
-    for (key, value) in self.write_cache.take().into_iter() {
+    for (key, value) in self.write_cache.into_inner().unwrap().into_iter() {
       match value {
         WriteCacheValue::Set(v) => {
           self.db_guard.insert(key, v);
@@ -99,7 +104,8 @@ impl TxnTrait for MemTxn {
   fn set(&self, key: &[u8], value: &[u8]) {
     self
       .write_cache
-      .borrow_mut()
+      .write()
+      .unwrap()
       .insert(key.to_owned(), WriteCacheValue::Set(value.to_owned()));
   }
 
@@ -115,7 +121,7 @@ impl TxnTrait for MemTxn {
   }
 
   fn clear(&self, key: &[u8]) {
-    let mut write_cache_guard = self.write_cache.borrow_mut();
+    let mut write_cache_guard = self.write_cache.write().unwrap();
     if self.db_guard.contains_key(key) {
       write_cache_guard.insert(key.to_owned(), WriteCacheValue::Clear);
     } else {
@@ -125,7 +131,7 @@ impl TxnTrait for MemTxn {
 
   fn clear_range(&self, start: &[u8], end: &[u8]) {
     let range = start.to_owned()..end.to_owned();
-    let mut write_cache_guard = self.write_cache.borrow_mut();
+    let mut write_cache_guard = self.write_cache.write().unwrap();
     let write_cache_iter = write_cache_guard.range_mut(range.clone());
     let db_iter = self.db_guard.range(range);
 
@@ -144,7 +150,7 @@ impl TxnTrait for MemTxn {
         };
       });
 
-    let mut write_cache_guard = self.write_cache.borrow_mut();
+    let mut write_cache_guard = self.write_cache.write().unwrap();
     for k in to_mark_clear {
       write_cache_guard.insert(k.to_owned(), WriteCacheValue::Clear);
     }
@@ -161,7 +167,7 @@ impl TxnTrait for MemTxn {
     _snapshot: bool,
   ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
     let range = start.to_owned()..end.to_owned();
-    let write_cache_guard = self.write_cache.borrow();
+    let write_cache_guard = self.write_cache.write().unwrap();
     let write_cache_iter = write_cache_guard.range(range.clone());
     let db_iter = self.db_guard.range(range);
 

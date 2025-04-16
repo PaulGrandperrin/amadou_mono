@@ -12,19 +12,21 @@ use opaque_ke::ServerSetup;
 use tracing::{field, Instrument};
 
 use crate::{
-  constants::FDB_DIRECTORY,
   error::{ServerError, ServerResult},
-  persistence::{fdb::db::FdbDb, traits::DbTrait},
+  persistence::traits::DbTrait,
   rpc::{ServerLoginStateKey, ServerRegistrationStateKey},
   session_token::SessionTokenKey,
 };
 
 pub trait RpcImpl: RpcTrait {
-  fn call(self, core: &Core) -> impl std::future::Future<Output = ServerResult<Self::Ret>> + Send;
+  fn call<Db: DbTrait>(
+    self,
+    core: &Core<Db>,
+  ) -> impl std::future::Future<Output = ServerResult<Self::Ret>>;
 }
 
-pub struct Core {
-  pub db: FdbDb,
+pub struct Core<Db: DbTrait> {
+  pub db: Db,
   pub opaque_setup: ServerSetup<OpaqueConf>,
   pub secret_key_opaque_fake_user_id_generation: [u8; 32],
   pub secret_key_session_token: BytesOf<SessionTokenKey>,
@@ -32,9 +34,8 @@ pub struct Core {
   pub secret_key_login_state: BytesOf<ServerLoginStateKey>,
 }
 
-impl Core {
-  pub async fn new() -> eyre::Result<Self> {
-    let db = FdbDb::new(&vec![String::from(FDB_DIRECTORY)]).await?;
+impl<Db: DbTrait> Core<Db> {
+  pub async fn new(db: Db) -> eyre::Result<Self> {
     let txn = db.create_txn().await?;
     let opaque_setup = txn
       .get_opaque_setup()

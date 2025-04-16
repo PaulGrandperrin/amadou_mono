@@ -4,18 +4,29 @@ use color_eyre::eyre::{self};
 use poem::{handler, listener::TcpListener, middleware::Cors, post, web::Data, EndpointExt, Route};
 use tokio::signal::unix::SignalKind;
 
-use crate::core::Core;
+use crate::{core::Core, persistence::traits::DbTrait};
 
 const HTTP_PATH: &str = "api/v1";
 
 #[handler]
-async fn api_endpoint(core: Data<&Arc<Core>>, body: Vec<u8>) -> Vec<u8> {
+async fn api_endpoint<Db: DbTrait + Send + 'static>(
+  core: Data<&Arc<Core<Db>>>,
+  body: Vec<u8>,
+) -> Vec<u8> {
   core.api_dispatcher(&body).await
 }
 
-pub async fn http_server(core: Arc<Core>, port: u16) -> eyre::Result<()> {
+pub async fn http_server<Db: DbTrait + Send + 'static>(
+  core: Arc<Core<Db>>,
+  port: u16,
+) -> eyre::Result<()> {
   let app = Route::new()
-    .at(HTTP_PATH, post(api_endpoint))
+    .at(
+      HTTP_PATH,
+      post(
+        api_endpoint::<Db>::default(), // https://github.com/poem-web/poem/issues/408#issuecomment-1276987248
+      ),
+    )
     .with(poem::middleware::Tracing)
     //.with(poem::middleware::OpenTelemetryTracing::new(opentelemetry::global::tracer("apiserver")))
     .data(core);
