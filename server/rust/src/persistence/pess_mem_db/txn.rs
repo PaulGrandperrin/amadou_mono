@@ -1,27 +1,19 @@
-use std::{collections::BTreeMap, sync::Arc};
+use std::collections::BTreeMap;
 
 use color_eyre::eyre;
-use foundationdb::tuple::Subspace;
 use itertools::Itertools;
-use tokio::sync::{Mutex, OwnedMutexGuard};
+use tokio::sync::OwnedMutexGuard;
 
-use crate::persistence::{
-  business::TxnBusiness,
-  traits::{DbTrait, TxnTrait},
-};
+use crate::persistence::traits::TxnTrait;
 
-// TODO use im/im-rc to create an optimistic version
-
-pub struct MemDb {
-  inner: Arc<Mutex<BTreeMap<Vec<u8>, Vec<u8>>>>,
-}
+use super::db::PessMemDb;
 
 enum WriteCacheValue {
   Set(Vec<u8>),
   Clear,
 }
 
-pub struct MemTxn {
+pub struct PessMemTxn {
   /// used to store writes in case the transaction isn't commited
   // NOTE1 invariant: if a key is not present in the db, there
   // shouldn't be a `Clear` marker in the `write_cache` as it
@@ -34,26 +26,8 @@ pub struct MemTxn {
   db_guard: OwnedMutexGuard<BTreeMap<Vec<u8>, Vec<u8>>>,
 }
 
-impl MemDb {
-  pub fn new() -> Self {
-    Self {
-      inner: Default::default(),
-    }
-  }
-}
-
-impl DbTrait for MemDb {
-  type Txn = MemTxn;
-
-  async fn create_txn(&self) -> eyre::Result<TxnBusiness<Self::Txn>> {
-    let mem_txn = MemTxn::from(self).await;
-    let ss = Subspace::from_bytes(b"");
-    Ok(TxnBusiness::new(mem_txn, ss))
-  }
-}
-
-impl MemTxn {
-  async fn from(mem_db: &MemDb) -> Self {
+impl PessMemTxn {
+  pub async fn from(mem_db: &PessMemDb) -> Self {
     Self {
       write_cache: Default::default(),
       db_guard: mem_db.inner.clone().lock_owned().await,
@@ -76,7 +50,7 @@ impl MemTxn {
   }
 }
 
-impl TxnTrait for MemTxn {
+impl TxnTrait for PessMemTxn {
   async fn get(&self, key: &[u8], _snapshot: bool) -> eyre::Result<Option<Vec<u8>>> {
     Ok(self.get(key))
   }

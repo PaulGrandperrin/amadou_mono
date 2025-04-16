@@ -18,7 +18,7 @@ use amadou_server::{
   constants::FDB_DIRECTORY,
   core::Core,
   http_server,
-  persistence::{fdb::db::FdbDb, membtree::db::MemDb, traits::DbTrait},
+  persistence::{fdb::db::FdbDb, pess_mem_db::db::PessMemDb, traits::DbTrait},
   setup_logger,
 };
 use clap::{Parser, ValueEnum};
@@ -52,7 +52,7 @@ fn main() -> eyre::Result<()> {
     .block_on(async {
       match args.backend {
         Backend::Memdb => {
-          let db = MemDb::new();
+          let db = PessMemDb::new();
           db.init().await?;
           let core = Arc::new(Core::new(db).await?);
           http_server::http_server(core, 8080).await
