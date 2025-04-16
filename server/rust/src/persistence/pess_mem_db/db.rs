@@ -8,8 +8,6 @@ use crate::persistence::{business::TxnBusiness, traits::DbTrait};
 
 use super::txn::PessMemTxn;
 
-// TODO use im/im-rc to create an optimistic version
-
 /// Pessimistic locking memory database
 pub struct PessMemDb {
   pub inner: Arc<Mutex<BTreeMap<Vec<u8>, Vec<u8>>>>,

@@ -1,0 +1,38 @@
+use std::sync::Arc;
+
+use color_eyre::eyre;
+use foundationdb::tuple::Subspace;
+use im::OrdMap;
+use tokio::sync::Mutex;
+
+use crate::persistence::{business::TxnBusiness, traits::DbTrait};
+
+use super::txn::OptiMemTxn;
+
+/// Optimistic locking memory database
+/// We use an immutable datastructure to cheaply create clones of the whole db
+/// for each transaction.
+/// When commiting, if the database version didn't change since the begining of the transaction,
+/// we replace the original db with the cloned that we modified in the transaction.
+/// in the transaction
+pub struct OptiMemDb {
+  pub inner: Arc<Mutex<(OrdMap<Vec<u8>, Vec<u8>>, u64)>>,
+}
+
+impl OptiMemDb {
+  pub fn new() -> Self {
+    Self {
+      inner: Default::default(),
+    }
+  }
+}
+
+impl DbTrait for OptiMemDb {
+  type Txn = OptiMemTxn;
+
+  async fn create_txn(&self) -> eyre::Result<TxnBusiness<Self::Txn>> {
+    let mem_txn = OptiMemTxn::from(self).await;
+    let ss = Subspace::from_bytes(b"");
+    Ok(TxnBusiness::new(mem_txn, ss))
+  }
+}

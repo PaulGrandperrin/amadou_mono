@@ -1,4 +1,7 @@
-use std::collections::BTreeMap;
+use std::{
+  collections::BTreeMap,
+  ops::{Deref, DerefMut},
+};
 
 use color_eyre::eyre;
 use itertools::Itertools;
@@ -27,23 +30,52 @@ pub struct PessMemTxn {
 }
 
 impl PessMemTxn {
-  pub async fn from(mem_db: &PessMemDb) -> Self {
+  pub async fn from(db: &PessMemDb) -> Self {
     Self {
       write_cache: Default::default(),
-      db_guard: mem_db.inner.clone().lock_owned().await,
+      db_guard: db.inner.clone().lock_owned().await,
     }
   }
 
-  fn get(&self, key: &[u8]) -> Option<Vec<u8>> {
-    match self.write_cache.read().unwrap().get(key) {
+  fn get(
+    &self,
+    guard: &impl Deref<Target = BTreeMap<Vec<u8>, WriteCacheValue>>,
+    key: &[u8],
+  ) -> Option<Vec<u8>> {
+    match guard.get(key) {
       Some(WriteCacheValue::Set(value)) => Some(value.clone()),
       Some(WriteCacheValue::Clear) => None,
       None => self.db_guard.get(key).cloned(),
     }
   }
 
-  fn get_i64(&self, key: &[u8]) -> Option<i64> {
-    self.get(key).map(|mut v| {
+  fn set(
+    guard: &mut impl DerefMut<Target = BTreeMap<Vec<u8>, WriteCacheValue>>,
+    key: &[u8],
+    value: &[u8],
+  ) {
+    guard.insert(key.to_owned(), WriteCacheValue::Set(value.to_owned()));
+  }
+
+  fn clear(
+    &self,
+    guard: &mut impl DerefMut<Target = BTreeMap<Vec<u8>, WriteCacheValue>>,
+    key: &[u8],
+  ) {
+    if self.db_guard.contains_key(key) {
+      guard.insert(key.to_owned(), WriteCacheValue::Clear);
+    } else {
+      guard.remove(key);
+    }
+  }
+
+  fn get_i64(
+    &self,
+    guard: &impl Deref<Target = BTreeMap<Vec<u8>, WriteCacheValue>>,
+    key: &[u8],
+  ) -> Option<i64> {
+    self.get(guard, key).map(|v| {
+      let mut v = v.clone();
       v.resize((i64::BITS / 8) as usize, 0u8);
       i64::from_le_bytes(v.as_slice().try_into().unwrap())
     })
@@ -52,7 +84,8 @@ impl PessMemTxn {
 
 impl TxnTrait for PessMemTxn {
   async fn get(&self, key: &[u8], _snapshot: bool) -> eyre::Result<Option<Vec<u8>>> {
-    Ok(self.get(key))
+    let guard = self.write_cache.read().unwrap();
+    Ok(self.get(&guard, key))
   }
 
   async fn commit(mut self) -> eyre::Result<()> {
@@ -71,41 +104,36 @@ impl TxnTrait for PessMemTxn {
 
   fn cancel(self) {
     // Nothing to do; we're just discarding the transaction
-    // The writes in write_cache are never committed to the underlying storage
+    // The writes in write_cache are never committed to the main db
   }
 
   fn set(&self, key: &[u8], value: &[u8]) {
-    self
-      .write_cache
-      .write()
-      .unwrap()
-      .insert(key.to_owned(), WriteCacheValue::Set(value.to_owned()));
+    let mut guard = self.write_cache.write().unwrap();
+    Self::set(&mut guard, key, value);
   }
 
   fn atomic_add_i64(&self, key: &[u8], value: i64) {
-    let i = self.get_i64(key).unwrap_or(0);
-    self.set(key, (i + value).to_le_bytes().as_slice());
+    let mut guard = self.write_cache.write().unwrap();
+    let i = self.get_i64(&guard, key).unwrap_or(0);
+    Self::set(&mut guard, key, (i + value).to_le_bytes().as_slice());
   }
 
   fn atomic_compare_and_clear_i64(&self, key: &[u8], value: i64) {
-    if Some(value) == self.get_i64(key) {
-      self.clear(key);
+    let mut guard = self.write_cache.write().unwrap();
+    if Some(value) == self.get_i64(&guard, key) {
+      self.clear(&mut guard, key);
     }
   }
 
   fn clear(&self, key: &[u8]) {
-    let mut write_cache_guard = self.write_cache.write().unwrap();
-    if self.db_guard.contains_key(key) {
-      write_cache_guard.insert(key.to_owned(), WriteCacheValue::Clear);
-    } else {
-      write_cache_guard.remove(key);
-    }
+    let mut guard = self.write_cache.write().unwrap();
+    self.clear(&mut guard, key);
   }
 
   fn clear_range(&self, start: &[u8], end: &[u8]) {
     let range = start.to_owned()..end.to_owned();
-    let mut write_cache_guard = self.write_cache.write().unwrap();
-    let write_cache_iter = write_cache_guard.range_mut(range.clone());
+    let mut guard = self.write_cache.write().unwrap();
+    let write_cache_iter = guard.range_mut(range.clone());
     let db_iter = self.db_guard.range(range);
 
     let mut to_mark_clear = Vec::new();
@@ -124,10 +152,10 @@ impl TxnTrait for PessMemTxn {
       });
 
     for k in to_mark_clear {
-      write_cache_guard.insert(k.to_owned(), WriteCacheValue::Clear);
+      guard.insert(k.to_owned(), WriteCacheValue::Clear);
     }
     for k in &to_delete_from_cache {
-      write_cache_guard.remove(k);
+      guard.remove(k);
     }
   }
 
@@ -139,8 +167,8 @@ impl TxnTrait for PessMemTxn {
     _snapshot: bool,
   ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
     let range = start.to_owned()..end.to_owned();
-    let write_cache_guard = self.write_cache.write().unwrap();
-    let write_cache_iter = write_cache_guard.range(range.clone());
+    let guard = self.write_cache.write().unwrap();
+    let write_cache_iter = guard.range(range.clone());
     let db_iter = self.db_guard.range(range);
 
     let result = db_iter

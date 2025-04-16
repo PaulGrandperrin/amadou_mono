@@ -51,6 +51,13 @@ borsh = { version = "1.5.5", features = ["derive"] }
 
 opaque-ke = { version = "3", features = ["std"] }
 blake3 = "1"
+aes = "0.8.4"
+speck-cipher = "0.0.1"
+cipher = "0.4.4"
+rand = "0.9.0"
+rand_xoshiro = "0.7.0"
+itertools = "0.14.0"
+im = "15"
 
 amadou_common_lib = { git = "ssh://git@github.com/PaulGrandperrin/amadou_common_lib.git" }
 
@@ -59,12 +66,6 @@ rustyline = { version = "15", optional = true }
 
 # admin only
 clap = { version = "4", optional = true, features = ["derive"] }
-aes = "0.8.4"
-speck-cipher = "0.0.1"
-cipher = "0.4.4"
-rand = "0.9.0"
-rand_xoshiro = "0.7.0"
-itertools = "0.14.0"
 
 [target.'cfg(tokio_unstable)'.dependencies] # enabled in .cargo/config.toml
 console-subscriber = "0.4"
