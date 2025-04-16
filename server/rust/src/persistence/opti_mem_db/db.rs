@@ -21,6 +21,7 @@ pub struct OptiMemDb {
 
 impl DbTrait for OptiMemDb {
   type Txn = OptiMemTxn;
+  const OPTIMISTIC_TXN: bool = true;
 
   async fn new() -> eyre::Result<Self> {
     Ok(Self {

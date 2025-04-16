@@ -15,6 +15,7 @@ pub struct PessMemDb {
 
 impl DbTrait for PessMemDb {
   type Txn = PessMemTxn;
+  const OPTIMISTIC_TXN: bool = false;
 
   async fn new() -> eyre::Result<Self> {
     Ok(Self {

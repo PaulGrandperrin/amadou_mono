@@ -23,6 +23,7 @@ pub struct FdbDb {
 
 impl DbTrait for FdbDb {
   type Txn = foundationdb::Transaction;
+  const OPTIMISTIC_TXN: bool = true;
 
   async fn new() -> eyre::Result<Self> {
     tracing::info!("Initializing FoundationDB");

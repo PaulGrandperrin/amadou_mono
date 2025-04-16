@@ -167,7 +167,7 @@ impl TxnTrait for PessMemTxn {
     _snapshot: bool,
   ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
     let range = start.to_owned()..end.to_owned();
-    let guard = self.write_cache.write().unwrap();
+    let guard = self.write_cache.read().unwrap();
     let write_cache_iter = guard.range(range.clone());
     let db_iter = self.db_guard.range(range);
 
