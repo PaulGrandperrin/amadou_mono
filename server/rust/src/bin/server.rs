@@ -55,23 +55,31 @@ fn main() -> eyre::Result<()> {
       match args.backend {
         Backend::Optimemdb => {
           let db = OptiMemDb::new().await?;
-          db.init().await?;
+          let txn = db.create_app_txn().await?;
+          txn.init().await?;
+          txn.commit().await?;
           let core = Arc::new(Core::new(db).await?);
           http_server::http_server(core, 8080).await
         }
         Backend::Pessmemdb => {
           let db = PessMemDb::new().await?;
-          db.init().await?;
+          let txn = db.create_app_txn().await?;
+          txn.init().await?;
+          txn.commit().await?;
           let core = Arc::new(Core::new(db).await?);
           http_server::http_server(core, 8080).await
         }
         Backend::Foundationdb => {
           let db = FdbDb::new().await?;
           if args.drop {
-            db.drop().await?;
+            let txn = db.create_app_txn().await?;
+            txn.drop_database();
+            txn.commit().await?;
           }
           if args.init {
-            db.init().await?;
+            let txn = db.create_app_txn().await?;
+            txn.init().await?;
+            txn.commit().await?;
           }
           let core = Arc::new(Core::new(db).await?);
           http_server::http_server(core, 8080).await

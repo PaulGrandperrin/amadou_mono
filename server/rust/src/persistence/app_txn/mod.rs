@@ -18,8 +18,9 @@ use tracing::error;
 
 use super::{high_level_txn::HighLevelTxn, traits::TxnTrait};
 
-mod email;
-mod matching;
+mod idx_email;
+mod idx_matching;
+mod init;
 
 #[must_use]
 #[derive(Debug)]
