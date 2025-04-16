@@ -5,7 +5,7 @@ use std::{
 
 use color_eyre::eyre::{self, eyre};
 use im::OrdMap;
-use tokio::sync::Mutex;
+use tokio::sync::RwLock;
 
 use crate::persistence::traits::TxnTrait;
 
@@ -17,13 +17,13 @@ pub struct OptiMemTxn {
   // `set()` similarly to foundationdb method. The sync blocking on
   // the lock shouldn't be an issue.
   cloned_db: std::sync::RwLock<OrdMap<Vec<u8>, Vec<u8>>>,
-  main_db_ref: Arc<Mutex<(OrdMap<Vec<u8>, Vec<u8>>, u64)>>,
+  main_db_ref: Arc<RwLock<(OrdMap<Vec<u8>, Vec<u8>>, u64)>>,
   version: u64,
 }
 
 impl OptiMemTxn {
   pub async fn from(db: &OptiMemDb) -> Self {
-    let (cloned_db, version) = db.inner.lock().await.clone();
+    let (cloned_db, version) = db.inner.read().await.clone();
     Self {
       cloned_db: std::sync::RwLock::new(cloned_db),
       main_db_ref: db.inner.clone(),
@@ -59,7 +59,7 @@ impl TxnTrait for OptiMemTxn {
   }
 
   async fn commit(self) -> eyre::Result<()> {
-    let mut guard = self.main_db_ref.lock().await;
+    let mut guard = self.main_db_ref.write().await;
     if guard.1 == self.version {
       guard.1 = self.version + 1;
       guard.0 = self.cloned_db.into_inner().unwrap();

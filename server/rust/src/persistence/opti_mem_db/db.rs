@@ -3,7 +3,7 @@ use std::sync::Arc;
 use color_eyre::eyre;
 use foundationdb::tuple::Subspace;
 use im::OrdMap;
-use tokio::sync::Mutex;
+use tokio::sync::RwLock;
 
 use crate::persistence::{business::TxnBusiness, traits::DbTrait};
 
@@ -16,7 +16,7 @@ use super::txn::OptiMemTxn;
 /// we replace the original db with the cloned that we modified in the transaction.
 /// in the transaction
 pub struct OptiMemDb {
-  pub inner: Arc<Mutex<(OrdMap<Vec<u8>, Vec<u8>>, u64)>>,
+  pub inner: Arc<RwLock<(OrdMap<Vec<u8>, Vec<u8>>, u64)>>,
 }
 
 impl OptiMemDb {
