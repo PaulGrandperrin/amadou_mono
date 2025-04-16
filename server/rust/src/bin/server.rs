@@ -18,7 +18,9 @@ use amadou_server::{
   constants::FDB_DIRECTORY,
   core::Core,
   http_server,
-  persistence::{fdb::db::FdbDb, pess_mem_db::db::PessMemDb, traits::DbTrait},
+  persistence::{
+    fdb::db::FdbDb, opti_mem_db::db::OptiMemDb, pess_mem_db::db::PessMemDb, traits::DbTrait,
+  },
   setup_logger,
 };
 use clap::{Parser, ValueEnum};
@@ -27,7 +29,8 @@ use color_eyre::eyre;
 #[derive(Clone, ValueEnum)]
 enum Backend {
   Foundationdb,
-  Memdb,
+  Optimemdb,
+  Pessmemdb,
 }
 
 #[derive(Parser)]
@@ -51,7 +54,13 @@ fn main() -> eyre::Result<()> {
     .unwrap()
     .block_on(async {
       match args.backend {
-        Backend::Memdb => {
+        Backend::Optimemdb => {
+          let db = OptiMemDb::new();
+          db.init().await?;
+          let core = Arc::new(Core::new(db).await?);
+          http_server::http_server(core, 8080).await
+        }
+        Backend::Pessmemdb => {
           let db = PessMemDb::new();
           db.init().await?;
           let core = Arc::new(Core::new(db).await?);
