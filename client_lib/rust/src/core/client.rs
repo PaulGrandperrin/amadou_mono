@@ -59,6 +59,7 @@ impl Packable for AuthedClientState {
   type PackedNewtype = AuthedClientStatePacked;
 }
 
+#[cfg(not(debug_assertions))]
 fn argon2_params() -> argon2::Argon2<'static> {
   // https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#argon2id
   let argon2_params = argon2::Params::new(19456, 2, 1, None).unwrap();
@@ -112,6 +113,9 @@ async fn set_credentials(
           client: Some(email.as_bytes()),
           server: Some(APP_ID.as_bytes()),
         },
+        #[cfg(debug_assertions)]
+        None,
+        #[cfg(not(debug_assertions))]
         Some(&argon2_params()),
       ),
     )
@@ -207,6 +211,9 @@ impl Client {
           client: Some(email.as_bytes()),
           server: Some(APP_ID.as_bytes()),
         },
+        #[cfg(debug_assertions)]
+        None,
+        #[cfg(not(debug_assertions))]
         Some(&argon2_params()),
       ),
     )?;
