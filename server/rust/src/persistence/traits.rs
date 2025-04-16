@@ -1,4 +1,9 @@
+use amadou_common_lib::opaque::OpaqueConf;
 use color_eyre::eyre;
+use opaque_ke::{
+  rand::{rngs::OsRng, thread_rng, Rng},
+  ServerSetup,
+};
 use std::future::Future;
 
 use super::business::TxnBusiness;
@@ -6,6 +11,19 @@ use super::business::TxnBusiness;
 pub trait DbTrait: Sync {
   type Txn: TxnTrait + Send + Sync;
   fn create_txn(&self) -> impl Future<Output = eyre::Result<TxnBusiness<Self::Txn>>> + Send;
+  fn init(&self) -> impl Future<Output = eyre::Result<()>> {
+    async {
+      let txn = self.create_txn().await?;
+      let mut rng = OsRng;
+      let opaque_setup = ServerSetup::<OpaqueConf>::new(&mut rng);
+      let opaque_setup_vec = opaque_setup.serialize().to_vec();
+      txn.create_opaque_setup(&opaque_setup_vec).await?;
+      let secret_key: [u8; 32] = thread_rng().gen(); // 256bits
+      txn.create_server_secret_key(&secret_key).await?;
+      txn.commit().await?;
+      Ok(())
+    }
+  }
 }
 
 pub trait TxnTrait {

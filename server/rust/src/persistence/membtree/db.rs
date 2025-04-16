@@ -1,7 +1,4 @@
-use std::{
-  collections::BTreeMap,
-  sync::{Arc, RwLock},
-};
+use std::{collections::BTreeMap, sync::Arc};
 
 use color_eyre::eyre;
 use foundationdb::tuple::Subspace;
@@ -24,14 +21,16 @@ enum WriteCacheValue {
   Clear,
 }
 
-// TODO use tokio's RWLock
-
 pub struct MemTxn {
   /// used to store writes in case the transaction isn't commited
-  // NOTE invariant: if a key is not present in the db, there
+  // NOTE1 invariant: if a key is not present in the db, there
   // shouldn't be a `Clear` marker in the `write_cache` as it
   // would be redondant.
-  write_cache: RwLock<BTreeMap<Vec<u8>, WriteCacheValue>>,
+  // NOTE2: we currently use the blocking (sync) RwLock instead of
+  // the async one from Tokio in order to provide a sync version of
+  // `set()` similarly to foundationdb method. The sync blocking on
+  // the lock shouldn't be an issue.
+  write_cache: std::sync::RwLock<BTreeMap<Vec<u8>, WriteCacheValue>>,
   db_guard: OwnedMutexGuard<BTreeMap<Vec<u8>, Vec<u8>>>,
 }
 
