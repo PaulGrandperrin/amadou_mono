@@ -8,6 +8,7 @@ use tracing::instrument;
 
 use super::traits::TxnTrait;
 
+// TODO I'll probably need to implement consistent hashing here
 pub struct HighLevelTxn<T> {
   inner: Option<T>,
   ss: Subspace,
