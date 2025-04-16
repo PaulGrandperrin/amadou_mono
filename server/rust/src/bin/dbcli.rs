@@ -55,7 +55,7 @@ async fn async_main() -> eyre::Result<()> {
       Ok(line) => {
         rl.add_history_entry(line.as_str())?;
 
-        let txn = db.create_txn().await?;
+        let txn = db.create_app_txn().await?;
         let v = txn.debug_starts_with(&line).await?;
         v.iter().for_each(|(k, v)| println!("{} => {}", k, v));
       }

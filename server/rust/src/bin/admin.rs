@@ -31,7 +31,7 @@ async fn main() -> eyre::Result<()> {
 
   let mut rng = OsRng;
   let db = FdbDb::new(&vec![String::from(FDB_DIRECTORY)]).await?;
-  let txn = db.create_txn().await?;
+  let txn = db.create_app_txn().await?;
   let args = Args::parse();
 
   match args.command {

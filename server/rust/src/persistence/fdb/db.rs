@@ -7,7 +7,7 @@ use foundationdb::{
 };
 use opaque_ke::rand::{self, Rng};
 
-use crate::persistence::{business::TxnBusiness, traits::DbTrait};
+use crate::persistence::{app_txn::AppTxn, high_level_txn::HighLevelTxn, traits::DbTrait};
 
 static FDB_INITIALIZED: AtomicBool = AtomicBool::new(false);
 pub struct FdbDb {
@@ -21,18 +21,22 @@ pub struct FdbDb {
 impl DbTrait for FdbDb {
   type Txn = foundationdb::Transaction;
 
-  async fn create_txn(&self) -> eyre::Result<TxnBusiness<Self::Txn>> {
+  async fn create_app_txn(&self) -> eyre::Result<AppTxn<Self::Txn>> {
     let trans = self.inner.create_trx()?;
     #[cfg(debug_assertions)]
     // when in dev mode, reopen the directory all the time and check the instance_id in case the database recreated from scratch while the server is running
     let txn = {
       let (dss, instance_id) = Self::create_or_open_dir(&trans, &self.dir_path).await?;
       assert_eq!(instance_id, Some(self.instance_id), "Instance ID mismatch");
-      TxnBusiness::new(trans, Subspace::from_bytes(dss.bytes()))
+      HighLevelTxn::new(trans, Subspace::from_bytes(dss.bytes()))
     };
     #[cfg(not(debug_assertions))]
-    let txn = TxnBusiness::new(trans, Subspace::from_bytes(self.dss.bytes()));
-    Ok(TxnBusiness::from(txn))
+    let txn = HighLevelTxn::new(trans, Subspace::from_bytes(self.dss.bytes()));
+    Ok(AppTxn::from(txn))
+  }
+
+  async fn create_txn(&self) -> eyre::Result<Self::Txn> {
+    Ok(self.inner.create_trx()?)
   }
 }
 

@@ -3,9 +3,9 @@ use color_eyre::eyre;
 
 use crate::persistence::traits::TxnTrait;
 
-use super::TxnBusiness;
+use super::AppTxn;
 
-impl<T: TxnTrait> TxnBusiness<T> {
+impl<T: TxnTrait> AppTxn<T> {
   pub async fn update_idx_email_before(
     &self,
     user_id: &BytesOf<UserId>,

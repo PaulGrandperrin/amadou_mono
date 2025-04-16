@@ -28,7 +28,7 @@ use opaque_ke::{
 use crate::{
   core::{Core, RpcImpl},
   error::ServerResult,
-  persistence::{business::CreateUserRet, traits::DbTrait},
+  persistence::{app_txn::CreateUserRet, traits::DbTrait},
   server_bail,
   session_token::SessionToken,
 };
@@ -65,7 +65,7 @@ impl RpcImpl for Greet {
     let _session_token: SessionToken =
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
-    let txn = core.db.create_txn().await?;
+    let txn = core.db.create_app_txn().await?;
     let counter = txn.get_counter(&name).await?.unwrap_or_default();
     txn.set_counter(&name, counter + 1);
     txn.commit().await?;
@@ -156,7 +156,7 @@ impl RpcImpl for SetCredentials {
     let reg_finish = ServerRegistration::<OpaqueConf>::finish(opq_msg);
     let opaque_registration = reg_finish.serialize().to_vec();
 
-    let txn = core.db.create_txn().await?;
+    let txn = core.db.create_app_txn().await?;
     if let Some((user_secret_data, matching_profile)) = create_user {
       match txn
         .create_user(&user_id, &email, &user_secret_data, &matching_profile)
@@ -216,7 +216,7 @@ impl RpcImpl for LoginStart {
 
     let opq_msg = CredentialRequest::deserialize(&opq_msg)?;
 
-    let txn = core.db.create_txn().await?;
+    let txn = core.db.create_app_txn().await?;
     let user_id = txn.get_user_id(&email).await?.unwrap_or({
       // not using `unwrap_or_else` to mitigate timing attack
       // create a fake, but deterministic, user_id if the user is not registered
@@ -297,7 +297,7 @@ impl RpcImpl for LoginFinish {
     let session_token =
       SessionToken::new(user_id.clone()).to_sealed(&core.secret_key_session_token)?;
 
-    let txn = core.db.create_txn().await?;
+    let txn = core.db.create_app_txn().await?;
     let client_masterkey = txn
       .get_user_masterkey(&user_id)
       .await?
@@ -323,7 +323,7 @@ impl RpcImpl for GetUserEmail {
     let session_token: SessionToken =
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
-    let txn = core.db.create_txn().await?;
+    let txn = core.db.create_app_txn().await?;
     let email = txn.get_user_email(&session_token.user_id).await?;
 
     Ok(email)
@@ -337,7 +337,7 @@ impl RpcImpl for GetUserSecretData {
     let session_token: SessionToken =
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
-    let txn = core.db.create_txn().await?;
+    let txn = core.db.create_app_txn().await?;
     let user_secret_data = txn
       .get_user_secret_data(&session_token.user_id)
       .await?
@@ -357,7 +357,7 @@ impl RpcImpl for SetUserSecretData {
     let session_token: SessionToken =
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
-    let txn = core.db.create_txn().await?;
+    let txn = core.db.create_app_txn().await?;
     txn.set_user_secret_data(&session_token.user_id, &user_secret_data);
     txn.commit().await?;
 
@@ -375,7 +375,7 @@ impl RpcImpl for SetUserMatchingProfile {
     let session_token: SessionToken =
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
-    let txn = core.db.create_txn().await?;
+    let txn = core.db.create_app_txn().await?;
     txn
       .set_user_matching_profile(&session_token.user_id, &matching_profile)
       .await?;
@@ -392,7 +392,7 @@ impl RpcImpl for GetUserMatchingProfile {
     let session_token: SessionToken =
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
-    let txn = core.db.create_txn().await?;
+    let txn = core.db.create_app_txn().await?;
     let profile = txn
       .get_user_matching_profile(&session_token.user_id)
       .await?
@@ -412,7 +412,7 @@ impl RpcImpl for SetUserMatchingQuery {
     let session_token: SessionToken =
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
-    let txn = core.db.create_txn().await?;
+    let txn = core.db.create_app_txn().await?;
     txn
       .set_user_matching_query(&session_token.user_id, &matching_query)
       .await?;
@@ -429,7 +429,7 @@ impl RpcImpl for GetUserMatchingQuery {
     let session_token: SessionToken =
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
-    let txn = core.db.create_txn().await?;
+    let txn = core.db.create_app_txn().await?;
     let matching_query = txn
       .get_user_matching_query(&session_token.user_id)
       .await?
@@ -449,7 +449,7 @@ impl RpcImpl for GetUserMatchingPage {
     let session_token: SessionToken =
       SessionToken::from_sealed(session_token.to_owned(), &core.secret_key_session_token)?;
 
-    let txn = core.db.create_txn().await?;
+    let txn = core.db.create_app_txn().await?;
 
     let matching_profile = txn
       .get_user_matching_profile(&session_token.user_id)

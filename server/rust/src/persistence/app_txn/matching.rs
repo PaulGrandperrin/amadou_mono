@@ -23,7 +23,7 @@ use rand_xoshiro::Xoshiro256PlusPlus;
 
 use crate::{
   crypto::perm64bits::KEY_SIZE as PERM64_KEY_SIZE,
-  persistence::{business::TxnBusiness, geospatial, traits::TxnTrait},
+  persistence::{app_txn::AppTxn, geospatial, traits::TxnTrait},
 };
 
 const GEOPERM_KEY: [u8; PERM64_KEY_SIZE] = [
@@ -38,7 +38,7 @@ const RESOLUTION_FINEST: Resolution = Resolution::Eight;
 
 const MATCHING_GET_RANGE_LIMIT: usize = 10; // TODO(prod): change to a higher value
 
-impl<T: TxnTrait> TxnBusiness<T> {
+impl<T: TxnTrait> AppTxn<T> {
   fn set_user_matching_pagination_state(
     &self,
     user_id: &BytesOf<UserId>,

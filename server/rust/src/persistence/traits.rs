@@ -1,19 +1,36 @@
 use amadou_common_lib::opaque::OpaqueConf;
 use color_eyre::eyre;
+use foundationdb::tuple::Subspace;
 use opaque_ke::{
   rand::{rngs::OsRng, thread_rng, Rng},
   ServerSetup,
 };
 use std::future::Future;
 
-use super::business::TxnBusiness;
+use super::{app_txn::AppTxn, high_level_txn::HighLevelTxn};
 
 pub trait DbTrait: Sync {
   type Txn: TxnTrait + Send + Sync;
-  fn create_txn(&self) -> impl Future<Output = eyre::Result<TxnBusiness<Self::Txn>>> + Send;
+  /// Create a application transaction
+  fn create_app_txn(&self) -> impl Future<Output = eyre::Result<AppTxn<Self::Txn>>> + Send;
+
+  /// Create a high level transaction
+  fn create_hl_txn(
+    &self,
+    ss: Subspace,
+  ) -> impl Future<Output = eyre::Result<HighLevelTxn<Self::Txn>>> + Send {
+    async move {
+      let txn = self.create_txn().await?;
+      Ok(HighLevelTxn::new(txn, ss))
+    }
+  }
+
+  /// Create a (raw / low level) transaction
+  fn create_txn(&self) -> impl Future<Output = eyre::Result<Self::Txn>> + Send;
+
   fn init(&self) -> impl Future<Output = eyre::Result<()>> {
     async {
-      let txn = self.create_txn().await?;
+      let txn = self.create_app_txn().await?;
       let mut rng = OsRng;
       let opaque_setup = ServerSetup::<OpaqueConf>::new(&mut rng);
       let opaque_setup_vec = opaque_setup.serialize().to_vec();
@@ -26,7 +43,7 @@ pub trait DbTrait: Sync {
   }
   fn drop(&self) -> impl Future<Output = eyre::Result<()>> {
     async {
-      let txn = self.create_txn().await?;
+      let txn = self.create_app_txn().await?;
       txn.drop_database();
       txn.commit().await?;
       Ok(())

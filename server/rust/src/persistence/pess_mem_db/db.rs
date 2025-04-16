@@ -4,7 +4,7 @@ use color_eyre::eyre;
 use foundationdb::tuple::Subspace;
 use tokio::sync::Mutex;
 
-use crate::persistence::{business::TxnBusiness, traits::DbTrait};
+use crate::persistence::{app_txn::AppTxn, traits::DbTrait};
 
 use super::txn::PessMemTxn;
 
@@ -24,9 +24,13 @@ impl PessMemDb {
 impl DbTrait for PessMemDb {
   type Txn = PessMemTxn;
 
-  async fn create_txn(&self) -> eyre::Result<TxnBusiness<Self::Txn>> {
+  async fn create_app_txn(&self) -> eyre::Result<AppTxn<Self::Txn>> {
     let mem_txn = PessMemTxn::from(self).await;
     let ss = Subspace::from_bytes(b"");
-    Ok(TxnBusiness::new(mem_txn, ss))
+    Ok(AppTxn::new(mem_txn, ss))
+  }
+
+  async fn create_txn(&self) -> eyre::Result<Self::Txn> {
+    Ok(PessMemTxn::from(self).await)
   }
 }

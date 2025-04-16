@@ -5,7 +5,7 @@ use foundationdb::tuple::Subspace;
 use im::OrdMap;
 use tokio::sync::RwLock;
 
-use crate::persistence::{business::TxnBusiness, traits::DbTrait};
+use crate::persistence::{app_txn::AppTxn, traits::DbTrait};
 
 use super::txn::OptiMemTxn;
 
@@ -30,9 +30,13 @@ impl OptiMemDb {
 impl DbTrait for OptiMemDb {
   type Txn = OptiMemTxn;
 
-  async fn create_txn(&self) -> eyre::Result<TxnBusiness<Self::Txn>> {
+  async fn create_app_txn(&self) -> eyre::Result<AppTxn<Self::Txn>> {
     let mem_txn = OptiMemTxn::from(self).await;
     let ss = Subspace::from_bytes(b"");
-    Ok(TxnBusiness::new(mem_txn, ss))
+    Ok(AppTxn::new(mem_txn, ss))
+  }
+
+  async fn create_txn(&self) -> eyre::Result<Self::Txn> {
+    Ok(OptiMemTxn::from(self).await)
   }
 }

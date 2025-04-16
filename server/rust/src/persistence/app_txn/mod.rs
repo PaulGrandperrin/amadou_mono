@@ -29,11 +29,17 @@ pub enum CreateUserRet {
   UserIDAlreaderRegistered,
 }
 
-pub struct TxnBusiness<T> {
+pub struct AppTxn<T> {
   inner: HighLevelTxn<T>,
 }
 
-impl<T: TxnTrait> TxnBusiness<T> {
+impl<T: TxnTrait> From<HighLevelTxn<T>> for AppTxn<T> {
+  fn from(value: HighLevelTxn<T>) -> Self {
+    Self { inner: value }
+  }
+}
+
+impl<T: TxnTrait> AppTxn<T> {
   pub fn new(inner: T, ss: Subspace) -> Self {
     Self {
       inner: HighLevelTxn::new(inner, ss),

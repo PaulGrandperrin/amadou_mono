@@ -36,7 +36,7 @@ pub struct Core<Db: DbTrait> {
 
 impl<Db: DbTrait> Core<Db> {
   pub async fn new(db: Db) -> eyre::Result<Self> {
-    let txn = db.create_txn().await?;
+    let txn = db.create_app_txn().await?;
     let opaque_setup = txn
       .get_opaque_setup()
       .await?
