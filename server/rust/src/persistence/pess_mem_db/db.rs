@@ -13,16 +13,14 @@ pub struct PessMemDb {
   pub inner: Arc<Mutex<BTreeMap<Vec<u8>, Vec<u8>>>>,
 }
 
-impl PessMemDb {
-  pub fn new() -> Self {
-    Self {
-      inner: Default::default(),
-    }
-  }
-}
-
 impl DbTrait for PessMemDb {
   type Txn = PessMemTxn;
+
+  async fn new() -> eyre::Result<Self> {
+    Ok(Self {
+      inner: Default::default(),
+    })
+  }
 
   async fn create_app_txn(&self) -> eyre::Result<AppTxn<Self::Txn>> {
     let mem_txn = PessMemTxn::from(self).await;

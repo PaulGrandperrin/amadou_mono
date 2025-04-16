@@ -9,8 +9,11 @@ use std::future::Future;
 
 use super::{app_txn::AppTxn, high_level_txn::HighLevelTxn};
 
-pub trait DbTrait: Sync {
+pub trait DbTrait: Sized + Sync {
   type Txn: TxnTrait + Send + Sync;
+
+  fn new() -> impl Future<Output = eyre::Result<Self>>;
+
   /// Create a application transaction
   fn create_app_txn(&self) -> impl Future<Output = eyre::Result<AppTxn<Self::Txn>>> + Send;
 
@@ -71,4 +74,47 @@ pub trait TxnTrait {
     limit: Option<usize>,
     snapshot: bool,
   ) -> impl Future<Output = eyre::Result<Vec<(Vec<u8>, Vec<u8>)>>> + Send;
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  async fn set_get<Db: DbTrait>() -> eyre::Result<()> {
+    let db = Db::new().await?;
+    let txn = db.create_txn().await?;
+    txn.set(b"a", b"a");
+    assert_eq!(txn.get(b"a", false).await?, Some(b"a".to_vec()));
+    Ok(())
+  }
+
+  macro_rules! duplicate_tests {
+    ($($name:ident),*) => {
+      mod opti_mem_db {
+        use super::*;
+        use crate::persistence::opti_mem_db::db::OptiMemDb;
+
+        $(
+          #[tokio::test]
+          async fn $name() -> eyre::Result<()> {
+            super::$name::<OptiMemDb>().await
+          }
+        )*
+      }
+
+      mod pess_mem_db {
+        use super::*;
+        use crate::persistence::pess_mem_db::db::PessMemDb;
+
+        $(
+          #[tokio::test]
+          async fn $name() -> eyre::Result<()> {
+            super::$name::<PessMemDb>().await
+          }
+        )*
+      }
+    };
+  }
+
+  duplicate_tests!(set_get);
 }

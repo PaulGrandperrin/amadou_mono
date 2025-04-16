@@ -1,6 +1,5 @@
 use amadou_common_lib::opaque::OpaqueConf;
 use amadou_server::{
-  constants::FDB_DIRECTORY,
   persistence::{fdb::db::FdbDb, traits::DbTrait},
   setup_logger,
 };
@@ -30,7 +29,7 @@ async fn main() -> eyre::Result<()> {
   setup_logger()?;
 
   let mut rng = OsRng;
-  let db = FdbDb::new(&vec![String::from(FDB_DIRECTORY)]).await?;
+  let db = FdbDb::new().await?;
   let txn = db.create_app_txn().await?;
   let args = Args::parse();
 

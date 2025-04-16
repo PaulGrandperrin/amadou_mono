@@ -15,7 +15,6 @@ dead_code,
 use std::sync::Arc;
 
 use amadou_server::{
-  constants::FDB_DIRECTORY,
   core::Core,
   http_server,
   persistence::{
@@ -55,19 +54,19 @@ fn main() -> eyre::Result<()> {
     .block_on(async {
       match args.backend {
         Backend::Optimemdb => {
-          let db = OptiMemDb::new();
+          let db = OptiMemDb::new().await?;
           db.init().await?;
           let core = Arc::new(Core::new(db).await?);
           http_server::http_server(core, 8080).await
         }
         Backend::Pessmemdb => {
-          let db = PessMemDb::new();
+          let db = PessMemDb::new().await?;
           db.init().await?;
           let core = Arc::new(Core::new(db).await?);
           http_server::http_server(core, 8080).await
         }
         Backend::Foundationdb => {
-          let db = FdbDb::new(&vec![String::from(FDB_DIRECTORY)]).await?;
+          let db = FdbDb::new().await?;
           if args.drop {
             db.drop().await?;
           }

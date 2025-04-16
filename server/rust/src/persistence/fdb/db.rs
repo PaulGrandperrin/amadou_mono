@@ -7,7 +7,10 @@ use foundationdb::{
 };
 use opaque_ke::rand::{self, Rng};
 
-use crate::persistence::{app_txn::AppTxn, high_level_txn::HighLevelTxn, traits::DbTrait};
+use crate::{
+  constants::FDB_DIRECTORY,
+  persistence::{app_txn::AppTxn, high_level_txn::HighLevelTxn, traits::DbTrait},
+};
 
 static FDB_INITIALIZED: AtomicBool = AtomicBool::new(false);
 pub struct FdbDb {
@@ -21,34 +24,14 @@ pub struct FdbDb {
 impl DbTrait for FdbDb {
   type Txn = foundationdb::Transaction;
 
-  async fn create_app_txn(&self) -> eyre::Result<AppTxn<Self::Txn>> {
-    let trans = self.inner.create_trx()?;
-    #[cfg(debug_assertions)]
-    // when in dev mode, reopen the directory all the time and check the instance_id in case the database recreated from scratch while the server is running
-    let txn = {
-      let (dss, instance_id) = Self::create_or_open_dir(&trans, &self.dir_path).await?;
-      assert_eq!(instance_id, Some(self.instance_id), "Instance ID mismatch");
-      HighLevelTxn::new(trans, Subspace::from_bytes(dss.bytes()))
-    };
-    #[cfg(not(debug_assertions))]
-    let txn = HighLevelTxn::new(trans, Subspace::from_bytes(self.dss.bytes()));
-    Ok(AppTxn::from(txn))
-  }
-
-  async fn create_txn(&self) -> eyre::Result<Self::Txn> {
-    Ok(self.inner.create_trx()?)
-  }
-}
-
-impl FdbDb {
-  pub async fn new(dir_path: &[String]) -> eyre::Result<Self> {
+  async fn new() -> eyre::Result<Self> {
     tracing::info!("Initializing FoundationDB");
     if FDB_INITIALIZED.swap(true, std::sync::atomic::Ordering::SeqCst) {
       Err(eyre::eyre!("FoundationDB can only be initialized once"))
     } else {
       let fdb_guard = unsafe { foundationdb::boot() }; // safe because can only be called once and guard is dropped before the program exits
       let db = foundationdb::Database::default()?;
-      let dir_path = dir_path.to_vec();
+      let dir_path = vec![String::from(FDB_DIRECTORY)];
 
       let trans = db.create_trx()?;
       let (dss, instance_id) = Self::create_or_open_dir(&trans, &dir_path).await?;
@@ -75,6 +58,27 @@ impl FdbDb {
       })
     }
   }
+
+  async fn create_app_txn(&self) -> eyre::Result<AppTxn<Self::Txn>> {
+    let trans = self.inner.create_trx()?;
+    #[cfg(debug_assertions)]
+    // when in dev mode, reopen the directory all the time and check the instance_id in case the database recreated from scratch while the server is running
+    let txn = {
+      let (dss, instance_id) = Self::create_or_open_dir(&trans, &self.dir_path).await?;
+      assert_eq!(instance_id, Some(self.instance_id), "Instance ID mismatch");
+      HighLevelTxn::new(trans, Subspace::from_bytes(dss.bytes()))
+    };
+    #[cfg(not(debug_assertions))]
+    let txn = HighLevelTxn::new(trans, Subspace::from_bytes(self.dss.bytes()));
+    Ok(AppTxn::from(txn))
+  }
+
+  async fn create_txn(&self) -> eyre::Result<Self::Txn> {
+    Ok(self.inner.create_trx()?)
+  }
+}
+
+impl FdbDb {
   async fn create_or_open_dir(
     trans: &foundationdb::Transaction,
     dir_path: &[String],

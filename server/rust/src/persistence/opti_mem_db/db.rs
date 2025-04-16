@@ -19,16 +19,14 @@ pub struct OptiMemDb {
   pub inner: Arc<RwLock<(OrdMap<Vec<u8>, Vec<u8>>, u64)>>,
 }
 
-impl OptiMemDb {
-  pub fn new() -> Self {
-    Self {
-      inner: Default::default(),
-    }
-  }
-}
-
 impl DbTrait for OptiMemDb {
   type Txn = OptiMemTxn;
+
+  async fn new() -> eyre::Result<Self> {
+    Ok(Self {
+      inner: Default::default(),
+    })
+  }
 
   async fn create_app_txn(&self) -> eyre::Result<AppTxn<Self::Txn>> {
     let mem_txn = OptiMemTxn::from(self).await;
