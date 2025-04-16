@@ -21,13 +21,23 @@ use amadou_server::{
   persistence::{fdb::db::FdbDb, membtree::db::MemDb, traits::DbTrait},
   setup_logger,
 };
-use clap::Parser;
+use clap::{Parser, ValueEnum};
 use color_eyre::eyre;
+
+#[derive(Clone, ValueEnum)]
+enum Backend {
+  Foundationdb,
+  Memdb,
+}
 
 #[derive(Parser)]
 struct Args {
+  #[arg(short, long, default_value = "foundationdb")]
+  backend: Backend,
   #[arg(short, long)]
-  memdb: bool,
+  drop: bool,
+  #[arg(short, long)]
+  init: bool,
 }
 
 fn main() -> eyre::Result<()> {
@@ -40,15 +50,24 @@ fn main() -> eyre::Result<()> {
     .build()
     .unwrap()
     .block_on(async {
-      if args.memdb {
-        let db = MemDb::new();
-        db.init().await?;
-        let core = Arc::new(Core::new(db).await?);
-        http_server::http_server(core, 8080).await
-      } else {
-        let db = FdbDb::new(&vec![String::from(FDB_DIRECTORY)]).await?;
-        let core = Arc::new(Core::new(db).await?);
-        http_server::http_server(core, 8080).await
+      match args.backend {
+        Backend::Memdb => {
+          let db = MemDb::new();
+          db.init().await?;
+          let core = Arc::new(Core::new(db).await?);
+          http_server::http_server(core, 8080).await
+        }
+        Backend::Foundationdb => {
+          let db = FdbDb::new(&vec![String::from(FDB_DIRECTORY)]).await?;
+          if args.drop {
+            db.drop().await?;
+          }
+          if args.init {
+            db.init().await?;
+          }
+          let core = Arc::new(Core::new(db).await?);
+          http_server::http_server(core, 8080).await
+        }
       }
     })?;
 

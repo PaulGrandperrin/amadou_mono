@@ -24,6 +24,14 @@ pub trait DbTrait: Sync {
       Ok(())
     }
   }
+  fn drop(&self) -> impl Future<Output = eyre::Result<()>> {
+    async {
+      let txn = self.create_txn().await?;
+      txn.drop_database();
+      txn.commit().await?;
+      Ok(())
+    }
+  }
 }
 
 pub trait TxnTrait {
