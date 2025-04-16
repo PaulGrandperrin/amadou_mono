@@ -143,17 +143,16 @@ impl TxnTrait for MemTxn {
         match either {
           Left((k, _)) => to_mark_clear.push(k),
           Right((_, WriteCacheValue::Clear)) => unreachable!(),
-          Right((k, WriteCacheValue::Set(_))) => to_delete_from_cache.push(k),
+          Right((k, WriteCacheValue::Set(_))) => to_delete_from_cache.push(k.to_owned()),
           Both(_, (_, WriteCacheValue::Clear)) => {} // nothing to do
           Both(_, (_, v @ WriteCacheValue::Set(_))) => *v = WriteCacheValue::Clear,
         };
       });
 
-    let mut write_cache_guard = self.write_cache.write().unwrap();
     for k in to_mark_clear {
       write_cache_guard.insert(k.to_owned(), WriteCacheValue::Clear);
     }
-    for k in to_delete_from_cache {
+    for k in &to_delete_from_cache {
       write_cache_guard.remove(k);
     }
   }
