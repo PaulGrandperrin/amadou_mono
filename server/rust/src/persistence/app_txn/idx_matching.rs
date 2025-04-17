@@ -254,7 +254,8 @@ impl<T: TxnTrait> AppTxn<T> {
     }
 
     // deterministically shuffle (=pseudorandom permutation) the cells
-    let mut rng = Xoshiro256PlusPlus::seed_from_u64(0); // no need for cryptographic Rng or seed
+    let seed = u64::from_be_bytes(user_id[..8].try_into().unwrap());
+    let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed); // no need for cryptographic Rng
     for i in (1..cells_and_min_distances.len()).rev() {
       let j = rng.random_range(0..=i);
       cells_and_min_distances.swap(i, j);
