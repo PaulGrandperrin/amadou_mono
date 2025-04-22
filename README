@@ -13,3 +13,7 @@ https://nsfwjs.com/ https://github.com/fyko/nsfw
 https://cloud.google.com/vision/pricing
 
 
+TODO:
+-I'm afraid FDB won't know how to correctly spread data on the different nodes if the keyrange content is widely uneven, like with the profile pictures.
+=>I'm afraid FDB will split mostly based on the profile picture range and put all the smaller entries on just one node.
+Need to check how FDB chooses to split. If it splits based on size or number of entries, I'll need to implement consistent hashing..
