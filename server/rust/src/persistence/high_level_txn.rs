@@ -89,19 +89,14 @@ impl<T: TxnTrait> HighLevelTxn<T> {
   fn compute_all_raw_keys<'a>(
     &'a self,
     partition_key: &(impl TuplePack + Debug),
-    clustering_key: Option<&(impl TuplePack + Debug)>,
   ) -> impl Iterator<Item = Vec<u8>> + 'a {
     let partition_prefix = partition_key.pack_to_vec();
-    let clustering_key = clustering_key.map(|ck| ck.pack_to_vec());
 
     Self::all_tokens_iter().map(move |token| {
       let mut raw_key = SUBSPACE.bytes().to_vec();
 
       raw_key.extend_from_slice(&token);
       raw_key.extend_from_slice(&partition_prefix);
-      if let Some(clustering_key) = &clustering_key {
-        raw_key.extend_from_slice(clustering_key);
-      }
       raw_key
     })
   }
@@ -204,8 +199,8 @@ impl<T: TxnTrait> HighLevelTxn<T> {
     }
   }
 
-  /// returns previous value if the key didn't exist yet and was created with the given value
-  /// a shame we can't do this in a single transaction: https://github.com/apple/foundationdb/wiki/Proposal:-compare_and_set-mutation
+  /// returns true if the key didn't exist yet and was created with the given value
+  /// a shame we can't do this in a single operation: https://github.com/apple/foundationdb/wiki/Proposal:-compare_and_set-mutation
   pub async fn create(
     &self,
     partition_key: &(impl TuplePack + Debug),
@@ -381,14 +376,12 @@ impl<T: TxnTrait> HighLevelTxn<T> {
   pub async fn get_all_partitions_range(
     &self,
     partition_start: &(impl TuplePack + Debug),
-    clustering_start: Option<&(impl TuplePack + Debug)>,
     partition_end: &(impl TuplePack + Debug),
-    clustering_end: Option<&(impl TuplePack + Debug)>,
     limit: Option<usize>,
     snapshot: bool,
   ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
-    let starts = self.compute_all_raw_keys(partition_start, clustering_start);
-    let ends = self.compute_all_raw_keys(partition_end, clustering_end);
+    let starts = self.compute_all_raw_keys(partition_start);
+    let ends = self.compute_all_raw_keys(partition_end);
     let iter = starts.into_iter().zip(ends.into_iter());
 
     let mut results = Vec::new();
@@ -407,11 +400,10 @@ impl<T: TxnTrait> HighLevelTxn<T> {
   pub async fn get_all_partitions_starts_with(
     &self,
     partition_prefix: &(impl TuplePack + Debug),
-    clustering_prefix: Option<&(impl TuplePack + Debug)>,
     limit: Option<usize>,
     snapshot: bool,
   ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
-    let prefixes = self.compute_all_raw_keys(partition_prefix, clustering_prefix);
+    let prefixes = self.compute_all_raw_keys(partition_prefix);
 
     let mut results = Vec::new();
     for prefix in prefixes {

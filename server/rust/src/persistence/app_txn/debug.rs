@@ -14,19 +14,19 @@ impl<T: TxnTrait> AppTxn<T> {
       ["idx_email", email] => {
         self
           .inner
-          .get_all_partitions_starts_with(&("idx_email", email), None::<&()>, limit, true)
+          .get_all_partitions_starts_with(&("idx_email", email), limit, true)
           .await?
       }
       ["idx_email", email, field] => {
         self
           .inner
-          .get_all_partitions_starts_with(&("idx_email", email, field), None::<&()>, limit, true)
+          .get_all_partitions_starts_with(&("idx_email", email, field), limit, true)
           .await?
       }
       ["idx_matching", field] => {
         self
           .inner
-          .get_all_partitions_starts_with(&("idx_matching", field), None::<&()>, limit, true)
+          .get_all_partitions_starts_with(&("idx_matching", field), limit, true)
           .await?
       }
       ["idx_matching", "geo", resolution] => {
@@ -34,7 +34,6 @@ impl<T: TxnTrait> AppTxn<T> {
           .inner
           .get_all_partitions_starts_with(
             &("idx_matching", "geo", resolution.parse::<u16>()?),
-            None::<&()>,
             limit,
             true,
           )
@@ -50,7 +49,6 @@ impl<T: TxnTrait> AppTxn<T> {
               resolution.parse::<u16>()?,
               geopermut.parse::<u64>()?,
             ),
-            None::<&()>,
             limit,
             true,
           )
@@ -67,7 +65,6 @@ impl<T: TxnTrait> AppTxn<T> {
               geopermut.parse::<u64>()?,
               field,
             ),
-            None::<&()>,
             limit,
             true,
           )
@@ -85,7 +82,6 @@ impl<T: TxnTrait> AppTxn<T> {
               "dist",
               dist.parse::<f64>()?,
             ),
-            None::<&()>,
             limit,
             true,
           )
@@ -96,7 +92,6 @@ impl<T: TxnTrait> AppTxn<T> {
           .inner
           .get_all_partitions_starts_with(
             &("user_id", HEXUPPER.decode(user_id[2..].as_bytes())?),
-            None::<&()>,
             limit,
             true,
           )
@@ -116,13 +111,13 @@ impl<T: TxnTrait> AppTxn<T> {
       [prefix] => {
         self
           .inner
-          .get_all_partitions_starts_with(prefix, None::<&()>, limit, true)
+          .get_all_partitions_starts_with(prefix, limit, true)
           .await?
       }
       [] => {
         self
           .inner
-          .get_all_partitions_starts_with(&"", None::<&()>, limit, true)
+          .get_all_partitions_starts_with(&"", limit, true)
           .await?
       }
       _ => {
