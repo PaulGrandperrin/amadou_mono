@@ -18,7 +18,6 @@ use tracing_subscriber::{
   fmt::format::FmtSpan, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter, Layer, Registry,
 };
 
-pub mod constants;
 pub mod core;
 pub mod crypto;
 pub mod error;

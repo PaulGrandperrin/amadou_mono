@@ -1,11 +1,10 @@
 use std::sync::Arc;
 
 use color_eyre::eyre;
-use foundationdb::tuple::Subspace;
 use im::OrdMap;
 use tokio::sync::RwLock;
 
-use crate::persistence::{app_txn::AppTxn, traits::DbTrait};
+use crate::persistence::traits::DbTrait;
 
 use super::txn::OptiMemTxn;
 
@@ -27,12 +26,6 @@ impl DbTrait for OptiMemDb {
     Ok(Self {
       inner: Default::default(),
     })
-  }
-
-  async fn create_app_txn(&self) -> eyre::Result<AppTxn<Self::Txn>> {
-    let mem_txn = OptiMemTxn::from(self).await;
-    let ss = Subspace::from_bytes(b"");
-    Ok(AppTxn::new(mem_txn, ss))
   }
 
   async fn create_txn(&self) -> eyre::Result<Self::Txn> {

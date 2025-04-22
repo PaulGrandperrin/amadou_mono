@@ -5,12 +5,18 @@ use std::sync::{
 
 use color_eyre::eyre::{self, bail};
 use data_encoding::HEXUPPER;
-use foundationdb::tuple::{Element, Subspace, TuplePack};
+use foundationdb::tuple::{Element, PackResult, Subspace, TuplePack, TupleUnpack};
 use siphasher::sip::SipHasher24;
 use std::fmt::Debug;
 use tracing::{instrument, trace};
 
 use super::traits::TxnTrait;
+
+/// We use different subspaces for dev and prod to help prevent catastrophic mistakes
+#[cfg(debug_assertions)]
+static SUBSPACE: LazyLock<Subspace> = LazyLock::new(|| Subspace::all().subspace(&('d' as u16)));
+#[cfg(not(debug_assertions))]
+static SUBSPACE: LazyLock<Subspace> = LazyLock::new(|| Subspace::all().subspace(&('p' as u16)));
 
 const RING_PARAMS: &[([u8; 16], u32)] = &[
   // version 0
@@ -35,7 +41,6 @@ const CUR_TOKEN_LEN: usize = ((RING_PARAMS[CUR_RING_VERSION].1 - 1) / 8 + 1) as 
 
 pub struct HighLevelTxn<T> {
   inner: Option<T>,
-  ss: Subspace,
   dirty: AtomicBool,
 }
 
@@ -73,7 +78,7 @@ impl<T: TxnTrait> HighLevelTxn<T> {
     let clustering_key = clustering_key.pack_to_vec();
     let token = Self::compute_token(&partition_key);
 
-    let mut raw_key = self.ss.bytes().to_vec();
+    let mut raw_key = SUBSPACE.bytes().to_vec();
 
     raw_key.extend_from_slice(&token);
     raw_key.extend_from_slice(&partition_key);
@@ -90,7 +95,7 @@ impl<T: TxnTrait> HighLevelTxn<T> {
     let clustering_key = clustering_key.map(|ck| ck.pack_to_vec());
 
     Self::all_tokens_iter().map(move |token| {
-      let mut raw_key = self.ss.bytes().to_vec();
+      let mut raw_key = SUBSPACE.bytes().to_vec();
 
       raw_key.extend_from_slice(&token);
       raw_key.extend_from_slice(&partition_prefix);
@@ -151,20 +156,19 @@ impl<T: TxnTrait> HighLevelTxn<T> {
 
   // public methods
 
-  pub fn new(inner: T, ss: Subspace) -> Self {
+  pub fn new(inner: T) -> Self {
     Self {
       inner: Some(inner),
-      ss,
       dirty: AtomicBool::new(false),
     }
   }
 
-  pub fn get_ss(&self) -> &Subspace {
-    &self.ss
+  pub fn unpack<'de, U: TupleUnpack<'de>>(&self, key: &'de [u8]) -> PackResult<U> {
+    SUBSPACE.unpack(key)
   }
 
   pub fn key_to_pretty_string(&self, key: &[u8]) -> eyre::Result<String> {
-    Ok(Self::element_to_pretty_string(self.ss.unpack(key)?))
+    Ok(Self::element_to_pretty_string(self.unpack(key)?))
   }
 
   pub fn drop_database(&self) {
@@ -175,7 +179,7 @@ impl<T: TxnTrait> HighLevelTxn<T> {
       self.dirty();
       self
         .ref_inner()
-        .clear_range(&self.ss.range().0, &self.ss.range().1);
+        .clear_range(&SUBSPACE.range().0, &SUBSPACE.range().1);
     }
   }
 

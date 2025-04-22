@@ -1,5 +1,4 @@
 use color_eyre::eyre;
-use foundationdb::tuple::Subspace;
 use std::future::Future;
 
 use super::{app_txn::AppTxn, high_level_txn::HighLevelTxn};
@@ -10,22 +9,18 @@ pub trait DbTrait: Sized + Sync {
 
   fn new() -> impl Future<Output = eyre::Result<Self>>;
 
-  /// Create a application transaction
-  fn create_app_txn(&self) -> impl Future<Output = eyre::Result<AppTxn<Self::Txn>>> + Send;
-
-  /// Create a high level transaction
-  fn create_hl_txn(
-    &self,
-    ss: Subspace,
-  ) -> impl Future<Output = eyre::Result<HighLevelTxn<Self::Txn>>> + Send {
-    async move {
-      let txn = self.create_txn().await?;
-      Ok(HighLevelTxn::new(txn, ss))
-    }
-  }
-
   /// Create a (raw / low level) transaction
   fn create_txn(&self) -> impl Future<Output = eyre::Result<Self::Txn>> + Send;
+
+  /// Create a high level transaction
+  fn create_hl_txn(&self) -> impl Future<Output = eyre::Result<HighLevelTxn<Self::Txn>>> + Send {
+    async move { Ok(HighLevelTxn::new(self.create_txn().await?)) }
+  }
+
+  /// Create a application transaction
+  fn create_app_txn(&self) -> impl Future<Output = eyre::Result<AppTxn<Self::Txn>>> + Send {
+    async move { Ok(AppTxn::new(self.create_txn().await?)) }
+  }
 }
 
 pub trait TxnTrait {

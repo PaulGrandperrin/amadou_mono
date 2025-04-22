@@ -10,7 +10,6 @@ use amadou_common_lib::{
 };
 use borsh::BorshDeserialize;
 use color_eyre::eyre::{self, OptionExt};
-use foundationdb::tuple::Subspace;
 
 use super::{high_level_txn::HighLevelTxn, traits::TxnTrait};
 
@@ -38,9 +37,9 @@ impl<T: TxnTrait> From<HighLevelTxn<T>> for AppTxn<T> {
 }
 
 impl<T: TxnTrait> AppTxn<T> {
-  pub fn new(inner: T, ss: Subspace) -> Self {
+  pub fn new(inner: T) -> Self {
     Self {
-      inner: HighLevelTxn::new(inner, ss),
+      inner: HighLevelTxn::new(inner),
     }
   }
 

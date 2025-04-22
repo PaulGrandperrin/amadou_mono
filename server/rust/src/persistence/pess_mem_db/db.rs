@@ -1,10 +1,9 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use color_eyre::eyre;
-use foundationdb::tuple::Subspace;
 use tokio::sync::Mutex;
 
-use crate::persistence::{app_txn::AppTxn, traits::DbTrait};
+use crate::persistence::traits::DbTrait;
 
 use super::txn::PessMemTxn;
 
@@ -21,12 +20,6 @@ impl DbTrait for PessMemDb {
     Ok(Self {
       inner: Default::default(),
     })
-  }
-
-  async fn create_app_txn(&self) -> eyre::Result<AppTxn<Self::Txn>> {
-    let mem_txn = PessMemTxn::from(self).await;
-    let ss = Subspace::from_bytes(b"");
-    Ok(AppTxn::new(mem_txn, ss))
   }
 
   async fn create_txn(&self) -> eyre::Result<Self::Txn> {

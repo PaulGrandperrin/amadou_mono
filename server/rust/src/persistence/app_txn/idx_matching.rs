@@ -381,10 +381,7 @@ impl<T: TxnTrait> AppTxn<T> {
       String,
       f64,
       Vec<u8>,
-    ) = self
-      .inner
-      .get_ss()
-      .unpack(&kvs.last().expect("not empty").0)?;
+    ) = self.inner.unpack(&kvs.last().expect("not empty").0)?;
     let last_user_id = last_user_id.into();
 
     // save the last entry details in the pagination state
@@ -413,7 +410,7 @@ impl<T: TxnTrait> AppTxn<T> {
       )? {
         // extract the user_id from the key
         let (_, _, _, _, _, _, user_id): (String, String, u16, u64, String, f64, Vec<u8>) =
-          self.inner.get_ss().unpack(&key)?;
+          self.inner.unpack(&key)?;
         // add the user_id to the list of matches
         matched_user_ids.push(user_id.into());
       }
