@@ -14,7 +14,7 @@ impl<T: TxnTrait> AppTxn<T> {
       user_id: user_id.to_owned(),
       email: self
         .inner
-        .get(&("user_id", user_id.as_ref(), "email"))
+        .get(&("user_id", user_id.as_ref()), &("email"))
         .await?,
     })
   }
@@ -22,10 +22,12 @@ impl<T: TxnTrait> AppTxn<T> {
   pub async fn update_idx_email_after(&self, before: UpdateIdxEmailState) -> eyre::Result<()> {
     let UpdateIdxEmailState { user_id, email } = before;
     if let Some(email) = email {
-      self.inner.delete(&("idx_email", email, "user_id"));
+      self.inner.delete(&("idx_email", email), &("user_id"));
     }
     let email = self.get_user_email(&user_id).await?;
-    self.inner.set(&("idx_email", email, "user_id"), &user_id);
+    self
+      .inner
+      .set(&("idx_email", email), &("user_id"), &user_id);
     Ok(())
   }
 }

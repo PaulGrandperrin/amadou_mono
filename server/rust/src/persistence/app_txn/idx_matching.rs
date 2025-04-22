@@ -47,9 +47,8 @@ impl<T: TxnTrait> AppTxn<T> {
   ) {
     if let Some(state) = state {
       self.inner.set(
+        &("user_id", user_id.as_ref()),
         &(
-          "user_id",
-          user_id.as_ref(),
           "matching",
           "pagination_state",
           if page == MatchingPage::Current {
@@ -61,17 +60,18 @@ impl<T: TxnTrait> AppTxn<T> {
         &borsh::to_vec(&state).expect("serializable"),
       );
     } else {
-      self.inner.delete(&(
-        "user_id",
-        user_id.as_ref(),
-        "matching",
-        "pagination_state",
-        if page == MatchingPage::Current {
-          "current"
-        } else {
-          "next"
-        },
-      ));
+      self.inner.delete(
+        &("user_id", user_id.as_ref()),
+        &(
+          "matching",
+          "pagination_state",
+          if page == MatchingPage::Current {
+            "current"
+          } else {
+            "next"
+          },
+        ),
+      );
     }
   }
 
@@ -83,9 +83,8 @@ impl<T: TxnTrait> AppTxn<T> {
     self
       .inner
       .get_with_conv_res(
+        &("user_id", user_id.as_ref()),
         &(
-          "user_id",
-          user_id.as_ref(),
           "matching",
           "pagination_state",
           if page == MatchingPage::Current {
@@ -138,15 +137,16 @@ impl<T: TxnTrait> AppTxn<T> {
           // to construct a PRP of a different width.
           let cell_permuted = permute(cell, &GEOPERM_KEY);
 
-          self.inner.delete(&(
-            "idx_matching",
-            "geo",
-            u8::from(resolution) as u16,
-            cell_permuted,
-            "dist",
-            matching_query.search_distance,
-            user_id.as_ref(),
-          ));
+          self.inner.delete(
+            &(
+              "idx_matching",
+              "geo",
+              u8::from(resolution) as u16,
+              cell_permuted,
+              "dist",
+            ),
+            &(matching_query.search_distance, user_id.as_ref()),
+          );
 
           // TODO
           // - only update counter when needed
@@ -159,6 +159,7 @@ impl<T: TxnTrait> AppTxn<T> {
               cell_permuted,
               "counter",
             ),
+            &(),
             -1,
           );
         }
@@ -199,9 +200,8 @@ impl<T: TxnTrait> AppTxn<T> {
               u8::from(resolution) as u16,
               cell_permuted,
               "dist",
-              search_distance,
-              user_id.as_ref(),
             ),
+            &(search_distance, user_id.as_ref()),
             &idx_matching_value,
           );
 
@@ -213,6 +213,7 @@ impl<T: TxnTrait> AppTxn<T> {
               cell_permuted,
               "counter",
             ),
+            &(),
             1,
           );
         }
@@ -326,9 +327,8 @@ impl<T: TxnTrait> AppTxn<T> {
           u8::from(resolution) as u16,
           cell_permuted,
           "dist",
-          min_distance,
-          start_user_id.as_ref(),
         ),
+        &(min_distance, start_user_id.as_ref()),
         &(
           "idx_matching",
           "geo",

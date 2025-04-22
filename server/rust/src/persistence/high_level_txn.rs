@@ -1,14 +1,38 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{
+  atomic::{AtomicBool, Ordering},
+  LazyLock,
+};
 
 use color_eyre::eyre::{self, bail};
 use data_encoding::HEXUPPER;
 use foundationdb::tuple::{Element, Subspace, TuplePack};
+use siphasher::sip::SipHasher24;
 use std::fmt::Debug;
-use tracing::instrument;
+use tracing::{instrument, trace};
 
 use super::traits::TxnTrait;
 
-// TODO I'll probably need to implement consistent hashing here
+const RING_PARAMS: &[([u8; 16], u32)] = &[
+  // version 0
+  (
+    [
+      // Key for the token hasher
+      0x7e, 0x46, 0x11, 0xbf, 0x1c, 0xdc, 0xc3, 0xfb, 0x98, 0xd9, 0xbe, 0x99, 0xd2, 0xad, 0x58, 0x47,
+    ],
+    5, // numbers of bits in token: 5^2=32 tokens
+  ),
+];
+
+const CUR_RING_VERSION: usize = 0;
+/// @paulg: SipHash is used by Rust's Hashtable, I also considered:
+/// - HighwayHash: slower with small keys
+/// - XXH3: less DoS-hash resistant
+/// - aHash: output not deterministic across platforms
+static CUR_HASHER: LazyLock<SipHasher24> =
+  LazyLock::new(|| SipHasher24::new_with_key(&RING_PARAMS[CUR_RING_VERSION].0));
+const CUR_BITMASK: u64 = u64::MAX << (u64::BITS - RING_PARAMS[CUR_RING_VERSION].1);
+const CUR_TOKEN_LEN: usize = ((RING_PARAMS[CUR_RING_VERSION].1 - 1) / 8 + 1) as usize;
+
 pub struct HighLevelTxn<T> {
   inner: Option<T>,
   ss: Subspace,
@@ -24,12 +48,57 @@ impl<T> Drop for HighLevelTxn<T> {
 }
 
 impl<T: TxnTrait> HighLevelTxn<T> {
-  pub fn new(inner: T, ss: Subspace) -> Self {
-    Self {
-      inner: Some(inner),
-      ss,
-      dirty: AtomicBool::new(false),
-    }
+  // private helper methods
+
+  fn compute_token(partition_key: &[u8]) -> Vec<u8> {
+    let hash = CUR_HASHER.hash(partition_key) & CUR_BITMASK;
+    let token = &hash.to_be_bytes()[..CUR_TOKEN_LEN];
+    (token, CUR_RING_VERSION).pack_to_vec()
+  }
+
+  fn all_tokens_iter() -> impl Iterator<Item = Vec<u8>> {
+    (0u64..(1 << RING_PARAMS[CUR_RING_VERSION].1 as u64)).map(|i| {
+      let token = i << (u64::BITS - RING_PARAMS[CUR_RING_VERSION].1);
+      let token = &token.to_be_bytes()[..CUR_TOKEN_LEN];
+      (token, CUR_RING_VERSION).pack_to_vec()
+    })
+  }
+
+  fn compute_raw_key(
+    &self,
+    partition_key: &(impl TuplePack + Debug),
+    clustering_key: &(impl TuplePack + Debug),
+  ) -> Vec<u8> {
+    let partition_key = partition_key.pack_to_vec();
+    let clustering_key = clustering_key.pack_to_vec();
+    let token = Self::compute_token(&partition_key);
+
+    let mut raw_key = self.ss.bytes().to_vec();
+
+    raw_key.extend_from_slice(&token);
+    raw_key.extend_from_slice(&partition_key);
+    raw_key.extend_from_slice(&clustering_key);
+    raw_key
+  }
+
+  fn compute_all_raw_keys<'a>(
+    &'a self,
+    partition_key: &(impl TuplePack + Debug),
+    clustering_key: Option<&(impl TuplePack + Debug)>,
+  ) -> impl Iterator<Item = Vec<u8>> + 'a {
+    let partition_prefix = partition_key.pack_to_vec();
+    let clustering_key = clustering_key.map(|ck| ck.pack_to_vec());
+
+    Self::all_tokens_iter().map(move |token| {
+      let mut raw_key = self.ss.bytes().to_vec();
+
+      raw_key.extend_from_slice(&token);
+      raw_key.extend_from_slice(&partition_prefix);
+      if let Some(clustering_key) = &clustering_key {
+        raw_key.extend_from_slice(clustering_key);
+      }
+      raw_key
+    })
   }
 
   fn dirty(&self) {
@@ -44,11 +113,7 @@ impl<T: TxnTrait> HighLevelTxn<T> {
     self.inner.take().expect("HighLevelTxn is not empty")
   }
 
-  fn prefix_tuple_to_range(
-    &self,
-    prefix: &(impl TuplePack + Debug),
-  ) -> eyre::Result<(Vec<u8>, Vec<u8>)> {
-    let mut prefix = self.ss.pack(prefix);
+  fn prefix_to_range(&self, mut prefix: Vec<u8>) -> eyre::Result<(Vec<u8>, Vec<u8>)> {
     let start = prefix.clone();
     let _term_byte = prefix.pop_if(|last| *last == 0x00); // remove the \x00 added for terminating the variable length data (string or bytes)
 
@@ -84,7 +149,16 @@ impl<T: TxnTrait> HighLevelTxn<T> {
     }
   }
 
-  // public
+  // public methods
+
+  pub fn new(inner: T, ss: Subspace) -> Self {
+    Self {
+      inner: Some(inner),
+      ss,
+      dirty: AtomicBool::new(false),
+    }
+  }
+
   pub fn get_ss(&self) -> &Subspace {
     &self.ss
   }
@@ -128,51 +202,102 @@ impl<T: TxnTrait> HighLevelTxn<T> {
 
   /// returns previous value if the key didn't exist yet and was created with the given value
   /// a shame we can't do this in a single transaction: https://github.com/apple/foundationdb/wiki/Proposal:-compare_and_set-mutation
-  pub async fn create(&self, key: &(impl TuplePack + Debug), value: &[u8]) -> eyre::Result<bool> {
-    if self.get(key).await?.is_none() {
-      self.set(key, value);
+  pub async fn create(
+    &self,
+    partition_key: &(impl TuplePack + Debug),
+    clustering_key: &(impl TuplePack + Debug),
+    value: &[u8],
+  ) -> eyre::Result<bool> {
+    if self.get(partition_key, clustering_key).await?.is_none() {
+      self.set(partition_key, clustering_key, value);
       Ok(true)
     } else {
       Ok(false)
     }
   }
 
-  pub fn set(&self, key: &(impl TuplePack + Debug), value: &[u8]) {
-    tracing::trace!("Inserting key: {:?}, value: {:?}", key, value);
+  pub fn set(
+    &self,
+    partition_key: &(impl TuplePack + Debug),
+    clustering_key: &(impl TuplePack + Debug),
+    value: &[u8],
+  ) {
+    tracing::trace!(
+      "Inserting key: {:?}:{:?}, value: {:?}",
+      partition_key,
+      clustering_key,
+      value
+    );
+    let key = self.compute_raw_key(partition_key, clustering_key);
+    self.ref_inner().set(&key, value);
     self.dirty();
-    self.ref_inner().set(&self.ss.pack(key), value);
   }
 
-  pub fn atomic_add_i64_and_clear_if_zero(&self, key: &(impl TuplePack + Debug), value: i64) {
-    tracing::trace!("Atomic add to key: {:?}, value: {:?}", key, value);
+  pub fn atomic_add_i64_and_clear_if_zero(
+    &self,
+    partition_key: &(impl TuplePack + Debug),
+    clustering_key: &(impl TuplePack + Debug),
+    value: i64,
+  ) {
+    tracing::trace!(
+      "Atomic add to key: {:?}:{:?}, value: {:?}",
+      partition_key,
+      clustering_key,
+      value
+    );
     self.dirty();
-    let key = self.ss.pack(key);
+    let key = self.compute_raw_key(partition_key, clustering_key);
     self.ref_inner().atomic_add_i64(&key, value);
     self.ref_inner().atomic_compare_and_clear_i64(&key, 0);
   }
 
-  pub fn delete(&self, key: &(impl TuplePack + Debug)) {
-    tracing::trace!("Deleting key: {:?}", key);
+  pub fn delete(
+    &self,
+    partition_key: &(impl TuplePack + Debug),
+    clustering_key: &(impl TuplePack + Debug),
+  ) {
+    tracing::trace!("Deleting key: {:?}:{:?}", partition_key, clustering_key);
     self.dirty();
-    self.ref_inner().clear(&self.ss.pack(key));
+    self
+      .ref_inner()
+      .clear(&self.compute_raw_key(partition_key, clustering_key));
   }
 
-  pub async fn get(&self, key: &(impl TuplePack + Debug)) -> eyre::Result<Option<Vec<u8>>> {
+  pub async fn get(
+    &self,
+    partition_key: &(impl TuplePack + Debug),
+    clustering_key: &(impl TuplePack + Debug),
+  ) -> eyre::Result<Option<Vec<u8>>> {
+    let raw_key = self.compute_raw_key(partition_key, clustering_key);
     let value = self
       .ref_inner()
-      .get(&self.ss.pack(key), false)
+      .get(&raw_key, false)
       .await
       .map_err(|e| eyre::eyre!("Transaction failed: {}", e))?;
-    tracing::trace!("Retrieved key: {:?}, value: {:?}", key, value);
+    // tracing::trace!(
+    //   "Retrieved key: {:?}:{:?}, value: {:?}",
+    //   partition_key,
+    //   clustering_key,
+    //   value
+    // );
+    tracing::trace!(
+      "Retrieved key: {:?}, value: {:?}",
+      self.key_to_pretty_string(&raw_key),
+      value
+    );
     Ok(value)
   }
 
   pub async fn get_with_conv_opt<TT: TryFrom<Vec<u8>>, U, F: FnOnce(TT) -> Option<U>>(
     &self,
-    key: &(impl TuplePack + Debug),
+    partition_key: &(impl TuplePack + Debug),
+    clustering_key: &(impl TuplePack + Debug),
     f: F,
   ) -> eyre::Result<Option<U>> {
-    self.get_with_conv(key, f).await.map(Option::flatten)
+    self
+      .get_with_conv(partition_key, clustering_key, f)
+      .await
+      .map(Option::flatten)
   }
 
   pub async fn get_with_conv_res<
@@ -182,11 +307,12 @@ impl<T: TxnTrait> HighLevelTxn<T> {
     E: Into<eyre::Report>,
   >(
     &self,
-    key: &(impl TuplePack + Debug),
+    partition_key: &(impl TuplePack + Debug),
+    clustering_key: &(impl TuplePack + Debug),
     f: F,
   ) -> eyre::Result<Option<U>> {
     self
-      .get_with_conv(key, |e| f(e).map_err(E::into))
+      .get_with_conv(partition_key, clustering_key, |e| f(e).map_err(E::into))
       .await
       .map(Option::transpose)
       .and_then(|r| r)
@@ -195,11 +321,12 @@ impl<T: TxnTrait> HighLevelTxn<T> {
   #[instrument(skip(self, f))]
   pub async fn get_with_conv<TT: TryFrom<Vec<u8>>, U, F: FnOnce(TT) -> U>(
     &self,
-    key: &(impl TuplePack + Debug),
+    partition_key: &(impl TuplePack + Debug),
+    clustering_key: &(impl TuplePack + Debug),
     f: F,
   ) -> eyre::Result<Option<U>> {
     self
-      .get(key)
+      .get(partition_key, clustering_key)
       .await?
       .map(|v| {
         v.try_into()
@@ -211,13 +338,35 @@ impl<T: TxnTrait> HighLevelTxn<T> {
 
   pub async fn get_range(
     &self,
-    start: &(impl TuplePack + Debug),
-    end: &(impl TuplePack + Debug),
+    partition_key: &(impl TuplePack + Debug),
+    clustering_start: &(impl TuplePack + Debug),
+    clustering_end: &(impl TuplePack + Debug),
     limit: Option<usize>,
     snapshot: bool,
   ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
-    let start = self.ss.pack(start);
-    let end = self.ss.pack(end);
+    let start = self.compute_raw_key(partition_key, clustering_start);
+    let end = self.compute_raw_key(partition_key, clustering_end);
+
+    self
+      .ref_inner()
+      .get_range(&start, &end, limit, snapshot)
+      .await
+    // .inspect(|v| {
+    //   v.iter().for_each(|(k, v)| {
+    //     trace!("Key: {:?}, Value: {:?}", self.key_to_pretty_string(k), v);
+    //   })
+    // })
+  }
+
+  pub async fn get_starts_with(
+    &self,
+    partition_key: &(impl TuplePack + Debug),
+    clustering_prefix: &(impl TuplePack + Debug),
+    limit: Option<usize>,
+    snapshot: bool,
+  ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
+    let (start, end) =
+      self.prefix_to_range(self.compute_raw_key(partition_key, clustering_prefix))?;
 
     self
       .ref_inner()
@@ -225,17 +374,54 @@ impl<T: TxnTrait> HighLevelTxn<T> {
       .await
   }
 
-  pub async fn get_starts_with(
+  pub async fn get_all_partitions_range(
     &self,
-    prefix: &(impl TuplePack + Debug),
+    partition_start: &(impl TuplePack + Debug),
+    clustering_start: Option<&(impl TuplePack + Debug)>,
+    partition_end: &(impl TuplePack + Debug),
+    clustering_end: Option<&(impl TuplePack + Debug)>,
     limit: Option<usize>,
     snapshot: bool,
   ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
-    let (start, end) = self.prefix_tuple_to_range(prefix)?;
+    let starts = self.compute_all_raw_keys(partition_start, clustering_start);
+    let ends = self.compute_all_raw_keys(partition_end, clustering_end);
+    let iter = starts.into_iter().zip(ends.into_iter());
 
-    self
-      .ref_inner()
-      .get_range(&start, &end, limit, snapshot)
-      .await
+    let mut results = Vec::new();
+    for (start, end) in iter {
+      results.extend(
+        self
+          .ref_inner()
+          .get_range(&start, &end, limit, snapshot)
+          .await?,
+      );
+    }
+
+    Ok(results)
+  }
+
+  pub async fn get_all_partitions_starts_with(
+    &self,
+    partition_prefix: &(impl TuplePack + Debug),
+    clustering_prefix: Option<&(impl TuplePack + Debug)>,
+    limit: Option<usize>,
+    snapshot: bool,
+  ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
+    let prefixes = self.compute_all_raw_keys(partition_prefix, clustering_prefix);
+
+    let mut results = Vec::new();
+    for prefix in prefixes {
+      let (start, end) = self.prefix_to_range(prefix)?;
+
+      trace!("getting range from {:?} to {:?}", &start, &end,);
+      results.extend(
+        self
+          .ref_inner()
+          .get_range(&start, &end, limit, snapshot)
+          .await?,
+      );
+    }
+
+    Ok(results)
   }
 }

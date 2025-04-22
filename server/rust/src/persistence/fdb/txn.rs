@@ -64,7 +64,7 @@ impl TxnTrait for foundationdb::Transaction {
     let stream = self.get_ranges_keyvalues(opt, snapshot); // TODO use get_ranges() which is supposed to be slightly faster
     let iter = stream
       .map_ok(|kv| {
-        tracing::trace!("Retrieved key: {:?}, value: {:?}", kv.key(), kv.value());
+        // tracing::trace!("Retrieved key: {:?}, value: {:?}", kv.key(), kv.value());
         (kv.key().to_vec(), kv.value().to_vec())
       })
       .try_collect::<Vec<_>>()
