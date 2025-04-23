@@ -4,7 +4,7 @@ use std::future::Future;
 use super::{app_txn::AppTxn, high_level_txn::HighLevelTxn};
 
 pub trait DbTrait: Sized + Sync {
-  type Txn: TxnTrait + Send + Sync;
+  type Txn: TxnTrait + Send + Sync + 'static;
   const OPTIMISTIC_TXN: bool;
 
   fn new() -> impl Future<Output = eyre::Result<Self>>;
@@ -68,6 +68,26 @@ mod tests {
   fn i64_bytes(val: i64) -> Vec<u8> {
     val.to_le_bytes().to_vec()
   }
+
+  async fn parallel_get<Db: DbTrait>() -> eyre::Result<()> {
+    let data = vec![
+      (b"a".to_vec(), b"1".to_vec()),
+      (b"b".to_vec(), b"2".to_vec()),
+    ];
+    let db = setup_db::<Db>(&data).await?;
+
+    let txn = Arc::new(db.create_txn().await?);
+    let txn2 = txn.clone();
+
+    let h1 = tokio::spawn(async move { txn.get(b"a", false).await });
+    let h2 = tokio::spawn(async move { txn2.get(b"b", false).await });
+
+    let (r1, r2) = tokio::join!(h1, h2);
+    assert_eq!(r1??, Some(b"1".to_vec()));
+    assert_eq!(r2??, Some(b"2".to_vec()));
+    Ok(())
+  }
+
   async fn set_get_commit<Db: DbTrait>() -> eyre::Result<()> {
     let db = Db::new().await?;
     let txn = db.create_txn().await?;
@@ -1149,6 +1169,7 @@ mod tests {
   }
 
   duplicate_tests!(
+    parallel_get,
     set_get_commit,
     set_get_cancel,
     overwrite_commit,
