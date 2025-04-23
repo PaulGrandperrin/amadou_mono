@@ -14,25 +14,25 @@ impl<T: TxnTrait> AppTxn<T> {
       ["idx_email", email] => {
         self
           .inner
-          .get_all_partitions_starts_with(&("idx_email", email), limit, true)
+          .get_partition_key_starts_with(&("idx_email", email), limit, true)
           .await?
       }
       ["idx_email", email, field] => {
         self
           .inner
-          .get_all_partitions_starts_with(&("idx_email", email, field), limit, true)
+          .get_partition_key_starts_with(&("idx_email", email, field), limit, true)
           .await?
       }
       ["idx_matching", field] => {
         self
           .inner
-          .get_all_partitions_starts_with(&("idx_matching", field), limit, true)
+          .get_partition_key_starts_with(&("idx_matching", field), limit, true)
           .await?
       }
       ["idx_matching", "geo", resolution] => {
         self
           .inner
-          .get_all_partitions_starts_with(
+          .get_partition_key_starts_with(
             &("idx_matching", "geo", resolution.parse::<u16>()?),
             limit,
             true,
@@ -42,7 +42,7 @@ impl<T: TxnTrait> AppTxn<T> {
       ["idx_matching", "geo", resolution, geopermut] => {
         self
           .inner
-          .get_all_partitions_starts_with(
+          .get_partition_key_starts_with(
             &(
               "idx_matching",
               "geo",
@@ -57,7 +57,7 @@ impl<T: TxnTrait> AppTxn<T> {
       ["idx_matching", "geo", resolution, geopermut, field] => {
         self
           .inner
-          .get_all_partitions_starts_with(
+          .get_partition_key_starts_with(
             &(
               "idx_matching",
               "geo",
@@ -73,7 +73,7 @@ impl<T: TxnTrait> AppTxn<T> {
       ["idx_matching", "geo", resolution, geopermut, "dist", dist] => {
         self
           .inner
-          .get_all_partitions_starts_with(
+          .get_partition_key_starts_with(
             &(
               "idx_matching",
               "geo",
@@ -90,7 +90,7 @@ impl<T: TxnTrait> AppTxn<T> {
       ["user_id", user_id] => {
         self
           .inner
-          .get_all_partitions_starts_with(
+          .get_partition_key_starts_with(
             &("user_id", HEXUPPER.decode(user_id[2..].as_bytes())?),
             limit,
             true,
@@ -100,7 +100,7 @@ impl<T: TxnTrait> AppTxn<T> {
       ["user_id", user_id, field] => {
         self
           .inner
-          .get_starts_with(
+          .get_clustering_key_starts_with(
             &("user_id", HEXUPPER.decode(user_id[2..].as_bytes())?),
             &(field),
             limit,
@@ -111,13 +111,13 @@ impl<T: TxnTrait> AppTxn<T> {
       [prefix] => {
         self
           .inner
-          .get_all_partitions_starts_with(prefix, limit, true)
+          .get_partition_key_starts_with(prefix, limit, true)
           .await?
       }
       [] => {
         self
           .inner
-          .get_all_partitions_starts_with(&"", limit, true)
+          .get_partition_key_starts_with(&"", limit, true)
           .await?
       }
       _ => {

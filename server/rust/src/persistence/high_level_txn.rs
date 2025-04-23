@@ -5,7 +5,7 @@ use std::sync::{
 
 use color_eyre::eyre::{self, bail};
 use data_encoding::HEXUPPER;
-use foundationdb::tuple::{Element, PackResult, Subspace, TuplePack, TupleUnpack};
+use foundationdb::tuple::{self, Element, Subspace, TuplePack};
 use siphasher::sip::SipHasher24;
 use std::fmt::Debug;
 use tracing::{instrument, trace};
@@ -86,6 +86,16 @@ impl<T: TxnTrait> HighLevelTxn<T> {
     raw_key
   }
 
+  pub fn strip_raw_key(&self, key: Vec<u8>) -> eyre::Result<Vec<u8>> {
+    if let Element::Tuple(mut v) = SUBSPACE.unpack(&key)? {
+      v.remove(0); // removes consistent hash
+      v.remove(0); // removes version
+      Ok(Element::Tuple(v).pack_to_vec())
+    } else {
+      bail!("invalid key tuple")
+    }
+  }
+
   fn compute_all_raw_keys<'a>(
     &'a self,
     partition_key: &(impl TuplePack + Debug),
@@ -149,6 +159,30 @@ impl<T: TxnTrait> HighLevelTxn<T> {
     }
   }
 
+  async fn _get_range(
+    &self,
+    start: &[u8],
+    end: &[u8],
+    limit: Option<usize>,
+    snapshot: bool,
+  ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
+    self
+      .ref_inner()
+      .get_range(start, end, limit, snapshot)
+      .await
+      .map(|v| {
+        v.into_iter()
+          .map(|(k, v)| eyre::Ok((self.strip_raw_key(k)?, v)))
+          .collect::<eyre::Result<Vec<(Vec<u8>, Vec<u8>)>>>()
+      })
+      .and_then(|r| r) // TODO replace with flatten() when stable
+      .inspect(|v| {
+        v.iter().for_each(|(k, v)| {
+          trace!(key = ?self.key_to_pretty_string(k), value = ?v,"Retrieved in range");
+        })
+      })
+  }
+
   // public methods
 
   pub fn new(inner: T) -> Self {
@@ -158,12 +192,8 @@ impl<T: TxnTrait> HighLevelTxn<T> {
     }
   }
 
-  pub fn unpack<'de, U: TupleUnpack<'de>>(&self, key: &'de [u8]) -> PackResult<U> {
-    SUBSPACE.unpack(key)
-  }
-
   pub fn key_to_pretty_string(&self, key: &[u8]) -> eyre::Result<String> {
-    Ok(Self::element_to_pretty_string(self.unpack(key)?))
+    Ok(Self::element_to_pretty_string(tuple::unpack(key).unwrap()))
   }
 
   pub fn drop_database(&self) {
@@ -221,12 +251,7 @@ impl<T: TxnTrait> HighLevelTxn<T> {
     clustering_key: &(impl TuplePack + Debug),
     value: &[u8],
   ) {
-    tracing::trace!(
-      "Inserting key: {:?}:{:?}, value: {:?}",
-      partition_key,
-      clustering_key,
-      value
-    );
+    tracing::trace!(?partition_key, ?clustering_key, ?value, "Inserting",);
     let key = self.compute_raw_key(partition_key, clustering_key);
     self.ref_inner().set(&key, value);
     self.dirty();
@@ -239,11 +264,12 @@ impl<T: TxnTrait> HighLevelTxn<T> {
     value: i64,
   ) {
     tracing::trace!(
-      "Atomic add to key: {:?}:{:?}, value: {:?}",
-      partition_key,
-      clustering_key,
-      value
+      ?partition_key,
+      ?clustering_key,
+      ?value,
+      "Atomic add an clear if zero",
     );
+
     self.dirty();
     let key = self.compute_raw_key(partition_key, clustering_key);
     self.ref_inner().atomic_add_i64(&key, value);
@@ -255,7 +281,8 @@ impl<T: TxnTrait> HighLevelTxn<T> {
     partition_key: &(impl TuplePack + Debug),
     clustering_key: &(impl TuplePack + Debug),
   ) {
-    tracing::trace!("Deleting key: {:?}:{:?}", partition_key, clustering_key);
+    tracing::trace!(?partition_key, ?clustering_key, "Deleting",);
+
     self.dirty();
     self
       .ref_inner()
@@ -273,17 +300,13 @@ impl<T: TxnTrait> HighLevelTxn<T> {
       .get(&raw_key, false)
       .await
       .map_err(|e| eyre::eyre!("Transaction failed: {}", e))?;
-    // tracing::trace!(
-    //   "Retrieved key: {:?}:{:?}, value: {:?}",
-    //   partition_key,
-    //   clustering_key,
-    //   value
-    // );
+
     tracing::trace!(
-      "Retrieved key: {:?}, value: {:?}",
-      self.key_to_pretty_string(&raw_key),
-      value
+      key = ?self.key_to_pretty_string(&raw_key)?,
+      ?value,
+      "Retrieved",
     );
+
     Ok(value)
   }
 
@@ -335,7 +358,7 @@ impl<T: TxnTrait> HighLevelTxn<T> {
       .transpose()
   }
 
-  pub async fn get_range(
+  pub async fn get_clustering_key_range(
     &self,
     partition_key: &(impl TuplePack + Debug),
     clustering_start: &(impl TuplePack + Debug),
@@ -346,18 +369,10 @@ impl<T: TxnTrait> HighLevelTxn<T> {
     let start = self.compute_raw_key(partition_key, clustering_start);
     let end = self.compute_raw_key(partition_key, clustering_end);
 
-    self
-      .ref_inner()
-      .get_range(&start, &end, limit, snapshot)
-      .await
-    // .inspect(|v| {
-    //   v.iter().for_each(|(k, v)| {
-    //     trace!("Key: {:?}, Value: {:?}", self.key_to_pretty_string(k), v);
-    //   })
-    // })
+    self._get_range(&start, &end, limit, snapshot).await
   }
 
-  pub async fn get_starts_with(
+  pub async fn get_clustering_key_starts_with(
     &self,
     partition_key: &(impl TuplePack + Debug),
     clustering_prefix: &(impl TuplePack + Debug),
@@ -367,13 +382,10 @@ impl<T: TxnTrait> HighLevelTxn<T> {
     let (start, end) =
       self.prefix_to_range(self.compute_raw_key(partition_key, clustering_prefix))?;
 
-    self
-      .ref_inner()
-      .get_range(&start, &end, limit, snapshot)
-      .await
+    self._get_range(&start, &end, limit, snapshot).await
   }
 
-  pub async fn get_all_partitions_range(
+  pub async fn get_partition_key_range(
     &self,
     partition_start: &(impl TuplePack + Debug),
     partition_end: &(impl TuplePack + Debug),
@@ -386,18 +398,13 @@ impl<T: TxnTrait> HighLevelTxn<T> {
 
     let mut results = Vec::new();
     for (start, end) in iter {
-      results.extend(
-        self
-          .ref_inner()
-          .get_range(&start, &end, limit, snapshot)
-          .await?,
-      );
+      results.extend(self._get_range(&start, &end, limit, snapshot).await?);
     }
 
     Ok(results)
   }
 
-  pub async fn get_all_partitions_starts_with(
+  pub async fn get_partition_key_starts_with(
     &self,
     partition_prefix: &(impl TuplePack + Debug),
     limit: Option<usize>,
@@ -409,15 +416,124 @@ impl<T: TxnTrait> HighLevelTxn<T> {
     for prefix in prefixes {
       let (start, end) = self.prefix_to_range(prefix)?;
 
-      trace!("getting range from {:?} to {:?}", &start, &end,);
-      results.extend(
-        self
-          .ref_inner()
-          .get_range(&start, &end, limit, snapshot)
-          .await?,
-      );
+      results.extend(self._get_range(&start, &end, limit, snapshot).await?);
     }
 
     Ok(results)
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use crate::persistence::{
+    opti_mem_db::{db::OptiMemDb, txn::OptiMemTxn},
+    traits::DbTrait,
+  };
+
+  async fn setup() -> eyre::Result<(OptiMemDb, HighLevelTxn<OptiMemTxn>)> {
+    let db = OptiMemDb::new().await?;
+    let txn = db.create_hl_txn().await?;
+    Ok((db, txn))
+  }
+
+  async fn setup_with_data() -> eyre::Result<(OptiMemDb, HighLevelTxn<OptiMemTxn>)> {
+    let (db, txn) = setup().await?;
+    txn.set(&"a", &"a", b"");
+    txn.set(&"a", &"b", b"");
+    txn.set(&"b", &"a", b"");
+    txn.set(&"b", &"b", b"");
+    Ok((db, txn))
+  }
+
+  fn unpack_keys(v: Vec<(Vec<u8>, Vec<u8>)>) -> eyre::Result<Vec<((String, String), Vec<u8>)>> {
+    v.into_iter()
+      .map(|(k, v)| Ok((tuple::unpack(&k)?, v)))
+      .collect()
+  }
+
+  #[tokio::test]
+  async fn get_range() -> eyre::Result<()> {
+    let (_, txn) = setup_with_data().await?;
+
+    assert_eq!(
+      unpack_keys(
+        txn
+          .get_clustering_key_range(&"", &"", &"z", None, false)
+          .await?
+      )?,
+      vec![]
+    );
+
+    assert_eq!(
+      unpack_keys(
+        txn
+          .get_clustering_key_range(&"c", &"", &"z", None, false)
+          .await?
+      )?,
+      vec![]
+    );
+
+    assert_eq!(
+      unpack_keys(
+        txn
+          .get_clustering_key_range(&"a", &"a", &"c", None, false)
+          .await?
+      )?,
+      vec![
+        (("a".to_string(), "a".to_string()), vec![]),
+        (("a".to_string(), "b".to_string()), vec![]),
+      ]
+    );
+
+    assert_eq!(
+      unpack_keys(
+        txn
+          .get_clustering_key_range(&"a", &"a", &"a", None, false)
+          .await?
+      )?,
+      vec![]
+    );
+
+    assert_eq!(
+      unpack_keys(
+        txn
+          .get_clustering_key_range(&"a", &"a", &"b", None, false)
+          .await?
+      )?,
+      vec![(("a".to_string(), "a".to_string()), vec![]),]
+    );
+
+    assert_eq!(
+      unpack_keys(
+        txn
+          .get_clustering_key_range(&"a", &"a", &"c", None, false)
+          .await?
+      )?,
+      vec![
+        (("a".to_string(), "a".to_string()), vec![]),
+        (("a".to_string(), "b".to_string()), vec![]),
+      ]
+    );
+
+    assert_eq!(
+      unpack_keys(
+        txn
+          .get_clustering_key_range(&"a", &"b", &"c", None, false)
+          .await?
+      )?,
+      vec![(("a".to_string(), "b".to_string()), vec![]),]
+    );
+
+    assert_eq!(
+      unpack_keys(
+        txn
+          .get_clustering_key_range(&"a", &"c", &"z", None, false)
+          .await?
+      )?,
+      vec![]
+    );
+
+    Ok(())
   }
 }

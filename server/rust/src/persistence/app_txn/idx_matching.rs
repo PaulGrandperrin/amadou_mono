@@ -14,7 +14,7 @@ use amadou_common_lib::{
 };
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::{self, bail, OptionExt};
-use foundationdb::tuple::{TuplePack, TupleUnpack};
+use foundationdb::tuple::{self, TuplePack, TupleUnpack};
 use h3o::{LatLng, Resolution};
 use num_derive::{FromPrimitive, ToPrimitive};
 use num_traits::{FromPrimitive, ToPrimitive};
@@ -320,7 +320,7 @@ impl<T: TxnTrait> AppTxn<T> {
 
     let kvs = self
       .inner
-      .get_range(
+      .get_clustering_key_range(
         &(
           "idx_matching",
           "geo",
@@ -329,14 +329,7 @@ impl<T: TxnTrait> AppTxn<T> {
           "dist",
         ),
         &(min_distance, start_user_id.as_ref()),
-        &(
-          "idx_matching",
-          "geo",
-          u8::from(resolution) as u16,
-          cell_permuted,
-          "dist",
-          f64::INFINITY,
-        ),
+        &(f64::INFINITY,),
         Some(MATCHING_GET_RANGE_LIMIT),
         true,
       )
@@ -381,7 +374,7 @@ impl<T: TxnTrait> AppTxn<T> {
       String,
       f64,
       Vec<u8>,
-    ) = self.inner.unpack(&kvs.last().expect("not empty").0)?;
+    ) = tuple::unpack(&kvs.last().expect("not empty").0)?;
     let last_user_id = last_user_id.into();
 
     // save the last entry details in the pagination state
@@ -410,7 +403,7 @@ impl<T: TxnTrait> AppTxn<T> {
       )? {
         // extract the user_id from the key
         let (_, _, _, _, _, _, user_id): (String, String, u16, u64, String, f64, Vec<u8>) =
-          self.inner.unpack(&key)?;
+          tuple::unpack(&key)?;
         // add the user_id to the list of matches
         matched_user_ids.push(user_id.into());
       }
