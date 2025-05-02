@@ -15,14 +15,14 @@ use amadou_common_lib::{
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::{self, bail, OptionExt};
 use foundationdb::tuple::{self, TuplePack, TupleUnpack};
-use h3o::{LatLng, Resolution};
+use h3o::{CellIndex, LatLng, Resolution};
 use num_derive::{FromPrimitive, ToPrimitive};
 use num_traits::{FromPrimitive, ToPrimitive};
 use rand::{Rng, SeedableRng};
 use rand_xoshiro::Xoshiro256PlusPlus;
 
 use crate::{
-  crypto::perm64bits::KEY_SIZE as PERM64_KEY_SIZE,
+  crypto::perm64bits::{permute, KEY_SIZE as PERM64_KEY_SIZE},
   persistence::{app_txn::AppTxn, geospatial, traits::TxnTrait},
 };
 
@@ -109,129 +109,147 @@ impl<T: TxnTrait> AppTxn<T> {
     })
   }
 
+  fn delete_idx_entry(
+    &self,
+    user_id: &BytesOf<UserId>,
+    matching_profile: &MatchingProfile,
+    matching_query: &MatchingQuery,
+  ) -> eyre::Result<()> {
+    if let Some((lat, lng)) = matching_profile.geolocalisation {
+      let coords = LatLng::new(lat, lng)?;
+      for resolution in Resolution::range(RESOLUTION_COARSEST, RESOLUTION_FINEST) {
+        let cell: u64 = coords.to_cell(resolution).into();
+
+        // Here we use a pseudorandom bijective function (aka a pseudo-random permutation (PRP))
+        // to spread out the geocell's storage and load across the cluster but with a guarantee
+        // that there will never be a conflicting outputs from different inputs.
+        // This PRP is a 64bit block cipher.
+        // A stream cipher can't work because small changes in the
+        // input don't have a cascading effect in the output. also, the key could me easily be recovered
+        // as we don't use a nonce.
+        // We can't use a block cipher with a smaller or bigger width because there's not easy way to use it
+        // to construct a PRP of a different width.
+        let cell_permuted = permute(cell, &GEOPERM_KEY);
+
+        self.inner.delete(
+          &(
+            "idx_matching",
+            "geo",
+            u8::from(resolution) as u16,
+            cell_permuted,
+            "dist",
+          ),
+          &(matching_query.search_distance, user_id.as_ref()),
+        );
+
+        // TODO
+        // - only update counter when needed
+        // - only update counter for a pseudorandom fraction of users
+        self.inner.atomic_add_i64_and_clear_if_zero(
+          &(
+            "idx_matching",
+            "geo",
+            u8::from(resolution) as u16,
+            cell_permuted,
+            "counter",
+          ),
+          &(),
+          -1,
+        );
+      }
+    }
+    Ok(())
+  }
+
+  fn insert_idx_entry(
+    &self,
+    user_id: &BytesOf<UserId>,
+    matching_profile: MatchingProfile,
+    matching_query: MatchingQuery,
+  ) -> eyre::Result<()> {
+    if let Some((lat, lng)) = matching_profile.geolocalisation {
+      let coords = LatLng::new(lat, lng)?;
+      let search_distance = matching_query.search_distance;
+      let idx_matching_value = borsh::to_vec(&IdxMatchingValue {
+        profile: matching_profile,
+        query: matching_query,
+      })?;
+
+      for resolution in Resolution::range(RESOLUTION_COARSEST, RESOLUTION_FINEST) {
+        let cell: u64 = coords.to_cell(resolution).into();
+        let cell_permuted = permute(cell, &GEOPERM_KEY);
+
+        self.inner.set(
+          &(
+            "idx_matching",
+            "geo",
+            u8::from(resolution) as u16,
+            cell_permuted,
+            "dist",
+          ),
+          &(search_distance, user_id.as_ref()),
+          &idx_matching_value,
+        );
+
+        self.inner.atomic_add_i64_and_clear_if_zero(
+          &(
+            "idx_matching",
+            "geo",
+            u8::from(resolution) as u16,
+            cell_permuted,
+            "counter",
+          ),
+          &(),
+          1,
+        );
+      }
+    }
+    Ok(())
+  }
+
   pub async fn update_idx_matching_after(&self, before: UpdateIdxSearchState) -> eyre::Result<()> {
     let UpdateIdxSearchState {
       user_id,
       matching_profile: matching_profile_before,
       matching_query: matching_query_before,
     } = before;
-    use crate::crypto::perm64bits::*;
+
+    let matching_profile_after = self.get_user_matching_profile(&user_id).await?;
+    let matching_query_after = self.get_user_matching_query(&user_id).await?;
+
+    // if there's no change, we can do nothing and return
+    if matching_profile_before == matching_profile_after
+      && matching_query_before == matching_query_after
+    {
+      return Ok(());
+    }
+
+    // our profile or query has changed, we need to reset the matching pagination state
+    self.set_user_matching_pagination_state(&user_id, None, MatchingPage::Current);
+    self.set_user_matching_pagination_state(&user_id, None, MatchingPage::Next);
 
     // if the user had a profile and a query, it has an entry in the index, which needs to first be removed
     if let (Some(matching_profile), Some(matching_query)) =
       (&matching_profile_before, &matching_query_before)
     {
-      if let Some((lat, lng)) = matching_profile.geolocalisation {
-        let coords = h3o::LatLng::new(lat, lng)?;
-        for resolution in Resolution::range(RESOLUTION_COARSEST, RESOLUTION_FINEST) {
-          let cell: u64 = coords.to_cell(resolution).into();
-
-          // Here we use a pseudorandom bijective function (aka a pseudo-random permutation (PRP))
-          // to spread out the geocell's storage and load across the cluster but with a guarantee
-          // that there will never be a conflicting outputs from different inputs.
-          // This PRP is a 64bit block cipher.
-          // A stream cipher can't work because small changes in the
-          // input don't have a cascading effect in the output. also, the key could me easily be recovered
-          // as we don't use a nonce.
-          // We can't use a block cipher with a smaller or bigger width because there's not easy way to use it
-          // to construct a PRP of a different width.
-          let cell_permuted = permute(cell, &GEOPERM_KEY);
-
-          self.inner.delete(
-            &(
-              "idx_matching",
-              "geo",
-              u8::from(resolution) as u16,
-              cell_permuted,
-              "dist",
-            ),
-            &(matching_query.search_distance, user_id.as_ref()),
-          );
-
-          // TODO
-          // - only update counter when needed
-          // - only update counter for a pseudorandom fraction of users
-          self.inner.atomic_add_i64_and_clear_if_zero(
-            &(
-              "idx_matching",
-              "geo",
-              u8::from(resolution) as u16,
-              cell_permuted,
-              "counter",
-            ),
-            &(),
-            -1,
-          );
-        }
-      }
-    }
-
-    let matching_profile_after = self.get_user_matching_profile(&user_id).await?;
-    let matching_query_after = self.get_user_matching_query(&user_id).await?;
-
-    // if our profile or query has changed, we need to reset the matching pagination state
-    if matching_profile_before != matching_profile_after
-      || matching_query_before != matching_query_after
-    {
-      self.set_user_matching_pagination_state(&user_id, None, MatchingPage::Current);
-      self.set_user_matching_pagination_state(&user_id, None, MatchingPage::Next);
+      self.delete_idx_entry(&user_id, matching_profile, matching_query)?;
     }
 
     // if the user has a profile and a query, we need to insert an entry into the matching index
     if let (Some(matching_profile), Some(matching_query)) =
       (matching_profile_after, matching_query_after)
     {
-      if let Some((lat, lng)) = matching_profile.geolocalisation {
-        let coords = h3o::LatLng::new(lat, lng)?;
-        let search_distance = matching_query.search_distance;
-        let idx_matching_value = borsh::to_vec(&IdxMatchingValue {
-          profile: matching_profile,
-          query: matching_query,
-        })?;
-
-        for resolution in Resolution::range(RESOLUTION_COARSEST, RESOLUTION_FINEST) {
-          let cell: u64 = coords.to_cell(resolution).into();
-          let cell_permuted = permute(cell, &GEOPERM_KEY);
-
-          self.inner.set(
-            &(
-              "idx_matching",
-              "geo",
-              u8::from(resolution) as u16,
-              cell_permuted,
-              "dist",
-            ),
-            &(search_distance, user_id.as_ref()),
-            &idx_matching_value,
-          );
-
-          self.inner.atomic_add_i64_and_clear_if_zero(
-            &(
-              "idx_matching",
-              "geo",
-              u8::from(resolution) as u16,
-              cell_permuted,
-              "counter",
-            ),
-            &(),
-            1,
-          );
-        }
-      }
+      self.insert_idx_entry(&user_id, matching_profile, matching_query)?;
     }
 
     Ok(())
   }
 
-  pub async fn get_idx_matching_page(
+  fn get_idx_matching_cells(
     &self,
-    user_id: &BytesOf<UserId>,
-    matching_profile: MatchingProfile,
-    matching_query: MatchingQuery,
-    page: MatchingPage,
-  ) -> eyre::Result<MatchingPageResult> {
-    use crate::crypto::perm64bits::*;
-
+    matching_profile: &MatchingProfile,
+    matching_query: &MatchingQuery,
+  ) -> eyre::Result<(Vec<(CellIndex, f64)>, Resolution)> {
     // find the finest resolution that doesn't blow our budget of maximum cell to search
     let search_distance = matching_query.search_distance;
     let search_area = PI * search_distance * search_distance;
@@ -246,13 +264,57 @@ impl<T: TxnTrait> AppTxn<T> {
       .geolocalisation
       .ok_or_eyre("can't search a match without geolocalisation")?;
     let coords = LatLng::new(lat, lng)?;
-    let mut cells_and_min_distances =
+    let cells_and_min_distances =
       geospatial::cap_to_cells_and_min_distances(coords, search_distance, resolution)
         .collect::<Vec<_>>();
 
     if cells_and_min_distances.is_empty() {
       bail!("unexpected empty range list")
     }
+
+    Ok((cells_and_min_distances, resolution))
+  }
+
+  async fn get_idx_matching_raw_matches(
+    &self,
+    cell: CellIndex,
+    resolution: Resolution,
+    min_distance: f64,
+    start_user_id: &BytesOf<UserId>,
+  ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
+    use crate::crypto::perm64bits::*;
+
+    // see comment in the index updating code for the logic behind this
+    let cell_permuted = permute(cell.into(), &GEOPERM_KEY);
+
+    let kvs = self
+      .inner
+      .get_clustering_key_range(
+        &(
+          "idx_matching",
+          "geo",
+          u8::from(resolution) as u16,
+          cell_permuted,
+          "dist",
+        ),
+        &(min_distance, start_user_id.as_ref()),
+        &(f64::INFINITY,),
+        Some(MATCHING_GET_RANGE_LIMIT),
+        true,
+      )
+      .await?;
+    Ok(kvs)
+  }
+
+  pub async fn get_idx_matching_page(
+    &self,
+    user_id: &BytesOf<UserId>,
+    matching_profile: MatchingProfile,
+    matching_query: MatchingQuery,
+    page: MatchingPage,
+  ) -> eyre::Result<MatchingPageResult> {
+    let (mut cells_and_min_distances, resolution) =
+      self.get_idx_matching_cells(&matching_profile, &matching_query)?;
 
     // deterministically shuffle (=pseudorandom permutation) the cells
     let seed = u64::from_be_bytes(user_id[..8].try_into().unwrap());
@@ -315,24 +377,8 @@ impl<T: TxnTrait> AppTxn<T> {
       }
     };
 
-    // see comment in the index updating code for the logic behind this
-    let cell_permuted = permute(cell.into(), &GEOPERM_KEY);
-
     let kvs = self
-      .inner
-      .get_clustering_key_range(
-        &(
-          "idx_matching",
-          "geo",
-          u8::from(resolution) as u16,
-          cell_permuted,
-          "dist",
-        ),
-        &(min_distance, start_user_id.as_ref()),
-        &(f64::INFINITY,),
-        Some(MATCHING_GET_RANGE_LIMIT),
-        true,
-      )
+      .get_idx_matching_raw_matches(cell, resolution, min_distance, &start_user_id)
       .await?;
 
     // if we were at the end of this cell
@@ -616,4 +662,67 @@ impl<'de> TupleUnpack<'de> for IdxSexGender {
 struct UserMatchingPaginationState {
   cell_index: u16,
   opt_last_entry: Option<(f64, BytesOf<UserId>)>,
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use crate::persistence::{
+    opti_mem_db::{db::OptiMemDb, txn::OptiMemTxn},
+    traits::DbTrait,
+  };
+
+  async fn setup() -> eyre::Result<(OptiMemDb, AppTxn<OptiMemTxn>)> {
+    let db = OptiMemDb::new().await?;
+    let txn = db.create_app_txn().await?;
+    Ok((db, txn))
+  }
+
+  #[tokio::test]
+  async fn search() -> eyre::Result<()> {
+    let (db, txn) = setup().await?;
+
+    let paris = (48.8566, 2.3522);
+    let dist_m = 10_000.0;
+    let dist_rad = dist_m / (h3o::EARTH_RADIUS_KM * 1000.0);
+
+    for i in 0..1000 {
+      let lat = rand::rng().random_range((paris.0 - dist_rad)..(paris.0 + dist_rad));
+      let lng = rand::rng().random_range((paris.1 - dist_rad)..(paris.1 + dist_rad));
+      txn.insert_idx_entry(
+        &format!("{i}").into(),
+        MatchingProfile {
+          birth_year: 1990,
+          sex_gender: ProfileSexGender {
+            birth_sex: ProfileBirthSex::Male,
+            gender: ProfileGender::Male,
+          },
+          geolocalisation: Some((lat, lng)),
+        },
+        MatchingQuery {
+          search_distance: 10000.0,
+          birth_year_min: 0,
+          birth_year_max: 9999,
+          sex_gender: QuerySexGender {
+            birth_sex: QueryBirthSex {
+              female: true,
+              male: true,
+              other_or_unspecified: true,
+            },
+            gender: QueryGender {
+              female: true,
+              male: true,
+              other_or_unspecified: true,
+            },
+          },
+        },
+      )?;
+    }
+
+    txn.commit().await?;
+
+    let txn = db.create_app_txn().await?;
+
+    Ok(())
+  }
 }

@@ -47,7 +47,9 @@ pub struct HighLevelTxn<T> {
 impl<T> Drop for HighLevelTxn<T> {
   fn drop(&mut self) {
     if self.inner.is_some() && self.dirty.load(Ordering::SeqCst) {
-      tracing::warn!("Dirty transaction neither committed nor canceled (probably because of an error interrupting the request)");
+      tracing::error!("Dirty transaction neither committed nor canceled (probably because of an error interrupting the request)");
+      #[cfg(test)]
+      panic!("Dirty transaction neither committed nor canceled");
     }
   }
 }
@@ -443,6 +445,8 @@ mod tests {
     txn.set(&"a", &"b", b"");
     txn.set(&"b", &"a", b"");
     txn.set(&"b", &"b", b"");
+    txn.commit().await?;
+    let txn = db.create_hl_txn().await?;
     Ok((db, txn))
   }
 
@@ -450,6 +454,36 @@ mod tests {
     v.into_iter()
       .map(|(k, v)| Ok((tuple::unpack(&k)?, v)))
       .collect()
+  }
+
+  #[tokio::test]
+  async fn check_commit() -> eyre::Result<()> {
+    let (_db, txn) = setup().await?;
+    txn.set(&"a", &"a", b"");
+    txn.commit().await?;
+    Ok(())
+  }
+
+  #[tokio::test]
+  async fn check_cancel() -> eyre::Result<()> {
+    let (_db, txn) = setup().await?;
+    txn.set(&"a", &"a", b"");
+    txn.cancel();
+    Ok(())
+  }
+
+  #[tokio::test]
+  async fn check_read_only() -> eyre::Result<()> {
+    let (_db, txn) = setup().await?;
+    txn.get(&(), &()).await?;
+    Ok(())
+  }
+
+  #[tokio::test]
+  #[should_panic]
+  async fn check_unfinished() {
+    let (_db, txn) = setup().await.unwrap();
+    txn.set(&"a", &"a", b"");
   }
 
   #[tokio::test]

@@ -19,7 +19,7 @@ mod idx_matching;
 mod init;
 
 #[must_use]
-#[derive(Debug)]
+#[derive(Debug, PartialEq, PartialOrd)]
 pub enum CreateUserRet {
   Created,
   EMailAlreadyRegistered,
