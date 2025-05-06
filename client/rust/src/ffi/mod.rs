@@ -1,3 +1,4 @@
+use amadou_client_lib::api_client::http::ApiClientHttp;
 use amadou_client_lib::core::client::AuthedClientStatePacked;
 use amadou_client_lib::core::client::{AuthedClient, Client};
 use amadou_common_lib::api::error_response::RpcError;
@@ -45,13 +46,15 @@ pub fn init_app() {
   flutter_rust_bridge::setup_default_user_utils();
 }
 
+type ApiClient = ApiClientHttp;
+
 pub struct FfiClient {
-  client: Client,
+  client: Client<ApiClient>,
   // db: Box<dyn Fn(String) -> DartFnFuture<u32> + Send + Sync>,
 }
 
 pub struct FfiAuthedClient {
-  client: AuthedClient,
+  client: AuthedClient<ApiClient>,
   // db: Box<dyn Fn(String) -> DartFnFuture<u32> + Send + Sync>,
 }
 
@@ -124,15 +127,16 @@ impl FfiAuthedClient {
 }
 
 impl FfiClient {
-  #[frb(sync)]
-  pub fn new(
+  pub async fn new(
     host: String,
     port: u16,
     ssl: bool, /*, cb: impl Fn(String) -> DartFnFuture<u32> + Send + Sync + 'static */
   ) -> Self {
     info!(host, port, ssl, "Creating FfiClient");
     Self {
-      client: Client::new(&host, port, ssl, "en_US".to_owned()),
+      client: Client::new(&host, port, ssl, "en_US".to_owned())
+        .await
+        .unwrap(),
       // db: Box::new(cb),
     }
   }

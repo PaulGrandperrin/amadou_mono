@@ -13,7 +13,7 @@ class Client extends _$Client {
   late FfiClient _client;
 
   @override
-  FfiClient build() {
+  Future<FfiClient> build() async {
     // final db = ref.watch(dbProvider);
 
     // Future<int> cb(String name) async {
@@ -27,17 +27,17 @@ class Client extends _$Client {
 
     log.info("building client");
 
-    _client = kReleaseMode ? FfiClient(
+    _client = await (kReleaseMode ? FfiClient.newInstance(
       host: "api.amadou.grandperrin.fr",
       port: 443,
       ssl: true,
       // cb: cb
-    ) : FfiClient(
+    ) : FfiClient.newInstance(
       host: "10.42.0.4",
       port: 8080,
       ssl: false,
       // cb: cb
-    );
+    ));
 
     return _client;
   }

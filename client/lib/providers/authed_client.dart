@@ -23,21 +23,21 @@ class AuthedClient extends _$AuthedClient {
     if (packedState == null) {
       _client = null;
     } else {
-      _client = FfiAuthedClient(client: ref.watch(clientProvider), packedState: packedState);
+      _client = FfiAuthedClient(client: await ref.watch(clientProvider.future), packedState: packedState);
     }
 
     return _client;
   }
 
   Future<void> login(String email, String password) async {
-    final client = ref.read(clientProvider);
+    final client = await ref.read(clientProvider.future);
     final authedClient = await client.login(email: email, password: password);
     final authState = authedClient.getPackedState();
     await ref.read(kVProvider("auth_state").notifier).set(authState);
   }
 
   Future<void> signup(String email, String password) async {
-    final client = ref.read(clientProvider);
+    final client = await ref.read(clientProvider.future);
     final authedClient = await client.signup(email: email, password: password);
     final authState = authedClient.getPackedState();
     await ref.read(kVProvider("auth_state").notifier).set(authState);
