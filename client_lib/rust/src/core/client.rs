@@ -1,5 +1,5 @@
 use crate::{
-  api_client::ApiClient,
+  api_client::trait_::ApiClientTrait,
   api_error::{ApiResult, ResultExt},
   core::user_secret_data::UserSecretData,
   opaque::OpaqueConf,
@@ -21,7 +21,7 @@ use amadou_common_lib::{
   newtypes::bytes_of::{BytesOf, Packable},
 };
 use borsh::{BorshDeserialize, BorshSerialize};
-use color_eyre::eyre::eyre;
+use color_eyre::eyre::{self, eyre};
 use opaque_ke::{
   rand::rngs::OsRng, ClientLogin, ClientLoginFinishParameters, ClientLoginFinishResult,
   ClientLoginStartResult, ClientRegistration, ClientRegistrationFinishParameters,
@@ -32,14 +32,13 @@ use rand::Rng;
 
 use super::ClientMasterkey;
 
-#[derive(Clone, Debug)]
-pub struct Client {
-  api_client: ApiClient,
+#[derive(Clone)]
+pub struct Client<AC: ApiClientTrait> {
+  api_client: AC,
 }
 
-#[derive(Debug)]
-pub struct AuthedClient {
-  api_client: ApiClient,
+pub struct AuthedClient<AC: ApiClientTrait> {
+  api_client: AC,
   session_token: BytesOf<SessionTokenSealed>,
   masterkey: BytesOf<ClientMasterkey>,
   pub user_secret_data: UserSecretData,
@@ -72,8 +71,8 @@ fn argon2_params() -> argon2::Argon2<'static> {
 }
 
 /// used by Client::signup and AuthedClient::update_credentials
-async fn set_credentials(
-  api_client: &ApiClient,
+async fn set_credentials<AC: ApiClientTrait>(
+  api_client: &AC,
   action: NewCredentialsAction,
   email: &str,
   password: &str,
@@ -141,11 +140,11 @@ async fn set_credentials(
   Ok(session_token)
 }
 
-impl Client {
-  pub fn new(host: &str, port: u16, ssl: bool, lang: String) -> Self {
-    Self {
-      api_client: ApiClient::new(host, port, ssl, lang),
-    }
+impl<AC: ApiClientTrait> Client<AC> {
+  pub async fn new(host: &str, port: u16, ssl: bool, lang: String) -> eyre::Result<Self> {
+    Ok(Self {
+      api_client: AC::new(host, port, ssl, lang).await?,
+    })
   }
 
   pub async fn signup(
@@ -153,7 +152,7 @@ impl Client {
     email: &str,
     password: &str,
     matching_profile: MatchingProfile,
-  ) -> ApiResult<AuthedClient> {
+  ) -> ApiResult<AuthedClient<AC>> {
     // gen master key
     let masterkey = rand::thread_rng().gen::<[u8; 32]>().to_vec().into();
     let user_secret_data = UserSecretData::default();
@@ -174,7 +173,7 @@ impl Client {
     })
   }
 
-  pub async fn login(&self, email: &str, password: &str) -> ApiResult<AuthedClient> {
+  pub async fn login(&self, email: &str, password: &str) -> ApiResult<AuthedClient<AC>> {
     let mut rng = OsRng;
 
     let ClientLoginStartResult {
@@ -249,9 +248,9 @@ impl Client {
   }
 }
 
-impl AuthedClient {
+impl<AC: ApiClientTrait> AuthedClient<AC> {
   pub fn from_packed_state(
-    client: Client,
+    client: Client<AC>,
     packed_state: BytesOf<AuthedClientStatePacked>,
   ) -> ApiResult<Self> {
     let AuthedClientState {
@@ -267,7 +266,7 @@ impl AuthedClient {
     })
   }
 
-  pub fn logout(&self) -> Client {
+  pub fn logout(&self) -> Client<AC> {
     Client {
       api_client: self.api_client.clone(),
     }

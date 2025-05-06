@@ -1,8 +1,10 @@
 use amadou_client_lib::{
+  api_client::{http::ApiClientHttp, trait_::ApiClientTrait},
   api_error::{ApiError, ApiResult},
   core::client::{AuthedClient, Client},
 };
 use amadou_common_lib::api::{matching_profile::MatchingProfile, matching_query::MatchingQuery};
+use clap::{Parser, ValueEnum};
 use color_eyre::eyre;
 use rustyline::{error::ReadlineError, DefaultEditor};
 use tracing::{error, info};
@@ -31,26 +33,52 @@ pub fn setup_logger() -> eyre::Result<()> {
   Ok(())
 }
 
-enum CliClient {
-  LoggedOut(Client),
-  LoggedIn(AuthedClient),
+enum CliClient<AC: ApiClientTrait> {
+  LoggedOut(Client<AC>),
+  LoggedIn(AuthedClient<AC>),
+}
+
+#[derive(Clone, ValueEnum)]
+enum Backend {
+  Foundationdb,
+  Optimemdb,
+  Pessmemdb,
+}
+
+#[derive(Parser)]
+struct Args {
+  #[arg(short, long)]
+  embedded_server: bool,
 }
 
 fn main() -> eyre::Result<()> {
   color_eyre::install()?;
   setup_logger()?;
+  let args = Args::parse();
 
   let rt = tokio::runtime::Builder::new_current_thread()
     .enable_all()
     .build()?;
 
-  rt.block_on(async_main())
+  if args.embedded_server {
+    #[cfg(feature = "embedded_server")]
+    {
+      rt.block_on(async_main::<
+        amadou_client_lib::api_client::embedded_server::ApiClientEmbeddedServer,
+      >())
+    }
+    #[cfg(not(feature = "embedded_server"))]
+    panic!("`embedded_server` feature is not enabled");
+  } else {
+    rt.block_on(async_main::<ApiClientHttp>())
+  }
 }
 
 const HISTORY_FILE: &str = "cli.history";
 
-async fn async_main() -> eyre::Result<()> {
-  let mut client = CliClient::LoggedOut(Client::new("localhost", 8080, false, "en_US".to_string()));
+async fn async_main<AC: ApiClientTrait>() -> eyre::Result<()> {
+  let mut client =
+    CliClient::LoggedOut(Client::<AC>::new("localhost", 8080, false, "en_US".to_string()).await?);
 
   let mut rl = DefaultEditor::new()?;
   if rl.load_history(HISTORY_FILE).is_err() {
@@ -93,7 +121,10 @@ async fn async_main() -> eyre::Result<()> {
   Ok(())
 }
 
-async fn exec_line(client: CliClient, line: String) -> (CliClient, ApiResult<Option<String>>) {
+async fn exec_line<AC: ApiClientTrait>(
+  client: CliClient<AC>,
+  line: String,
+) -> (CliClient<AC>, ApiResult<Option<String>>) {
   let split_line = line.split_ascii_whitespace().collect::<Vec<_>>();
   match client {
     CliClient::LoggedOut(client) => match exec_line_logged_out(&client, split_line).await {
@@ -109,10 +140,10 @@ async fn exec_line(client: CliClient, line: String) -> (CliClient, ApiResult<Opt
   }
 }
 
-async fn exec_line_logged_out(
-  client: &Client,
+async fn exec_line_logged_out<AC: ApiClientTrait>(
+  client: &Client<AC>,
   split_line: Vec<&str>,
-) -> ApiResult<(Option<String>, Option<AuthedClient>)> {
+) -> ApiResult<(Option<String>, Option<AuthedClient<AC>>)> {
   match split_line.as_slice() {
     ["login", username, password] => Ok((None, Some(client.login(username, password).await?))),
     ["signup", username, password, birth_year, sex_gender] => Ok((
@@ -135,10 +166,10 @@ async fn exec_line_logged_out(
   }
 }
 
-async fn exec_line_logged_in(
-  client: &mut AuthedClient,
+async fn exec_line_logged_in<AC: ApiClientTrait>(
+  client: &mut AuthedClient<AC>,
   split_line: Vec<&str>,
-) -> ApiResult<(Option<String>, Option<Client>)> {
+) -> ApiResult<(Option<String>, Option<Client<AC>>)> {
   match split_line.as_slice() {
     ["logout"] => Ok((None, Some(client.logout()))),
     ["greet", name] => client.greet(name).await.map(|msg| (Some(msg), None)),
