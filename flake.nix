@@ -110,6 +110,40 @@
           wasm-pack # required by flutter_rust_bridge on web
           rustup # required by cargokit, used by flutter_rust_brigdge: https://github.com/irondash/cargokit/issues/86
           fdb
+          (rustPlatform.buildRustPackage (finalAttrs: rec {
+            pname = "cavif";
+            version = "1.5.6";
+          
+            src = fetchCrate { # github repo doesn't have a Cargo.lock
+              inherit (finalAttrs) pname version;
+              hash = "sha256-vUmf9kTG3Gm4SH0gRf0NUK7Rr0Xq0BHNW2//5y4jMXY=";
+            };
+
+            #postPatch = ''
+            #  cp ${./cavif.lock} Cargo.lock
+            #'';
+            #cargoLock = {
+            #  lockFile = ./cavif.lock;
+            #};
+            
+            #cargoLock = {
+            #  lockFileContents = builtins.readFile ./cavif.lock;
+            #};
+            cargoHash = "sha256-ZMrpisAxcdXCQRzKdLQrnIYRTBCxC+R22+cGZSFFiYg=";
+
+            nativeBuildInputs = [
+              nasm
+            ];
+          
+            meta = {
+              description = "AVIF image creator in pure Rust";
+              longDescription = "Encoder/converter for AVIF images. Based on rav1e and avif-serialize via the ravif crate, which makes it an almost pure-Rust tool (it uses C LCMS2 for color profiles).";
+              homepage = "https://lib.rs/crates/cavif";
+              downloadPage = "https://github.com/kornelski/cavif-rs/releases";
+              license = lib.licenses.bsd3;
+              maintainers = [ ];
+            };
+          }))
         ];
 
         languages = {

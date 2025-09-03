@@ -82,8 +82,10 @@ name = "amadou_client_lib"
 version = "0.1.0"
 dependencies = [
  "amadou_common_lib",
+ "amadou_server",
  "argon2",
  "borsh",
+ "clap",
  "color-eyre",
  "console-subscriber",
  "opaque-ke",
