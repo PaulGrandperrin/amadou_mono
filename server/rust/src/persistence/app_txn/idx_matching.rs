@@ -678,6 +678,37 @@ mod tests {
     Ok((db, txn))
   }
 
+  fn mock_profile(geolocalisation: Option<(f64, f64)>) -> MatchingProfile {
+    MatchingProfile {
+      birth_year: Default::default(),
+      sex_gender: ProfileSexGender {
+        birth_sex: ProfileBirthSex::OtherOrUnspecified,
+        gender: ProfileGender::OtherOrUnspecified,
+      },
+      geolocalisation,
+    }
+  }
+
+  fn mock_query(search_distance: f64) -> MatchingQuery {
+    MatchingQuery {
+      search_distance,
+      birth_year_min: u16::MIN,
+      birth_year_max: u16::MAX,
+      sex_gender: QuerySexGender {
+        birth_sex: QueryBirthSex {
+          female: true,
+          male: true,
+          other_or_unspecified: true,
+        },
+        gender: QueryGender {
+          female: true,
+          male: true,
+          other_or_unspecified: true,
+        },
+      },
+    }
+  }
+
   #[tokio::test]
   async fn search() -> eyre::Result<()> {
     let (db, txn) = setup().await?;
@@ -686,42 +717,33 @@ mod tests {
     let dist_m = 10_000.0;
     let dist_rad = dist_m / (h3o::EARTH_RADIUS_KM * 1000.0);
 
+    let mut data = Vec::new();
+
+    // gen 1000 profiles spread in a square around Paris
+    // square length is 2 * dist_m
     for i in 0..1000 {
       let lat = rand::rng().random_range((paris.0 - dist_rad)..(paris.0 + dist_rad));
       let lng = rand::rng().random_range((paris.1 - dist_rad)..(paris.1 + dist_rad));
+      let user_id: BytesOf<UserId> = format!("{i}").into();
+      data.push((user_id.clone(), lat, lng));
       txn.insert_idx_entry(
-        &format!("{i}").into(),
-        MatchingProfile {
-          birth_year: 1990,
-          sex_gender: ProfileSexGender {
-            birth_sex: ProfileBirthSex::Male,
-            gender: ProfileGender::Male,
-          },
-          geolocalisation: Some((lat, lng)),
-        },
-        MatchingQuery {
-          search_distance: 10000.0,
-          birth_year_min: 0,
-          birth_year_max: 9999,
-          sex_gender: QuerySexGender {
-            birth_sex: QueryBirthSex {
-              female: true,
-              male: true,
-              other_or_unspecified: true,
-            },
-            gender: QueryGender {
-              female: true,
-              male: true,
-              other_or_unspecified: true,
-            },
-          },
-        },
+        &user_id,
+        mock_profile(Some((lat, lng))),
+        mock_query(10_000.0),
       )?;
     }
 
     txn.commit().await?;
 
     let txn = db.create_app_txn().await?;
+    let (cells, resolution) =
+      txn.get_idx_matching_cells(&mock_profile(Some(paris)), &mock_query(10_000.0))?;
+
+    for (cell, min_distance) in cells {
+      let raw_matches = txn
+        .get_idx_matching_raw_matches(cell, resolution, min_distance, &vec![].into())
+        .await?;
+    }
 
     Ok(())
   }
