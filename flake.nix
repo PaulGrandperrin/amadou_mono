@@ -24,8 +24,12 @@
       url = "github:hercules-ci/flake-parts";
       inputs.nixpkgs-lib.follows = "nixos-unstable";
     };
-    fenix = {
-      url = "github:nix-community/fenix";
+    #fenix = {
+    #  url = "github:nix-community/fenix";
+    #  inputs.nixpkgs.follows = "nixos-unstable";
+    #};
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixos-unstable";
     };
     paulg.url = "github:PaulGrandperrin/nix-systems";
