@@ -199,7 +199,7 @@ impl RpcTrait for SetUserMatchingQuery {
   }
 }
 
-#[derive(BorshSerialize, BorshDeserialize, Debug)]
+#[derive(BorshSerialize, BorshDeserialize, Debug, PartialEq)]
 pub enum MatchingPageResult {
   Ok { user_ids: Vec<BytesOf<UserId>> },
   EndOfPages,
