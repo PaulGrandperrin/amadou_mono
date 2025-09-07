@@ -10,9 +10,9 @@ crate-type = ["cdylib", "staticlib"]
 tracing = "0.1"
 tracing-error = "0.2"
 tracing-subscriber = { version = "0.3", features = [ "env-filter" ]}
-flutter_rust_bridge = "=2.9.0"
+flutter_rust_bridge = "=2.11.1"
 amadou_common_lib = { git = "ssh://git@github.com/PaulGrandperrin/amadou_common_lib.git"}
-amadou_client_lib = { git = "ssh://git@github.com/PaulGrandperrin/amadou_client_lib.git", default-features = false}
+amadou_client_lib = { git = "ssh://git@github.com/PaulGrandperrin/amadou_client_lib.git", default-features = false, features = [ "embedded_server" ]}
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
