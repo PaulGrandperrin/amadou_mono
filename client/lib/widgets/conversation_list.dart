@@ -21,7 +21,7 @@ class ConversationListWidget extends HookConsumerWidget {
 
     final filterText = useState('');
 
-    final convs = ref.watch(conversationsProvider).valueOrNull ?? [];
+    final convs = ref.watch(conversationsProvider).value ?? [];
 
     final filterNormalized = filterText.value.toLowerCase();
     final filteredConvs = convs;//.where((conv) => conv.item2.name.toLowerCase().contains(filterNormalized)).toList();

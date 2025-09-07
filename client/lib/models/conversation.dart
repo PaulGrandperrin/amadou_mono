@@ -9,13 +9,18 @@ part 'conversation.freezed.dart';
 
 @freezed
 class Conversation with _$Conversation {
-  const Conversation._();
+  const Conversation ({
+    required this.userId,
+    required this.correspondantName,
+    required this.messages,
+  });
 
-  const factory Conversation ({
-    required String userId,
-    required String correspondantName,
-    required List<Message> messages,
-  }) = _Conversation;
+  @override
+  final String userId;
+  @override
+  final String correspondantName;
+  @override
+  final List<Message> messages;
 
   factory Conversation.fromDrift(drift.Conversation c, String correspondantName) {
     return Conversation(
@@ -34,3 +39,4 @@ class Conversation with _$Conversation {
     );
   }
 }
+

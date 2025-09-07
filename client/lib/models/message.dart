@@ -1,17 +1,20 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:flutter/foundation.dart';
 
 part 'message.freezed.dart';
 part 'message.g.dart';
 
 @freezed
+@JsonSerializable()
 class Message with _$Message {
-  const Message._();
+  const Message({
+    required this.text,
+    required this.isFromMe,
+  });
 
-  const factory Message({
-    required String text,
-    required bool isFromMe,
-  }) = _Message;
+  @override
+  final String text;
+  @override
+  final bool isFromMe;
 
   factory Message.fromJson(Map<String, Object?> json) => _$MessageFromJson(json);
 }
