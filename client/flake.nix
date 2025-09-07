@@ -24,10 +24,15 @@
       url = "github:hercules-ci/flake-parts";
       inputs.nixpkgs-lib.follows = "nixos-unstable";
     };
-    fenix = {
-      url = "github:nix-community/fenix";
+    #fenix = {
+    #  url = "github:nix-community/fenix";
+    #  inputs.nixpkgs.follows = "nixos-unstable";
+    #};
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixos-unstable";
     };
+    paulg.url = "github:PaulGrandperrin/nix-systems";
   };
 
   outputs = inputs @ {nixpkgs, nixos-unstable, flake-parts, ...}: flake-parts.lib.mkFlake { inherit inputs; } {
@@ -36,7 +41,10 @@
     ];
     systems = nixos-unstable.lib.systems.flakeExposed;
 
-    perSystem = {system, pkgs, pkgs-sys, ...}: {
+    perSystem = {system, pkgs, pkgs-sys, ...}: let
+      #fdb = fdbPackages.foundationdb73;
+      fdb = inputs.paulg.legacyPackages.${system}.foundationdb-bin.override { version = "7.3.59"; };
+    in {
       # override pkgs to allow unfree and android_sdk
       _module.args.pkgs = import nixos-unstable {
         inherit system;
@@ -102,6 +110,7 @@
           
           androidSdk
 
+          fdb
           flutter_rust_bridge_codegen
           cargo-expand # required by flutter_rust_brodge
           wasm-pack # required by flutter_rust_bridge on web
@@ -176,10 +185,13 @@
 
           FLUTTER_ROOT = "${pkgs.flutter}";
           DART_ROOT = "${pkgs.flutter}/bin/cache/dart-sdk";
+          LIBCLANG_PATH="${pkgs.libclang.lib}/lib/"; # for foundationdb-sys crate
 
           QT_QPA_PLATFORM = "wayland;xcb"; # emulator related: try using wayland, otherwise fall back to X.
           CHROME_EXECUTABLE = "${pkgs-sys.google-chrome}/bin/google-chrome-stable";
-          LD_LIBRARY_PATH = "${pkgs.lib.makeLibraryPath [pkgs.vulkan-loader pkgs.libGL]}"; # emulator related: vulkan-loader and libGL shared libs are necessary for hardware decoding
+          LD_LIBRARY_PATH =
+            ":${fdb.lib}/lib" # needed when debugging in vscode
+            + ":${pkgs.lib.makeLibraryPath [pkgs.vulkan-loader pkgs.libGL]}"; # emulator related: vulkan-loader and libGL shared libs are necessary for hardware decoding
         };
       };
     };
