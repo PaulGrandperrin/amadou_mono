@@ -64,8 +64,16 @@
 
       devenv.shells.default = let
         androidSdk = ((pkgs.androidenv.override {licenseAccepted = true;}).composeAndroidPackages {
-          platformVersions = [ "32" "33" "34" "35"]; # flutter 3.27 needs 35, drift needs 32, vibration needs 33, integration tests need 34
-          buildToolsVersions = ["33.0.1"]; # aapt2, apksigner.. flutter needs this version
+          platformVersions = [
+            "32" # drift
+            "33" # vibration
+            "34" # integration tests
+            "35" # sqlite flutter libs
+            "36" # flutter
+          ];
+          buildToolsVersions = [
+          #"33.0.1" 
+          "35.0.0"]; # aapt2, apksigner.. flutter needs this version
           #platformToolsVersion = "33.0.3";
           abiVersions = [ "x86_64" ]; # for emulator
           includeEmulator = true;
@@ -73,7 +81,14 @@
           systemImageTypes = [ "google_apis_playstore" ]; # only install version with playstore
           useGoogleAPIs = true; # for emulator
           includeNDK = true; # for flutter_rust_bridge
-          ndkVersions = [ "26.1.10909125" ]; # for flutter_rust_bridge
+          includeCmake = true; 
+          cmakeVersions = [
+            "3.22.1"
+          ];
+          ndkVersions = [ 
+            #"26.1.10909125" # for flutter_rust_bridge
+            "27.0.12077973"
+          ];
           extraLicenses = [
             "android-googletv-license"
             "android-sdk-arm-dbt-license"
@@ -114,7 +129,44 @@
           flutter_rust_bridge_codegen
           cargo-expand # required by flutter_rust_brodge
           wasm-pack # required by flutter_rust_bridge on web
-          rustup # required by cargokit, used by flutter_rust_brigdge: https://github.com/irondash/cargokit/issues/86
+          #rustup # required by cargokit, used by flutter_rust_brigdge: https://github.com/irondash/cargokit/issues/86
+          (writeShellApplication { # http://github.com/irondash/cargokit/issues/100#issuecomment-3239395214
+            name = "rustup";
+            text= ''
+              case "$1" in
+                run)
+                  if [[ "$2" == "stable" ]]; then
+                    shift 2
+                    if [[ $# -eq 0 ]]; then
+                      echo "fake rustup: no command given" >&2
+                      exit 1
+                    fi
+                    exec "$@"
+                    exit 0
+                  fi
+                  ;;
+              
+                toolchain)
+                  if [[ "$2" == "list" ]]; then
+                    echo "stable (default)"
+                    exit 0
+                  fi
+                  ;;
+                  
+                target)
+                  if [[ "$2" == "list" && "$3" == "--toolchain" && "$4" == "stable" && "$5" == "--installed" ]]; then
+                    echo "x86_64-unknown-linux-gnu"
+                    exit 0
+                  fi
+                  ;;
+              esac
+              
+              echo "fake rustup: the command:" >&2
+              echo "  rustup $*" >&2
+              echo "…is not mocked yet" >&2
+              exit 1
+            '';
+          })
         ];
 
         languages = {
