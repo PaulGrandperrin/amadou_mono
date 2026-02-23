@@ -240,6 +240,9 @@
           # Also remove some other crazy files persisting SDK paths
           rm -rf $HOME/.dartServer
           rm -f $DEVENV_ROOT/android/local.properties $DEVENV_ROOT/client/android/local.properties
+
+          # Yet another flutter workaround: #https://github.com/flutter/flutter/issues/159199
+          mkdir -p $DEVENV_ROOT/client/build/native_assets/linux
         '';
 
         env = rec {
