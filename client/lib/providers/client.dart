@@ -7,7 +7,7 @@ part 'client.g.dart';
 
 final log = Logger('Client');
 
-@Riverpod(keepAlive: false) 
+@Riverpod(keepAlive: false)
 @riverpod
 class Client extends _$Client {
   late FfiClient _client;
@@ -33,7 +33,7 @@ class Client extends _$Client {
       ssl: true,
       // cb: cb
     ) : FfiClient.newInstance(
-      host: "10.42.0.4",
+      host: "10.42.0.9",
       port: 8080,
       ssl: false,
       // cb: cb
@@ -42,4 +42,3 @@ class Client extends _$Client {
     return _client;
   }
 }
-
