@@ -118,12 +118,32 @@
       in {
         packages = with pkgs; [
           #androidStudioPackages.stable
-          flutter
           cmake ninja gtk3 #flutter
           #qemu_kvm
           #google-chrome
           
           androidSdk
+          flutter
+
+          # for externally installed flutter SDK
+          #libsysprof-capture
+          #libepoxy
+          #fontconfig
+          #pcre2
+          #util-linux # provides moun.pc
+          #libselinux
+          #libsepol
+          #libthai
+          #libdatrie
+          #libxdmcp
+          #libdeflate
+          #lerc
+          #xz
+          #zstd
+          #libwebp
+          #libxkbcommon
+          #libxtst
+
 
           fdb
           flutter_rust_bridge_codegen
@@ -201,6 +221,7 @@
 
         # avdmanager create avd --device pixel_8_pro --name flutter_emulator --package 'system-images;android-35;google_apis_playstore_ps16k;x86_64'
 
+
         enterShell = ''
           export ANDROID_USER_HOME=$HOME/.android # /!\ some tools are extra retarded and use "$HOME/.config/.android" -_-
           export ANDROID_EMULATOR_HOME=$ANDROID_USER_HOME
@@ -228,6 +249,9 @@
 
           # remove build dir which contains path to the nix store that might go stale
           rm -rf $DEVENV_ROOT/build
+
+          # Yet another flutter workaround: #https://github.com/flutter/flutter/issues/159199
+          mkdir -p $DEVENV_ROOT/build/native_assets/linux
         '';
 
         env = rec {
