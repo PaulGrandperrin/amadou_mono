@@ -1,4 +1,4 @@
-use std::rc::Rc;
+use std::sync::Arc;
 
 use amadou_common_lib::api::{
   error_response::Response,
@@ -16,7 +16,7 @@ use super::trait_::ApiClientTrait;
 
 #[derive(Clone)]
 pub struct ApiClientEmbeddedServer {
-  server_core: Rc<Core<OptiMemDb>>,
+  server_core: Arc<Core<OptiMemDb>>,
   lang: String,
 }
 
@@ -27,7 +27,7 @@ impl ApiClientTrait for ApiClientEmbeddedServer {
     txn.init().await?;
     txn.commit().await?;
     Ok(Self {
-      server_core: Rc::new(Core::new(db).await?),
+      server_core: Arc::new(Core::new(db).await?),
       lang,
     })
   }
