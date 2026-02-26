@@ -40,19 +40,17 @@ async fn basic() -> eyre::Result<()> {
   setup_logger()?;
 
   let client = Client::<ApiClientEmbeddedServer>::new("", 0, false, "en_US".to_string()).await?;
-  let client = client
-    .signup(
-      "a",
-      "a",
-      MatchingProfile {
-        birth_year: 1990,
-        sex_gender: ProfileSexGender {
-          birth_sex: ProfileBirthSex::Male,
-          gender: ProfileGender::Male,
-        },
-        geolocalisation: Some((0.0, 0.0)),
-      },
-    )
+  let matching_profile = MatchingProfile {
+    birth_year: 1990,
+    sex_gender: ProfileSexGender {
+      birth_sex: ProfileBirthSex::Male,
+      gender: ProfileGender::Male,
+    },
+    geolocalisation: Some((0.0, 0.0)),
+  };
+
+  let mut client = client
+    .signup("a", "a", matching_profile.clone())
     .await
     .unwrap();
 
@@ -85,6 +83,14 @@ async fn basic() -> eyre::Result<()> {
   }
 
   assert_eq!(all_user_ids.len(), 1);
+
+  client.update_credentials("b", "b").await.unwrap();
+
+  let client = client.logout();
+  client
+    .signup("a", "a", matching_profile.clone())
+    .await
+    .unwrap();
 
   Ok(())
 }
