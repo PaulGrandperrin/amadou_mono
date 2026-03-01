@@ -188,6 +188,7 @@
         ];
 
         languages = {
+          nix.enable = true;
           java = {
             enable = true; # also sets JAVA_HOME
             #gradle.enable = true;
@@ -201,6 +202,7 @@
             components = [ "rustc" "cargo" "clippy" "rustfmt" "rust-analyzer" "rust-src" ];
             targets = [ "wasm32-unknown-unknown" "aarch64-linux-android" "i686-linux-android" "x86_64-linux-android" ];
           };
+
         };
 
         #  Stable SDK paths:
