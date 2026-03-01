@@ -1,23 +1,25 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../services/drift.dart' as drift;
 import 'db.dart';
 
-part 'user.g.dart';
-
 final log = Logger('UserProvider');
 
-@Riverpod(keepAlive: false)
-class User extends _$User {
-  late final String _userId;
+// We can't use the annotation-based code generation here because the stream produces freezed objects: https://github.com/rrousselGit/riverpod/issues/4363
+
+final userProvider = StreamNotifierProvider.family<UserNotifier, drift.User, String>(UserNotifier.new);
+
+class UserNotifier extends StreamNotifier<drift.User> {
+  final String _userId;
+
+  UserNotifier(this._userId);
 
   @override
-  Stream<drift.User> build(String userId) {
-    _userId = userId;
+  Stream<drift.User> build() {
     final db = ref.watch(dbProvider);
-    return db.watchUser(userId).map((m) {
-      // log.info("streaming $userId=$m");
+    return db.watchUser(_userId).map((m) {
+      log.info("streaming user $_userId=$m"); 
       return m;
     });
   }
