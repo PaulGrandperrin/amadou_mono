@@ -10,12 +10,15 @@ impl<T: TxnTrait> AppTxn<T> {
     &self,
     user_id: &BytesOf<UserId>,
   ) -> eyre::Result<UpdateIdxEmailState> {
+    let email = self
+      .inner
+      .get(&("user_id", user_id.as_ref()), &("email"))
+      .await
+      .map(|o| o.map(|v| String::from_utf8(v)).transpose())??;
+
     Ok(UpdateIdxEmailState {
       user_id: user_id.to_owned(),
-      email: self
-        .inner
-        .get(&("user_id", user_id.as_ref()), &("email"))
-        .await?,
+      email,
     })
   }
 
@@ -30,10 +33,15 @@ impl<T: TxnTrait> AppTxn<T> {
       .set(&("idx_email", email), &("user_id"), &user_id);
     Ok(())
   }
+
+  pub async fn get_idx_email_user_id(&self, email: &str) -> eyre::Result<BytesOf<UserId>> {
+    let email = self.inner.get(&("user_id", email), &("idx_email")).await;
+    todo!()
+  }
 }
 
 #[derive(Debug)]
 pub struct UpdateIdxEmailState {
   user_id: BytesOf<UserId>,
-  email: Option<Vec<u8>>,
+  email: Option<String>,
 }
