@@ -1,4 +1,14 @@
 {
   "editor.tabSize": 2,
-  "editor.detectIndentation": false
+  "editor.detectIndentation": false,
+  "chat.tools.terminal.autoApprove": {
+    "/^dart run build_runner build --delete-conflicting-outputs$/": {
+      "approve": true,
+      "matchCommandLine": true
+    },
+    "/^dart run build_runner build --delete-conflicting-outputs -v$/": {
+      "approve": true,
+      "matchCommandLine": true
+    }
+  }
 }
