@@ -72,7 +72,7 @@
             "36" # flutter
           ];
           buildToolsVersions = [
-          #"33.0.1" 
+          #"33.0.1"
           "35.0.0"]; # aapt2, apksigner.. flutter needs this version
           #platformToolsVersion = "33.0.3";
           abiVersions = [ "x86_64" ]; # for emulator
@@ -81,13 +81,13 @@
           systemImageTypes = [ "google_apis_playstore" ]; # only install version with playstore
           useGoogleAPIs = true; # for emulator
           includeNDK = true; # for flutter_rust_bridge
-          includeCmake = true; 
+          includeCmake = true;
           cmakeVersions = [
             "3.22.1"
           ];
-          ndkVersions = [ 
-            #"26.1.10909125" # for flutter_rust_bridge
-            "27.0.12077973"
+          ndkVersions = [
+            #"27.0.12077973" # required by flutter_rust_bridge, see https://github.com/fzyzcjy/flutter_rust_bridge/issues/2739
+            "28.2.13676358" # android build
           ];
           extraLicenses = [
             "android-googletv-license"
@@ -121,7 +121,7 @@
           cmake ninja gtk3 #flutter
           #qemu_kvm
           #google-chrome
-          
+
           androidSdk
           flutter
 
@@ -145,7 +145,7 @@
           #libxtst
 
 
-          fdb
+          fdb glibc_multi.dev
           flutter_rust_bridge_codegen
           cargo-expand # required by flutter_rust_brodge
           wasm-pack # required by flutter_rust_bridge on web
@@ -165,22 +165,26 @@
                     exit 0
                   fi
                   ;;
-              
+
                 toolchain)
                   if [[ "$2" == "list" ]]; then
                     echo "stable (default)"
                     exit 0
                   fi
                   ;;
-                  
+
                 target)
                   if [[ "$2" == "list" && "$3" == "--toolchain" && "$4" == "stable" && "$5" == "--installed" ]]; then
                     echo "x86_64-unknown-linux-gnu"
+                    echo "aarch64-linux-android"
+                    echo "i686-linux-android"
+                    echo "x86_64-linux-android"
+                    #echo "armv7-linux-androideabi"
                     exit 0
                   fi
                   ;;
               esac
-              
+
               echo "fake rustup: the command:" >&2
               echo "  rustup $*" >&2
               echo "…is not mocked yet" >&2
@@ -201,7 +205,13 @@
             enable = true;
             channel = "nightly"; # required by flutter_rust_bridge when building for the web
             components = [ "rustc" "cargo" "clippy" "rustfmt" "rust-analyzer" "rust-src" ];
-            targets = [ "wasm32-unknown-unknown" "aarch64-linux-android" "i686-linux-android" "x86_64-linux-android" ];
+            targets = [
+              "wasm32-unknown-unknown"
+              "aarch64-linux-android"
+              "i686-linux-android"
+              #"armv7-linux-androidabi"
+              "x86_64-linux-android"
+            ];
           };
         };
 
@@ -209,10 +219,10 @@
         #  android: $(pwd)/.devenv/profile/${androidSdkSubPath}
         #  flutter: $(pwd)/.devenv/profile
         #  java:    $(pwd)/.devenv/profile/lib/openjdk
-        #  
+        #
         #  flutter doctor --android-licenses
         #  flutter create --no-pub --description "Example" --org "org.example" --project-name "example" --platforms "ios,android,linux,web" example
-        #  rm -rf ~/.gradle ~/.cache/flutter ~/.pub-cache ~/.android ~/.dart ~/.dartServer/ ~/.dart-tool/ ~/.flutter ~/.cache/Google/ ~/.config/Google/ 
+        #  rm -rf ~/.gradle ~/.cache/flutter ~/.pub-cache ~/.android ~/.dart ~/.dartServer/ ~/.dart-tool/ ~/.flutter ~/.cache/Google/ ~/.config/Google/
         #  rm -rf ~/.gradle ~/.cache/flutter && flutter clean && flutter build apk
         # https://github.com/SharezoneApp/sharezone-app/blob/ca90027f6988c068ca08087c865575c980fc0a8f/devenv.nix
         # https://manuelplavsic.ch/articles/flutter-environment-with-nix/
