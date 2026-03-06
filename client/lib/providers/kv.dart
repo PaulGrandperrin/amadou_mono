@@ -17,7 +17,7 @@ class KV extends _$KV {
   late final Uint8List _k;
 
   @override
-  Stream<dynamic?> build(dynamic k) {
+  Stream<dynamic> build(dynamic k) {
     _k = msgpack.serialize(k);
     final db = ref.watch(dbProvider);
     return db.watchKV(_k).map((m) {
@@ -34,12 +34,12 @@ class KV extends _$KV {
 }
 
 @Riverpod(keepAlive: false)
-Stream<dynamic?> kVNullityChange(Ref ref, dynamic k) { // Will only produce an event when the value changes from null to non-null or vice versa
+Stream<dynamic> kVNullityChange(Ref ref, dynamic k) { // Will only produce an event when the value changes from null to non-null or vice versa
   final sk = msgpack.serialize(k);
   final db = ref.watch(dbProvider);
   return db.watchKV(sk)
     .map((m) => m != null ? msgpack.deserialize(m) : null)
-    .scan<(dynamic?, bool?)>((state, value, i) {
+    .scan<(dynamic, bool?)>((state, value, i) {
       final (last, init) = state;
       if (init == true) {
         return (value, false);

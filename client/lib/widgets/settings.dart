@@ -18,7 +18,7 @@ class SettingsWidget extends HookConsumerWidget {
           CounterWidget(name: "b"),
           CounterWidget(name: "c"),
           CounterWidget(name: "c"),
-          Consumer(builder: (_, ref, __) {
+          Consumer(builder: (_, ref, _) {
             final c = ref.watch(greetingsProvider("Paul"));
             return Text(c.when(
               data: (data) => data,

@@ -1,5 +1,4 @@
 import 'package:amadou/providers/authed_client.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
