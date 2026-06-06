@@ -27,7 +27,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   vibration: ^3.1.2
   vector_math: ^2.1.4
-  morphing_text: 
+  morphing_text:
     git:
       url: https://github.com/PaulGrandperrin/morphing_text.git
   rust_lib_amadou:
