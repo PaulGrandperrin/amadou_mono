@@ -185,10 +185,7 @@
                   ;;
               esac
 
-              echo "fake rustup: the command:" >&2
-              echo "  rustup $*" >&2
-              echo "…is not mocked yet" >&2
-              exit 1
+              exec ${pkgs.rustup}/bin/rustup "$@"
             '';
           })
         ];
