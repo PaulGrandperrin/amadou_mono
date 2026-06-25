@@ -128,14 +128,14 @@
                     exit 0
                   fi
                   ;;
-              
+
                 toolchain)
                   if [[ "$2" == "list" ]]; then
                     echo "stable (default)"
                     exit 0
                   fi
                   ;;
-                  
+
                 target)
                   if [[ "$2" == "list" && "$3" == "--toolchain" && "$4" == "stable" && "$5" == "--installed" ]]; then
                     echo "x86_64-unknown-linux-gnu"
@@ -143,18 +143,15 @@
                   fi
                   ;;
               esac
-              
-              echo "fake rustup: the command:" >&2
-              echo "  rustup $*" >&2
-              echo "…is not mocked yet" >&2
-              exit 1
+
+              exec ${pkgs.rustup}/bin/rustup "$@"
             '';
           })
           fdb
           (rustPlatform.buildRustPackage (finalAttrs: rec {
             pname = "cavif";
             version = "1.5.6";
-          
+
             src = fetchCrate { # github repo doesn't have a Cargo.lock
               inherit (finalAttrs) pname version;
               hash = "sha256-vUmf9kTG3Gm4SH0gRf0NUK7Rr0Xq0BHNW2//5y4jMXY=";
@@ -166,7 +163,7 @@
             #cargoLock = {
             #  lockFile = ./cavif.lock;
             #};
-            
+
             #cargoLock = {
             #  lockFileContents = builtins.readFile ./cavif.lock;
             #};
@@ -175,7 +172,7 @@
             nativeBuildInputs = [
               nasm
             ];
-          
+
             meta = {
               description = "AVIF image creator in pure Rust";
               longDescription = "Encoder/converter for AVIF images. Based on rav1e and avif-serialize via the ravif crate, which makes it an almost pure-Rust tool (it uses C LCMS2 for color profiles).";
