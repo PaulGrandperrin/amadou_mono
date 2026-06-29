@@ -177,7 +177,7 @@ impl<T: TxnTrait> HighLevelTxn<T> {
           .map(|(k, v)| eyre::Ok((self.strip_raw_key(k)?, v)))
           .collect::<eyre::Result<Vec<(Vec<u8>, Vec<u8>)>>>()
       })
-      .and_then(|r| r) // TODO replace with flatten() when stable
+      .flatten()
       .inspect(|v| {
         v.iter().for_each(|(k, v)| {
           trace!(key = ?self.key_to_pretty_string(k), value = ?v,"Retrieved in range");
@@ -339,7 +339,7 @@ impl<T: TxnTrait> HighLevelTxn<T> {
       .get_with_conv(partition_key, clustering_key, |e| f(e).map_err(E::into))
       .await
       .map(Option::transpose)
-      .and_then(|r| r)
+      .flatten()
   }
 
   #[instrument(skip(self, f))]
