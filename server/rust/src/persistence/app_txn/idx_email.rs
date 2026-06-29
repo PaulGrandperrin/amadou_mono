@@ -35,8 +35,12 @@ impl<T: TxnTrait> AppTxn<T> {
   }
 
   pub async fn get_idx_email_user_id(&self, email: &str) -> eyre::Result<BytesOf<UserId>> {
-    let email = self.inner.get(&("user_id", email), &("idx_email")).await;
-    todo!()
+    self
+      .inner
+      .get(&("idx_email", email), &("user_id"))
+      .await?
+      .map(Into::into)
+      .ok_or_else(|| eyre::eyre!("User not found for email"))
   }
 }
 
