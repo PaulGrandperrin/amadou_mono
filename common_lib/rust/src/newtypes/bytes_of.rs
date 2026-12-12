@@ -234,8 +234,7 @@ impl<M> BorshDeserialize for BytesOf<M> {
 //   }
 // }
 
-/// Trait for packing (serialize) any data struct to a BytesOf<T>.
-
+/// Trait for packing (serializing) any data struct to a [`BytesOf`].
 pub trait Packable: BorshSerialize + BorshDeserialize + Sized {
   type PackedNewtype;
   fn pack(&self) -> eyre::Result<BytesOf<Self::PackedNewtype>> {

@@ -14,7 +14,7 @@ impl<T: TxnTrait> AppTxn<T> {
       .inner
       .get(&("user_id", user_id.as_ref()), &("email"))
       .await
-      .map(|o| o.map(|v| String::from_utf8(v)).transpose())??;
+      .map(|o| o.map(String::from_utf8).transpose())??;
 
     Ok(UpdateIdxEmailState {
       user_id: user_id.to_owned(),

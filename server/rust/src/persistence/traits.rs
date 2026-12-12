@@ -77,7 +77,7 @@ mod tests {
     let db = setup_db::<Db>(&data).await?;
 
     let txn = Arc::new(db.create_txn().await?);
-    let txn2 = txn.clone();
+    let txn2 = Arc::clone(&txn);
 
     let h1 = tokio::spawn(async move { txn.get(b"a", false).await });
     let h2 = tokio::spawn(async move { txn2.get(b"b", false).await });
@@ -491,8 +491,8 @@ mod tests {
   ) -> eyre::Result<()> {
     let db = Arc::new(setup_db::<Db>(&vec![(b"key".to_vec(), b"value0".to_vec())]).await?);
 
-    let db1 = db.clone();
-    let db2 = db.clone();
+    let db1 = Arc::clone(&db);
+    let db2 = Arc::clone(&db);
 
     if Db::OPTIMISTIC_TXN {
       let txn1 = db1.create_txn().await?;
@@ -582,7 +582,7 @@ mod tests {
     // Arc<Db> requires Db: Send + Sync + 'static for spawn
     let db = Arc::new(setup_db::<Db>(&vec![(b"key".to_vec(), b"value0".to_vec())]).await?);
 
-    let db1 = db.clone();
+    let db1 = Arc::clone(&db);
     let h1 = tokio::spawn(async move {
       let txn = db1.create_txn().await?;
       let val = txn.get(b"key", false).await?; // Read
@@ -597,7 +597,7 @@ mod tests {
       txn.commit().await
     });
 
-    let db2 = db.clone();
+    let db2 = Arc::clone(&db);
     let h2 = tokio::spawn(async move {
       // Simulate some work or delay
       tokio::time::sleep(tokio::time::Duration::from_millis(1)).await;
@@ -688,14 +688,14 @@ mod tests {
   ) -> eyre::Result<()> {
     let db = Arc::new(setup_db::<Db>(&vec![]).await?);
 
-    let db1 = db.clone();
+    let db1 = Arc::clone(&db);
     let h1 = tokio::spawn(async move {
       let txn = db1.create_txn().await?;
       txn.set(b"key1", b"value1");
       txn.commit().await
     });
 
-    let db2 = db.clone();
+    let db2 = Arc::clone(&db);
     let h2 = tokio::spawn(async move {
       let txn = db2.create_txn().await?;
       txn.set(b"key2", b"value2");
@@ -799,7 +799,7 @@ mod tests {
       );
     } else {
       // For PessMemDb: Use spawn to avoid deadlock
-      let db1 = db.clone();
+      let db1 = Arc::clone(&db);
       let h1 = tokio::spawn(async move {
         let txn = db1.create_txn().await?;
         txn.set(b"key", b"value1");
@@ -815,7 +815,7 @@ mod tests {
       tokio::time::sleep(tokio::time::Duration::from_millis(5)).await;
 
       // Second transaction should be blocked until first completes
-      let db2 = db.clone();
+      let db2 = Arc::clone(&db);
       let h2 = tokio::spawn(async move {
         let start = std::time::Instant::now();
         let txn = db2.create_txn().await?; // This should block until h1 releases lock
@@ -902,7 +902,7 @@ mod tests {
     } else {
       // For PessMemDb: We need to test that cancellation releases locks
       // First task acquires lock, sets value, then cancels
-      let db1 = db.clone();
+      let db1 = Arc::clone(&db);
       let h1 = tokio::spawn(async move {
         let txn = db1.create_txn().await?;
         txn.set(b"key", b"modified1");
@@ -921,7 +921,7 @@ mod tests {
       tokio::time::sleep(tokio::time::Duration::from_millis(5)).await;
 
       // Second task waits for lock, then commits
-      let db2 = db.clone();
+      let db2 = Arc::clone(&db);
       let h2 = tokio::spawn(async move {
         let start = std::time::Instant::now();
 

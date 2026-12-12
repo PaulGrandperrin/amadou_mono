@@ -121,7 +121,7 @@ async fn set_credentials<AC: ApiClientTrait>(
     .map_err(|e| eyre!(e))
     .with_msg("TODO #1")?;
 
-  let export_key = &export_key[0..32].try_into()?;
+  let export_key = &export_key[0..32].into();
   let opq_msg = opq_msg.serialize().to_vec().into();
 
   let client_masterkey = masterkey.seal(export_key, None)?;
@@ -386,14 +386,12 @@ impl<AC: ApiClientTrait> AuthedClient<AC> {
   }
 
   pub async fn get_matching_page(&self, page: MatchingPage) -> ApiResult<MatchingPageResult> {
-    Ok(
-      self
-        .api_client
-        .call(GetUserMatchingPage {
-          session_token: self.session_token.clone(),
-          page,
-        })
-        .await?,
-    )
+    self
+      .api_client
+      .call(GetUserMatchingPage {
+        session_token: self.session_token.clone(),
+        page,
+      })
+      .await
   }
 }

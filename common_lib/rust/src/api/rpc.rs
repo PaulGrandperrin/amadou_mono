@@ -20,6 +20,8 @@ pub trait RpcTrait: Debug + BorshDeserialize {
 }
 
 // -- Request types ---
+// TODO: add golden Borsh byte-vector tests locking Request, RpcEnum (variant order/discriminants),
+// and Response serialization once the wire protocol stabilizes so accidental layout changes fail tests.
 nest! {
   #[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]*
   pub struct Request {

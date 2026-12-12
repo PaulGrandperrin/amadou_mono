@@ -76,6 +76,7 @@ class UpdateCredentialsPage extends HookConsumerWidget {
                         log.severe("Credentials update failed: $e");
                       }
                     }
+                    if (!context.mounted) return;
                     GoRouter.of(context).go("/settings");
                   },
                   child: const Text("Update Credentials"),

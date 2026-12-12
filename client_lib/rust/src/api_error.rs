@@ -45,6 +45,12 @@ impl ApiError {
   }
 }
 
+impl Default for ApiError {
+  fn default() -> Self {
+    Self::new()
+  }
+}
+
 impl Display for ApiError {
   fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
     if let Some(ref e) = self.eyre_error {

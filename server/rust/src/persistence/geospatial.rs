@@ -17,13 +17,13 @@ impl CellIndexIntoPrefixNotation for CellIndex {
   fn into_prefix_notation(self) -> Vec<u8> {
     let cell: u64 = self.into();
     let resolution: u8 = self.resolution().into();
-    let base_cell = (cell >> 3 * 15) & Self::BASE_CELL_MASK;
+    let base_cell = (cell >> (3 * 15)) & Self::BASE_CELL_MASK;
 
     let mut digits = Vec::with_capacity(resolution as usize + 1);
     digits.push(base_cell as u8);
 
     for i in 1..=resolution {
-      let digit = ((cell >> 3 * (15 - i)) & Self::DIGIT_MASK) as u8;
+      let digit = ((cell >> (3 * (15 - i))) & Self::DIGIT_MASK) as u8;
       digits.push(digit);
     }
 
@@ -45,7 +45,7 @@ impl HexGridInradius for Resolution {
       self.edge_length_m() * (COS_ONE_SIXTH_OF_PI + (k * 3 / 2) as f64) // not exact, but good enough approximation. exact at k=0, overestimates slightly as k gets bigger; for the opposite behavior, replace COS_ONE_SIXTH_OF_PI by 0.5
     } else {
       // odd
-      self.edge_length_m() * ((k + 1) / 2 * 3 - 1) as f64 // exact
+      self.edge_length_m() * (k.div_ceil(2) * 3 - 1) as f64 // exact
     }
   }
 }
@@ -69,12 +69,11 @@ pub fn cap_to_cells_and_min_distances(
   let center_cell = center.to_cell(resolution);
   let cells = center_cell.grid_disk::<Vec<_>>(k as u32);
 
-  let filtered_cells = cells.into_iter().filter_map(move |cell| {
+  cells.into_iter().filter_map(move |cell| {
     let cell_center = LatLng::from(cell);
     let min_distance = center.distance_m(cell_center) - resolution.edge_length_m();
     (min_distance < search_radius_m).then_some((cell, min_distance))
-  });
-  filtered_cells
+  })
 }
 
 pub fn distance_search_to_geo_prefixes_and_min_distances(

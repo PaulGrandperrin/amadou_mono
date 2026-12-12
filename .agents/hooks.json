@@ -1,0 +1,30 @@
+{
+  "block-generated-edits": {
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|write_file|replace_file_content|multi_replace_file_content|write_to_file|edit|write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/block_generated_edits.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "block-destructive-git": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|bash|Bash|execute_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/block_destructive_git.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

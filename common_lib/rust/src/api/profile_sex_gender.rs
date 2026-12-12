@@ -65,7 +65,9 @@ impl FromStr for ProfileSexGender {
         birth_sex: ProfileBirthSex::OtherOrUnspecified,
         gender: ProfileGender::OtherOrUnspecified,
       },
-      _ => bail!("invalid ProfileSexGender format"),
+      _ => {
+        bail!("invalid ProfileSexGender format");
+      }
     })
   }
 }

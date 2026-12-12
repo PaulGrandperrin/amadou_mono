@@ -33,7 +33,7 @@ impl PessMemTxn {
   pub async fn from(db: &PessMemDb) -> Self {
     Self {
       write_cache: Default::default(),
-      db_guard: db.inner.clone().lock_owned().await,
+      db_guard: std::sync::Arc::clone(&db.inner).lock_owned().await,
     }
   }
 
@@ -74,8 +74,7 @@ impl PessMemTxn {
     guard: &impl Deref<Target = BTreeMap<Vec<u8>, WriteCacheValue>>,
     key: &[u8],
   ) -> Option<i64> {
-    self.get(guard, key).map(|v| {
-      let mut v = v.clone();
+    self.get(guard, key).map(|mut v| {
       v.resize((i64::BITS / 8) as usize, 0u8);
       i64::from_le_bytes(v.as_slice().try_into().unwrap())
     })

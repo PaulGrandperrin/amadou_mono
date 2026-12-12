@@ -1,3 +1,5 @@
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
 use amadou_client_lib::api_client::http::ApiClientHttp;
 use amadou_client_lib::core::client::AuthedClientStatePacked;
 use amadou_client_lib::core::client::{AuthedClient, Client};
@@ -127,6 +129,10 @@ impl FfiAuthedClient {
 }
 
 impl FfiClient {
+  #[expect(
+    clippy::unwrap_used,
+    reason = "TODO: return Result<FfiClient, RpcError> instead of panicking across FFI"
+  )]
   pub async fn new(
     host: String,
     port: u16,

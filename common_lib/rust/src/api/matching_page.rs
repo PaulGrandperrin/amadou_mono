@@ -18,7 +18,9 @@ impl FromStr for MatchingPage {
     match s.chars().next() {
       Some('c' | 'C') => Ok(Self::Current),
       Some('n' | 'N') => Ok(Self::Next),
-      _ => bail!("Invalid MatchingPage value: {}", s),
+      _ => {
+        bail!("Invalid MatchingPage value: {}", s);
+      }
     }
   }
 }

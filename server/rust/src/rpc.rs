@@ -120,7 +120,7 @@ impl RpcImpl for NewCredentials {
 
     let secret_server_state = ServerRegistrationState {
       user_id,
-      email: email.clone(),
+      email,
       create_user,
     }
     .pack()?

@@ -269,7 +269,7 @@ impl<T: TxnTrait> AppTxn<T> {
         .collect::<Vec<_>>();
 
     if cells_and_min_distances.is_empty() {
-      bail!("unexpected empty range list")
+      bail!("unexpected empty range list");
     }
 
     Ok((cells_and_min_distances, resolution))
@@ -326,7 +326,7 @@ impl<T: TxnTrait> AppTxn<T> {
 
     // based on the pagination state, determine the starting cell, distance and user id
     let (cell_index, cell, min_distance, start_user_id) = match self
-      .get_user_matching_pagination_state(&user_id, page)
+      .get_user_matching_pagination_state(user_id, page)
       .await?
     {
       None => {
@@ -388,7 +388,7 @@ impl<T: TxnTrait> AppTxn<T> {
         // we can update both the current and next pagination states because
         // there's not point in redoing this request
         self.set_user_matching_pagination_state(
-          &user_id,
+          user_id,
           Some(UserMatchingPaginationState {
             cell_index: cell_index + 1,
             opt_last_entry: None,
@@ -396,7 +396,7 @@ impl<T: TxnTrait> AppTxn<T> {
           MatchingPage::Current,
         );
         self.set_user_matching_pagination_state(
-          &user_id,
+          user_id,
           Some(UserMatchingPaginationState {
             cell_index: cell_index + 1,
             opt_last_entry: None,
@@ -406,7 +406,7 @@ impl<T: TxnTrait> AppTxn<T> {
         return Ok(MatchingPageResult::Ok { user_ids: vec![] });
       } else {
         // there's no more cells / pages
-        self.set_user_matching_pagination_state(&user_id, None, MatchingPage::Next);
+        self.set_user_matching_pagination_state(user_id, None, MatchingPage::Next);
         return Ok(MatchingPageResult::EndOfPages);
       }
     }
@@ -425,7 +425,7 @@ impl<T: TxnTrait> AppTxn<T> {
 
     // save the last entry details in the pagination state
     self.set_user_matching_pagination_state(
-      &user_id,
+      user_id,
       Some(UserMatchingPaginationState {
         cell_index,
         opt_last_entry: Some((last_min_distance, last_user_id)),
@@ -740,7 +740,7 @@ mod tests {
       txn.get_idx_matching_cells(&mock_profile(Some(paris)), &mock_query(10_000.0))?;
 
     for (cell, min_distance) in cells {
-      let raw_matches = txn
+      let _raw_matches = txn
         .get_idx_matching_raw_matches(cell, resolution, min_distance, &vec![].into())
         .await?;
     }

@@ -91,7 +91,7 @@ impl<T: TxnTrait> AppTxn<T> {
         self
           .inner
           .get_partition_key_starts_with(
-            &("user_id", HEXUPPER.decode(user_id[2..].as_bytes())?),
+            &("user_id", HEXUPPER.decode(&user_id.as_bytes()[2..])?),
             limit,
             true,
           )
@@ -101,7 +101,7 @@ impl<T: TxnTrait> AppTxn<T> {
         self
           .inner
           .get_clustering_key_starts_with(
-            &("user_id", HEXUPPER.decode(user_id[2..].as_bytes())?),
+            &("user_id", HEXUPPER.decode(&user_id.as_bytes()[2..])?),
             &(field),
             limit,
             true,

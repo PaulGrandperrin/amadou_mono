@@ -56,6 +56,8 @@ impl<T> Drop for HighLevelTxn<T> {
 
 impl<T: TxnTrait> HighLevelTxn<T> {
   // private helper methods
+  // TODO: add golden byte-vector tests locking SUBSPACE prefix, ring-v0 compute_token, and
+  // compute_raw_key output so storage key layout changes cannot slip through silently.
 
   fn compute_token(partition_key: &[u8]) -> Vec<u8> {
     let hash = CUR_HASHER.hash(partition_key) & CUR_BITMASK;
@@ -94,7 +96,7 @@ impl<T: TxnTrait> HighLevelTxn<T> {
       v.remove(0); // removes version
       Ok(Element::Tuple(v).pack_to_vec())
     } else {
-      bail!("invalid key tuple")
+      bail!("invalid key tuple");
     }
   }
 
@@ -146,7 +148,7 @@ impl<T: TxnTrait> HighLevelTxn<T> {
 
   fn element_to_pretty_string(e: Element) -> String {
     match e {
-      Element::String(s) => format!("\"{}\"", s.to_string()),
+      Element::String(s) => format!("\"{}\"", s),
       Element::Bytes(b) => format!("0x{}", HEXUPPER.encode(&b)),
       Element::Int(i) => i.to_string(),
       Element::Double(d) => d.to_string(),
@@ -157,7 +159,10 @@ impl<T: TxnTrait> HighLevelTxn<T> {
         .map(Self::element_to_pretty_string)
         .collect::<Vec<_>>()
         .join(" | "), // ·
-      e @ _ => format!("{:?}", e),
+      other @ (Element::BigInt(_)
+      | Element::Float(_)
+      | Element::Uuid(_)
+      | Element::Versionstamp(_)) => format!("{:?}", other),
     }
   }
 
@@ -172,12 +177,11 @@ impl<T: TxnTrait> HighLevelTxn<T> {
       .ref_inner()
       .get_range(start, end, limit, snapshot)
       .await
-      .map(|v| {
+      .and_then(|v| {
         v.into_iter()
           .map(|(k, v)| eyre::Ok((self.strip_raw_key(k)?, v)))
           .collect::<eyre::Result<Vec<(Vec<u8>, Vec<u8>)>>>()
       })
-      .flatten()
       .inspect(|v| {
         v.iter().for_each(|(k, v)| {
           trace!(key = ?self.key_to_pretty_string(k), value = ?v,"Retrieved in range");
@@ -232,7 +236,7 @@ impl<T: TxnTrait> HighLevelTxn<T> {
   }
 
   /// returns true if the key didn't exist yet and was created with the given value
-  /// a shame we can't do this in a single operation: https://github.com/apple/foundationdb/wiki/Proposal:-compare_and_set-mutation
+  /// a shame we can't do this in a single operation: <https://github.com/apple/foundationdb/wiki/Proposal:-compare_and_set-mutation>
   pub async fn create(
     &self,
     partition_key: &(impl TuplePack + Debug),
@@ -338,8 +342,7 @@ impl<T: TxnTrait> HighLevelTxn<T> {
     self
       .get_with_conv(partition_key, clustering_key, |e| f(e).map_err(E::into))
       .await
-      .map(Option::transpose)
-      .flatten()
+      .and_then(Option::transpose)
   }
 
   #[instrument(skip(self, f))]
@@ -355,7 +358,7 @@ impl<T: TxnTrait> HighLevelTxn<T> {
       .map(|v| {
         v.try_into()
           .map_err(|_| eyre::eyre!("TryInto conversion failed"))
-          .map(|v| f(v))
+          .map(f)
       })
       .transpose()
   }
@@ -396,7 +399,7 @@ impl<T: TxnTrait> HighLevelTxn<T> {
   ) -> eyre::Result<Vec<(Vec<u8>, Vec<u8>)>> {
     let starts = self.compute_all_raw_keys(partition_start);
     let ends = self.compute_all_raw_keys(partition_end);
-    let iter = starts.into_iter().zip(ends.into_iter());
+    let iter = starts.into_iter().zip(ends);
 
     let mut results = Vec::new();
     for (start, end) in iter {
@@ -450,7 +453,9 @@ mod tests {
     Ok((db, txn))
   }
 
-  fn unpack_keys(v: Vec<(Vec<u8>, Vec<u8>)>) -> eyre::Result<Vec<((String, String), Vec<u8>)>> {
+  type UnpackedKv = ((String, String), Vec<u8>);
+
+  fn unpack_keys(v: Vec<(Vec<u8>, Vec<u8>)>) -> eyre::Result<Vec<UnpackedKv>> {
     v.into_iter()
       .map(|(k, v)| Ok((tuple::unpack(&k)?, v)))
       .collect()

@@ -29,15 +29,15 @@ pub const KEY_SIZE: usize = <<Aes128 as KeySizeUser>::KeySize as ToInt<usize>>::
 pub fn permute(input: u128, key_bytes: &[u8; KEY_SIZE]) -> u128 {
   // Initialize AES-128 cipher instance with the provided key
   let key = GenericArray::from_slice(key_bytes);
-  let cipher = Aes128::new(&key);
+  let cipher = Aes128::new(key);
 
   // Convert the u128 input into a 16-byte array (Little-Endian)
   let mut block_bytes = input.to_le_bytes();
   // Create a mutable GenericArray block reference (16 bytes for AES-128)
-  let mut block = GenericArray::from_mut_slice(&mut block_bytes);
+  let block = GenericArray::from_mut_slice(&mut block_bytes);
 
   // Encrypt the block in place (this is the forward permutation)
-  cipher.encrypt_block(&mut block);
+  cipher.encrypt_block(block);
 
   // Convert the resulting byte array back to u128 (Little-Endian)
   u128::from_le_bytes((*block).into())
@@ -64,15 +64,15 @@ pub fn permute(input: u128, key_bytes: &[u8; KEY_SIZE]) -> u128 {
 pub fn inverse_permute(output: u128, key_bytes: &[u8; KEY_SIZE]) -> u128 {
   // Initialize AES-128 cipher instance with the provided key
   let key = GenericArray::from_slice(key_bytes);
-  let cipher = Aes128::new(&key);
+  let cipher = Aes128::new(key);
 
   // Convert the u128 output into a 16-byte array (Little-Endian)
   let mut block_bytes = output.to_le_bytes();
   // Create a mutable GenericArray block reference (16 bytes for AES-128)
-  let mut block = GenericArray::from_mut_slice(&mut block_bytes);
+  let block = GenericArray::from_mut_slice(&mut block_bytes);
 
   // Decrypt the block in place (this is the inverse permutation)
-  cipher.decrypt_block(&mut block);
+  cipher.decrypt_block(block);
 
   // Convert the resulting byte array back to u128 (Little-Endian)
   u128::from_le_bytes((*block).into())

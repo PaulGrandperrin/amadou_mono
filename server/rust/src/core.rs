@@ -106,7 +106,7 @@ impl<Db: DbTrait> Core<Db> {
     let req: Request = borsh::from_slice(body)?;
 
     // fill the request field in the span
-    tracing::Span::current().record("request", &format!("{:?}", req));
+    tracing::Span::current().record("request", format!("{:?}", req));
 
     // dispatch and serialize response
     let r = match req.rpc {
@@ -130,7 +130,7 @@ impl<Db: DbTrait> Core<Db> {
 
   /// Calls a method, serialize the result, and logs potential rpc unexpected errors
   async fn call_meth_and_serialize<T: RpcImpl>(&self, meth: T) -> eyre::Result<Vec<u8>> {
-    let server_result = meth.call(&self).await;
+    let server_result = meth.call(self).await;
 
     let rpc_result = server_result
       // .map(|r| {

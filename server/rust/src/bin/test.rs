@@ -1,7 +1,13 @@
 #[tokio::main]
 async fn main() {
-  // Safe because drop is called before the program exits
-  let network = unsafe { foundationdb::boot() };
+  #[expect(
+    unsafe_code,
+    reason = "FoundationDB C library initialization requires unsafe boot()"
+  )]
+  let network = {
+    // SAFETY: called once in `main` and dropped before the program exits.
+    unsafe { foundationdb::boot() }
+  };
 
   // Have fun with the FDB API
   hello_world().await.expect("could not run the hello world");

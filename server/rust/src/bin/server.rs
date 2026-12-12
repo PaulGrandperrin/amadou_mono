@@ -1,15 +1,4 @@
 // #![forbid(unsafe_code)]
-#![allow(
-dead_code,
-// unused_imports,
-// unused_variables,
-// unused_mut,
-// unreachable_code,
-// unused_parens,
-// unused_must_use,
-// unused_assignments,
-// unused_doc_comments
-)]
 #![deny(unused_must_use)]
 
 use std::sync::Arc;

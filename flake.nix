@@ -218,6 +218,41 @@
 
         # avdmanager create avd --device pixel_8_pro --name flutter_emulator --package 'system-images;android-35;google_apis_playstore_ps16k;x86_64'
 
+        scripts = {
+          check-rust.exec = ''
+            set -euo pipefail
+            cd "$DEVENV_ROOT"
+            cargo fmt --all --check
+            cargo clippy --workspace --all-targets -- -D warnings
+            cargo check -p amadou_common_lib -p amadou_client_lib --no-default-features --target wasm32-unknown-unknown
+            RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
+            # TODO: add cargo-deny to the dev shell and a root deny.toml, then enable:
+            # cargo deny check bans licenses sources
+            cargo test --workspace
+          '';
+          check-flutter.exec = ''
+            set -euo pipefail
+            cd "$DEVENV_ROOT/client"
+            # TODO: format existing Dart sources in a dedicated commit, then enable:
+            # dart format --output=none --set-exit-if-changed lib test integration_test
+            # TODO: pass --fatal-infos once Flutter 3.47+ material/cupertino deprecation and existing info lints are resolved:
+            # dart analyze --fatal-infos --fatal-warnings
+            dart analyze --fatal-warnings
+            flutter test
+          '';
+          check-all.exec = ''
+            set -euo pipefail
+            check-rust
+            check-flutter
+          '';
+          codegen.exec = ''
+            set -euo pipefail
+            cd "$DEVENV_ROOT/client"
+            flutter_rust_bridge_codegen generate
+            dart run build_runner build --delete-conflicting-outputs
+          '';
+        };
+
         enterShell = ''
           export ANDROID_USER_HOME=$HOME/.android # /!\ some tools are extra retarded and use "$HOME/.config/.android" -_-
           export ANDROID_EMULATOR_HOME=$ANDROID_USER_HOME

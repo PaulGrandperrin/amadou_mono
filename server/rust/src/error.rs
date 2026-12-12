@@ -38,6 +38,12 @@ impl ServerError {
   }
 }
 
+impl Default for ServerError {
+  fn default() -> Self {
+    Self::new()
+  }
+}
+
 pub trait ResultExt<T> {
   fn with_msg(self, message: impl Into<String>) -> ServerResult<T>;
   fn with_action(self, action: ErrorAction) -> ServerResult<T>;

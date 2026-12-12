@@ -19,7 +19,15 @@ impl DbTrait for FdbDb {
     if FDB_INITIALIZED.swap(true, std::sync::atomic::Ordering::SeqCst) {
       Err(eyre::eyre!("FoundationDB can only be initialized once"))
     } else {
-      let fdb_guard = unsafe { foundationdb::boot() }; // safe because can only be called once and guard is dropped before the program exits
+      #[expect(
+        unsafe_code,
+        reason = "FoundationDB C library initialization requires unsafe boot()"
+      )]
+      let fdb_guard = {
+        // SAFETY: `FDB_INITIALIZED` guarantees `boot()` runs at most once per process,
+        // and `_guard` is kept on `FdbDb` so the network thread stops before process exit.
+        unsafe { foundationdb::boot() }
+      };
       let db = foundationdb::Database::default()?;
 
       Ok(Self {

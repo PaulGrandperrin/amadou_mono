@@ -5,11 +5,10 @@ use std::{
 
 use color_eyre::eyre::{self, eyre};
 use im::OrdMap;
-use tokio::sync::RwLock;
 
 use crate::persistence::traits::TxnTrait;
 
-use super::db::OptiMemDb;
+use super::db::{OptiMemDb, OptiMemStore};
 
 pub struct OptiMemTxn {
   // NOTE: we currently use the blocking (sync) RwLock instead of
@@ -17,7 +16,7 @@ pub struct OptiMemTxn {
   // `set()` similarly to foundationdb method. The sync blocking on
   // the lock shouldn't be an issue.
   cloned_db: std::sync::RwLock<OrdMap<Vec<u8>, Vec<u8>>>,
-  main_db_ref: Arc<RwLock<(OrdMap<Vec<u8>, Vec<u8>>, u64)>>,
+  main_db_ref: OptiMemStore,
   version: u64,
 }
 
@@ -26,7 +25,7 @@ impl OptiMemTxn {
     let (cloned_db, version) = db.inner.read().await.clone();
     Self {
       cloned_db: std::sync::RwLock::new(cloned_db),
-      main_db_ref: db.inner.clone(),
+      main_db_ref: Arc::clone(&db.inner),
       version,
     }
   }
@@ -44,8 +43,7 @@ impl OptiMemTxn {
   }
 
   fn get_i64(guard: &impl Deref<Target = OrdMap<Vec<u8>, Vec<u8>>>, key: &[u8]) -> Option<i64> {
-    Self::get(guard, key).map(|v| {
-      let mut v = v.clone();
+    Self::get(guard, key).map(|mut v| {
       v.resize((i64::BITS / 8) as usize, 0u8);
       i64::from_le_bytes(v.as_slice().try_into().unwrap())
     })

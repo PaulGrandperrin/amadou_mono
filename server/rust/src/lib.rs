@@ -1,16 +1,15 @@
 // #![forbid(unsafe_code)]
-#![allow(
-dead_code,
-// unused_imports,
-// unused_variables,
-// unused_mut,
-// unreachable_code,
-// unused_parens,
-// unused_must_use,
-// unused_assignments,
-// unused_doc_comments
-)]
+#![expect(dead_code, reason = "WIP server APIs not yet wired end-to-end")]
 #![deny(unused_must_use)]
+#![cfg_attr(
+  not(test),
+  deny(
+    clippy::print_stdout,
+    clippy::print_stderr,
+    clippy::dbg_macro,
+    clippy::panic_in_result_fn
+  )
+)]
 
 use color_eyre::eyre;
 use tracing_error::ErrorLayer;

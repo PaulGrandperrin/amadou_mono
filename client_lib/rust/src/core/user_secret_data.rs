@@ -7,18 +7,10 @@ use borsh::{BorshDeserialize, BorshSerialize};
 
 use super::ClientMasterkey;
 
-#[derive(Debug, Clone, BorshSerialize, BorshDeserialize)]
+#[derive(Debug, Clone, Default, BorshSerialize, BorshDeserialize)]
 pub struct UserSecretData {
   // TODO wrap in enum for versioning
   pub kv: BTreeMap<String, String>,
-}
-
-impl Default for UserSecretData {
-  fn default() -> Self {
-    Self {
-      kv: BTreeMap::new(),
-    }
-  }
 }
 
 pub enum UserSecretDataPacked {}
