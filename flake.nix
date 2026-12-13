@@ -51,7 +51,7 @@
             services.amadouServer = {
               enable = mkEnableOption "amadou server";
               port = mkOption {
-                type = types.int;
+                type = types.port;
                 default = 8080;
                 description = "port to listen on";
               };
@@ -73,7 +73,6 @@
               after = [ "network.target" ];
 
               serviceConfig = {
-                # TODO: crates/server/src/bin/server.rs currently hardcodes port 8080 and does not accept --port yet
                 ExecStart = "${inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.amadou_server}/bin/server --port ${toString cfg.port}";
                 Restart = "always";
                 RestartSec = "5";
@@ -103,7 +102,17 @@
           crate = craneLib.crateNameFromCargoToml { cargoToml = ./crates/server/Cargo.toml; };
         in craneLib.buildPackage {
           inherit (crate) pname version;
-          src = craneLib.cleanCargoSource ./.;
+          src = pkgsWithRust.lib.fileset.toSource {
+            root = ./.;
+            fileset = pkgsWithRust.lib.fileset.unions [
+              ./Cargo.toml
+              ./Cargo.lock
+              (craneLib.fileset.commonCargoSources ./crates/common)
+              (craneLib.fileset.commonCargoSources ./crates/server)
+              (craneLib.fileset.commonCargoSources ./crates/client_lib)
+              (craneLib.fileset.commonCargoSources ./client/rust)
+            ];
+          };
           cargoExtraArgs = "-p amadou_server";
           nativeBuildInputs = [ pkgsWithRust.clang ]; # for foundationdb-sys crate
           buildInputs = [ fdb ];
@@ -240,16 +249,6 @@
               hash = "sha256-vUmf9kTG3Gm4SH0gRf0NUK7Rr0Xq0BHNW2//5y4jMXY=";
             };
 
-            #postPatch = ''
-            #  cp ${./cavif.lock} Cargo.lock
-            #'';
-            #cargoLock = {
-            #  lockFile = ./cavif.lock;
-            #};
-
-            #cargoLock = {
-            #  lockFileContents = builtins.readFile ./cavif.lock;
-            #};
             cargoHash = "sha256-ZMrpisAxcdXCQRzKdLQrnIYRTBCxC+R22+cGZSFFiYg=";
 
             nativeBuildInputs = [

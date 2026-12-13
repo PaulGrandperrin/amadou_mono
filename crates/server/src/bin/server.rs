@@ -25,6 +25,8 @@ enum Backend {
 struct Args {
   #[arg(short, long, default_value = "foundationdb")]
   backend: Backend,
+  #[arg(short, long, default_value_t = 8080)]
+  port: u16,
   #[arg(short, long)]
   drop: bool,
   #[arg(short, long)]
@@ -48,7 +50,7 @@ fn main() -> eyre::Result<()> {
           txn.init().await?;
           txn.commit().await?;
           let core = Arc::new(Core::new(db).await?);
-          http_server::http_server(core, 8080).await
+          http_server::http_server(core, args.port).await
         }
         Backend::Pessmemdb => {
           let db = PessMemDb::new().await?;
@@ -56,7 +58,7 @@ fn main() -> eyre::Result<()> {
           txn.init().await?;
           txn.commit().await?;
           let core = Arc::new(Core::new(db).await?);
-          http_server::http_server(core, 8080).await
+          http_server::http_server(core, args.port).await
         }
         Backend::Foundationdb => {
           let db = FdbDb::new().await?;
@@ -71,7 +73,7 @@ fn main() -> eyre::Result<()> {
             txn.commit().await?;
           }
           let core = Arc::new(Core::new(db).await?);
-          http_server::http_server(core, 8080).await
+          http_server::http_server(core, args.port).await
         }
       }
     })?;

@@ -17,40 +17,9 @@ amadou_common_lib = { workspace = true }
 workspace = true
 #features = [ "embedded_server" ]
 
-[lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
-unsafe_code = "deny"
-unsafe_op_in_unsafe_fn = "deny"
-let_underscore_drop = "deny"
-# TODO: enable once public types implement Debug (use redacted impls for secret types) and pub visibility is tightened (expect on mod frb_generated as needed)
-# missing_debug_implementations = "deny"
-# unreachable_pub = "deny"
-
-[lints.rustdoc]
-broken_intra_doc_links = "deny"
-private_intra_doc_links = "deny"
-invalid_codeblock_attributes = "deny"
-bare_urls = "deny"
-invalid_html_tags = "deny"
-
-[lints.clippy]
-await_holding_lock = "deny"
-let_underscore_future = "deny"
-multiple_unsafe_ops_per_block = "deny"
-undocumented_unsafe_blocks = "deny"
-allow_attributes_without_reason = "deny"
-allow_attributes = "deny"
-wildcard_enum_match_arm = "deny"
-redundant_clone = "deny"
-clone_on_ref_ptr = "deny"
-# TODO: promote from src/ffi/mod.rs to crate-wide once mod frb_generated has matching #[expect] attributes
-# unwrap_used = "deny"
-# expect_used = "deny"
-# TODO: enable pedantic group once existing pedantic warnings are cleared (and expect on mod frb_generated as needed)
-# pedantic = { level = "deny", priority = -1 }
-# missing_errors_doc = "allow"
-# missing_panics_doc = "allow"
-# must_use_candidate = "allow"
+# TODO: when promoting unwrap_used/expect_used/pedantic/missing_debug_implementations/unreachable_pub in [workspace.lints], add matching #[expect] attributes on mod frb_generated as needed
+[lints]
+workspace = true
 
 [target.'cfg(target_os = "android")'.dependencies]
 tracing-android = "0.2"
