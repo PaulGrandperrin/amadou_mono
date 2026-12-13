@@ -5,6 +5,9 @@
 # Rust
 target
 
+# FoundationDB
+fdb.cluster
+
 # Miscellaneous
 *.class
 *.log
@@ -27,32 +30,3 @@ migrate_working_dir/
 # VS Code which you may wish to be included in version control, so this line
 # is commented out by default.
 #.vscode/
-
-# Flutter/Dart/Pub related
-**/doc/api/
-**/ios/Flutter/.last_build_id
-.dart_tool/
-.flutter-plugins
-.flutter-plugins-dependencies
-.pub-cache/
-.pub/
-/build/
-# provider / riverpod
-*.g.dart
-# freezed
-*.freezed.dart
-# rust binding file for dart
-/rust/src/frb_generated.rs
-# dart binding files for rust
-/lib/rust_ffi/
-
-# Symbolication related
-app.*.symbols
-
-# Obfuscation related
-app.*.map.json
-
-# Android Studio will place build artifacts here
-/android/app/debug
-/android/app/profile
-/android/app/release

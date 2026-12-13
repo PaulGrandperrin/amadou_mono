@@ -4,8 +4,8 @@ Priority when goals conflict: (1) long-term maintainability and clarity, (2) ver
 
 ## Non-Obvious Workspace Invariants
 - `amadou_common_lib` and `amadou_client_lib --no-default-features` must stay `wasm32-unknown-unknown` compatible.
-- Root `Cargo.toml` patches `amadou_*` git deps to local workspace crates; run all checks from the root `flake.nix` dev shell.
-- Scoped rules (read when touching matching areas): `server/AGENTS.md` (server & persistence), `client/AGENTS.md` (Flutter & FFI), `REVIEW.md` (architecture, security & review rubric).
+- Workspace crates live under `crates/` (`common`, `client_lib`, `server`) and `client/rust`, wired via `[workspace.dependencies]` in root `Cargo.toml`; run all checks from the root `flake.nix` dev shell.
+- Scoped rules (read when touching matching areas): `crates/server/AGENTS.md` (server & persistence), `client/AGENTS.md` (Flutter & FFI), `REVIEW.md` (architecture, security & review rubric).
 
 ## Understand & Align Before Editing
 - Read target files, callers, and adjacent modules upfront; reuse existing patterns instead of duplicating them.

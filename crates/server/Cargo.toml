@@ -59,7 +59,7 @@ rand_xoshiro = "0.7.0"
 itertools = "0.14.0"
 im = "15"
 
-amadou_common_lib = { git = "ssh://git@github.com/PaulGrandperrin/amadou_common_lib.git" }
+amadou_common_lib = { workspace = true }
 
 # dbcli only
 rustyline = { version = "15", optional = true }
@@ -68,7 +68,7 @@ rustyline = { version = "15", optional = true }
 clap = { version = "4", optional = true, features = ["derive"] }
 siphasher = "1.0.1"
 
-[target.'cfg(tokio_unstable)'.dependencies] # enabled in .cargo/config.toml
+[target.'cfg(tokio_unstable)'.dependencies] # enabled in flake.nix dev shell (RUSTFLAGS)
 console-subscriber = "0.4"
 
 [lints.rust]

@@ -21,7 +21,7 @@ cli = [
 embedded_server = ["amadou_server"]
 
 [dependencies]
-amadou_common_lib = { git = "ssh://git@github.com/PaulGrandperrin/amadou_common_lib.git" }
+amadou_common_lib = { workspace = true }
 reqwest = { version = "0.12", default-features = false, features = [
   "http2",
   "rustls-tls-webpki-roots",
@@ -43,9 +43,9 @@ tokio = { version = "1", optional = true }
 clap = { version = "4", optional = true, features = ["derive"] }
 
 # embedded_server only
-amadou_server = { git = "ssh://git@github.com/PaulGrandperrin/amadou_server.git", optional = true }
+amadou_server = { workspace = true, optional = true }
 
-[target.'cfg(tokio_unstable)'.dependencies] # enabled in .cargo/config.toml
+[target.'cfg(tokio_unstable)'.dependencies] # enabled in flake.nix dev shell (RUSTFLAGS)
 console-subscriber = { version = "0.4", optional = true }
 
 

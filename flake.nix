@@ -32,6 +32,7 @@
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixos-unstable";
     };
+    crane.url = "github:ipetkov/crane"; # eventually, use dream2nix when it's more stable
     paulg.url = "github:PaulGrandperrin/nix-systems";
   };
 
@@ -41,10 +42,74 @@
     ];
     systems = nixos-unstable.lib.systems.flakeExposed;
 
+    flake = {
+      nixosModules = {
+        amadouServer = { config, lib, pkgs, ... }: with lib; let
+          cfg = config.services.amadouServer;
+        in {
+          options = {
+            services.amadouServer = {
+              enable = mkEnableOption "amadou server";
+              port = mkOption {
+                type = types.int;
+                default = 8080;
+                description = "port to listen on";
+              };
+            };
+          };
+          config = mkIf cfg.enable {
+            users.users.amadou-server = {
+              isSystemUser = true;
+              group = "amadou-server";
+              createHome = true;
+              home = "/var/lib/amadou-server";
+            };
+            users.groups.amadou-server = {};
+
+            systemd.services."amadou-server" = {
+              description = "Amadou Server";
+              wantedBy = [ "multi-user.target" ];
+              wants = [ "network.target" ];
+              after = [ "network.target" ];
+
+              serviceConfig = {
+                # TODO: crates/server/src/bin/server.rs currently hardcodes port 8080 and does not accept --port yet
+                ExecStart = "${inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.amadou_server}/bin/server --port ${toString cfg.port}";
+                Restart = "always";
+                RestartSec = "5";
+                User = "amadou-server";
+                Group = "amadou-server";
+                WorkingDirectory = config.users.users.amadou-server.home;
+              };
+            };
+          };
+        };
+      };
+    };
+
     perSystem = {system, pkgs, pkgs-sys, ...}: let
       #fdb = fdbPackages.foundationdb73;
       fdb = inputs.paulg.legacyPackages.${system}.foundationdb-bin.override { version = "7.3.59"; };
     in {
+      packages = {
+        amadou_server = let
+          pkgsWithRust = import nixos-unstable {
+            inherit system;
+            overlays = [ (import inputs.rust-overlay) ];
+          };
+          craneLib = (inputs.crane.mkLib pkgsWithRust).overrideToolchain (
+            p: p.rust-bin.selectLatestNightlyWith (toolchain: toolchain.minimal)
+          );
+          crate = craneLib.crateNameFromCargoToml { cargoToml = ./crates/server/Cargo.toml; };
+        in craneLib.buildPackage {
+          inherit (crate) pname version;
+          src = craneLib.cleanCargoSource ./.;
+          cargoExtraArgs = "-p amadou_server";
+          nativeBuildInputs = [ pkgsWithRust.clang ]; # for foundationdb-sys crate
+          buildInputs = [ fdb ];
+          LIBCLANG_PATH = "${pkgsWithRust.libclang.lib}/lib/"; # for foundationdb-sys crate
+        };
+      };
       # override pkgs to allow unfree and android_sdk
       _module.args.pkgs = import nixos-unstable {
         inherit system;
@@ -64,8 +129,14 @@
 
       devenv.shells.default = let
         androidSdk = ((pkgs.androidenv.override {licenseAccepted = true;}).composeAndroidPackages {
-          platformVersions = [ "32" "33" "34" "35"]; # flutter 3.27 needs 35, drift needs 32, vibration needs 33, integration tests need 34
-          buildToolsVersions = ["33.0.1"]; # aapt2, apksigner.. flutter needs this version
+          platformVersions = [
+            "32" # drift
+            "33" # vibration
+            "34" # integration tests
+            "35" # sqlite flutter libs
+            "36" # flutter
+          ];
+          buildToolsVersions = [ "35.0.0" ]; # aapt2, apksigner.. flutter needs this version
           #platformToolsVersion = "33.0.3";
           abiVersions = [ "x86_64" ]; # for emulator
           includeEmulator = true;
@@ -73,7 +144,14 @@
           systemImageTypes = [ "google_apis_playstore" ]; # only install version with playstore
           useGoogleAPIs = true; # for emulator
           includeNDK = true; # for flutter_rust_bridge
-          ndkVersions = [ "26.1.10909125" ]; # for flutter_rust_bridge
+          includeCmake = true;
+          cmakeVersions = [
+            "3.22.1"
+          ];
+          ndkVersions = [
+            #"27.0.12077973" # required by flutter_rust_bridge, see https://github.com/fzyzcjy/flutter_rust_bridge/issues/2739
+            "28.2.13676358" # android build
+          ];
           extraLicenses = [
             "android-googletv-license"
             "android-sdk-arm-dbt-license"
@@ -103,14 +181,16 @@
       in {
         packages = with pkgs; [
           #androidStudioPackages.stable
-          flutter
           cmake ninja gtk3 #flutter
           #qemu_kvm
           #google-chrome
 
           androidSdk
+          flutter
 
+          fdb glibc_multi.dev
           flutter_rust_bridge_codegen
+          cargo-expand # required by flutter_rust_bridge
           wasm-pack # required by flutter_rust_bridge on web
           #rustup # required by cargokit, used by flutter_rust_brigdge: https://github.com/irondash/cargokit/issues/86
           (writeShellApplication { # http://github.com/irondash/cargokit/issues/100#issuecomment-3239395214
@@ -139,6 +219,10 @@
                 target)
                   if [[ "$2" == "list" && "$3" == "--toolchain" && "$4" == "stable" && "$5" == "--installed" ]]; then
                     echo "x86_64-unknown-linux-gnu"
+                    echo "aarch64-linux-android"
+                    echo "i686-linux-android"
+                    echo "x86_64-linux-android"
+                    #echo "armv7-linux-androideabi"
                     exit 0
                   fi
                   ;;
@@ -147,7 +231,6 @@
               exec ${pkgs.rustup}/bin/rustup "$@"
             '';
           })
-          fdb
           (rustPlatform.buildRustPackage (finalAttrs: rec {
             pname = "cavif";
             version = "1.5.6";
@@ -196,8 +279,16 @@
           rust = {
             enable = true;
             channel = "nightly"; # required by flutter_rust_bridge when building for the web
-            components = [ "rustc" "cargo" "clippy" "rustfmt" "rust-analyzer" "rust-src" ];
-            targets = [ "wasm32-unknown-unknown" "aarch64-linux-android" "i686-linux-android" "x86_64-linux-android" ];
+            mold.enable = true;
+            components = [ "rustc" "cargo" "clippy" "rustfmt" "rust-analyzer" "rust-src" "rustc-codegen-cranelift-preview" ];
+            targets = [
+              "wasm32-unknown-unknown"
+              "aarch64-linux-android"
+              "i686-linux-android"
+              #"armv7-linux-androideabi"
+              "x86_64-linux-android"
+            ];
+            rustflags = "-Z threads=8 --cfg tokio_unstable";
           };
 
         };
@@ -273,7 +364,13 @@
 
           # Also remove some other crazy files persisting SDK paths
           rm -rf $HOME/.dartServer
-          rm -f $DEVENV_ROOT/android/local.properties $DEVENV_ROOT/client/android/local.properties
+          rm -f $DEVENV_ROOT/client/android/local.properties
+
+          # and this one persists the path of the current shell
+          rm -f $DEVENV_ROOT/client/android/gradlew
+
+          # remove build dir which contains path to the nix store that might go stale
+          rm -rf $DEVENV_ROOT/client/build
 
           # Yet another flutter workaround: #https://github.com/flutter/flutter/issues/159199
           mkdir -p $DEVENV_ROOT/client/build/native_assets/linux
@@ -290,10 +387,9 @@
           QT_QPA_PLATFORM = "wayland;xcb"; # emulator related: try using wayland, otherwise fall back to X.
           CHROME_EXECUTABLE = "${pkgs-sys.google-chrome}/bin/google-chrome-stable";
           LD_LIBRARY_PATH =
-            ":${fdb.lib}/lib" # needed when debugging in vscode
+            "${fdb.lib}/lib" # needed when debugging in vscode
             + ":${pkgs.lib.makeLibraryPath [pkgs.vulkan-loader pkgs.libGL]}"; # emulator related: vulkan-loader and libGL shared libs are necessary for hardware decoding
           LIBCLANG_PATH="${pkgs.libclang.lib}/lib/"; # for foundationdb-sys crate
-          CARGO_NET_GIT_FETCH_WITH_CLI = "true";
         };
       };
     };
