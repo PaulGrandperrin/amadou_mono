@@ -199,6 +199,7 @@
 
           fdb glibc_multi.dev
           flutter_rust_bridge_codegen
+          cargo-deny
           cargo-expand # required by flutter_rust_bridge
           wasm-pack # required by flutter_rust_bridge on web
           #rustup # required by cargokit, used by flutter_rust_brigdge: https://github.com/irondash/cargokit/issues/86
@@ -316,8 +317,7 @@
             cargo clippy --workspace --all-targets -- -D warnings
             cargo check -p amadou_common_lib -p amadou_client_lib --no-default-features --target wasm32-unknown-unknown
             RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
-            # TODO: add cargo-deny to the dev shell and a root deny.toml, then enable:
-            # cargo deny check bans licenses sources
+            cargo deny check bans licenses sources
             cargo test --workspace
           '';
           check-flutter.exec = ''
