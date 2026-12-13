@@ -21,8 +21,8 @@ class KV extends _$KV {
     _k = msgpack.serialize(k);
     final db = ref.watch(dbProvider);
     return db.watchKV(_k).map((m) {
-      final v = m != null ? msgpack.deserialize(m) : null; 
-      log.info("streaming $k=$v");
+      final v = m != null ? msgpack.deserialize(m) : null;
+      log.info('streaming $k (present=${v != null})');
       return v;
     });
   }

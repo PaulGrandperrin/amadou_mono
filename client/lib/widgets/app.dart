@@ -45,7 +45,7 @@ class App extends HookConsumerWidget {
           final router = data == null ? buildRouterLoggedOut() : buildRouterLoggedIn();
           return buildApp(router);
         },
-        error: (error, stack) => throw error,
+        error: (error, stack) => Error.throwWithStackTrace(error, stack),
       );
   }
 }

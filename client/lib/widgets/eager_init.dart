@@ -12,18 +12,10 @@ class EagerInit extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final convs = ref.watch(conversationsProvider);
-    final c = ref.watch(counterProvider('a'));
+    // Watch providers solely to keep them eagerly initialized while logged in.
+    ref.watch(conversationsProvider);
+    ref.watch(counterProvider('a'));
 
-    return child; 
-
-    // if (convs.isLoading ||
-    //     c.isLoading) {
-    //   return const Scaffold(
-    //     body: Center(child: CircularProgressIndicator()),
-    //   );
-    // } else {
-    //   return child;
-    // }
+    return child;
   }
 }

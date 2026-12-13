@@ -7,7 +7,6 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../providers/conversation.dart';
-import '../providers/user.dart';
 
 class ConversationPage extends HookConsumerWidget {
   final String userId;
@@ -18,7 +17,6 @@ class ConversationPage extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final conversation = ref.watch(conversationProvider(userId));
-    final user = ref.watch(userProvider(userId));
 
     final textFieldKey = useMemoized(() => GlobalKey());
     var textFieldHeight = useState(48.0);
@@ -112,7 +110,7 @@ class ConversationPage extends HookConsumerWidget {
                       ),
                     ),
                     IconButton(
-                      onPressed: () => showDialog(
+                      onPressed: () => showDialog<void>(
                         context: context,
                         builder: (context) => AlertDialog(
                           title: const Text('Message sent'),

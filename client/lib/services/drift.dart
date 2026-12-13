@@ -256,12 +256,12 @@ class AppDatabase extends _$AppDatabase {
   Future<void> incrementCounter(String id) async {
     log.info('incrementCounter');
     final currentValue = await getCounter(id);
-    into(counters).insertOnConflictUpdate(CountersCompanion(id: Value(id), value: Value(currentValue + 1)));
+    await into(counters).insertOnConflictUpdate(CountersCompanion(id: Value(id), value: Value(currentValue + 1)));
   }
 
   Future<void> setCounter(String id, int value) async {
     log.info('setCounter');
-    into(counters).insertOnConflictUpdate(CountersCompanion(id: Value(id), value: Value(value)));
+    await into(counters).insertOnConflictUpdate(CountersCompanion(id: Value(id), value: Value(value)));
   }
 
   Stream<List<Conversation>> watchConversations() {
@@ -295,7 +295,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> setKV(Uint8List k, Uint8List v) async {
-    log.info('setKV: $v');
-    into(kv).insertOnConflictUpdate(KVCompanion(k: Value(k), v: Value(v)));
+    log.info('setKV (${v.length} bytes)');
+    await into(kv).insertOnConflictUpdate(KVCompanion(k: Value(k), v: Value(v)));
   }
 }

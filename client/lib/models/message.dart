@@ -15,4 +15,6 @@ class Message with _$Message {
   final bool isFromMe;
 
   factory Message.fromJson(Map<String, Object?> json) => _$MessageFromJson(json);
+
+  Map<String, Object?> toJson() => _$MessageToJson(this);
 }

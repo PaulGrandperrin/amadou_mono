@@ -112,7 +112,7 @@ class MyCupertinoPage extends HookWidget {
                   CupertinoButton.filled(
                     child: Text("Alert"),
                     onPressed: () {
-                      showCupertinoDialog(
+                      showCupertinoDialog<void>(
                         context: context,
                         builder: (context) {
                           return CupertinoAlertDialog(
@@ -142,7 +142,7 @@ class MyCupertinoPage extends HookWidget {
                   CupertinoButton.filled(
                     child: const Text("Alert"),
                     onPressed: () {
-                      showCupertinoModalPopup(context: context, builder: (context) =>
+                      showCupertinoModalPopup<void>(context: context, builder: (context) =>
                         CupertinoActionSheet(
                           title: const Text('Action Sheet'),
                           message: const Text('Hello, World!'),
