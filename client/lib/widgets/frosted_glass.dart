@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const double sigmaX = 32;
 const double sigmaY = 32;
@@ -12,8 +12,8 @@ Decoration defaultDecoration(BuildContext context) => BoxDecoration(
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
     colors: [
-      Theme.of(context).colorScheme.primary.withOpacity(opacity),
-      Theme.of(context).colorScheme.secondary.withOpacity(opacity),
+      Theme.of(context).colorScheme.primary.withValues(alpha: opacity),
+      Theme.of(context).colorScheme.secondary.withValues(alpha: opacity),
     ],
   ),
 );
@@ -25,7 +25,7 @@ class RoundedDownClip extends CustomClipper<Path> {
 
   @override
   Path getClip(Size size) {
-    var p = Path() // starts at top left
+    final p = Path() // starts at top left
       ..lineTo(0, size.height) // bottom left
       ..quadraticBezierTo(0, size.height - radius, radius, size.height - radius)
       ..lineTo(size.width - radius, size.height - radius)
@@ -45,7 +45,7 @@ class RoundedUpClip extends CustomClipper<Path> {
 
   @override
   Path getClip(Size size) {
-    var p = Path() // starts at top left
+    final p = Path() // starts at top left
       ..lineTo(0, size.height) // bottom left
       ..lineTo(size.width, size.height) // bottom right
       ..lineTo(size.width, 0) // top right

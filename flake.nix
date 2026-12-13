@@ -325,9 +325,7 @@
             cd "$DEVENV_ROOT/client"
             # TODO: format existing Dart sources in a dedicated commit, then enable:
             # dart format --output=none --set-exit-if-changed lib test integration_test
-            # TODO: pass --fatal-infos once Flutter 3.47+ material/cupertino deprecation and existing info lints are resolved:
-            # dart analyze --fatal-infos --fatal-warnings
-            dart analyze --fatal-warnings
+            dart analyze --fatal-infos --fatal-warnings
             flutter test
           '';
           check-all.exec = ''

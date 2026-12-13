@@ -5,7 +5,7 @@ import 'package:amadou/pages/signup.dart';
 import 'package:amadou/providers/authed_client.dart';
 import 'package:amadou/rust_ffi/ffi.dart';
 import 'package:amadou/widgets/app.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 

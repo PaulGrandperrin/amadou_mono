@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:vector_math/vector_math_64.dart' hide Colors;
 
@@ -88,9 +88,9 @@ class _SearchWidgetState extends State<SearchWidget> with SingleTickerProviderSt
     springAnchorPos = Vector2((MediaQuery.of(context).size.width) / 2, 400); // TODO move up in the hierarchy
 
     final cardMatrix = Matrix4.identity()
-      ..translate(cardPos.x, cardPos.y) // translate
+      ..translateByVector2(cardPos) // translate
       ..rotateZ(cardAngle) // rotate
-      ..translate(-300/2, -500/2) // change where the rotation is centered
+      ..translateByDouble(-300 / 2, -500 / 2, 0, 1) // change where the rotation is centered
       ;
 
     return Stack(

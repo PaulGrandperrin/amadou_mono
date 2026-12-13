@@ -33,9 +33,8 @@ analyzer:
     empty_catches: error
     only_throw_errors: error
     throw_in_finally: error
-    # TODO: promote to error once bare catches (login/signup/update_credentials) use typed `on` clauses and dynamic calls are verified clean
-    # avoid_catches_without_on_clauses: error
-    # avoid_dynamic_calls: error
+    avoid_catches_without_on_clauses: error
+    avoid_dynamic_calls: error
 
 linter:
   rules:

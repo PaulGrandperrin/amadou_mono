@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 
@@ -110,7 +110,7 @@ class AnimatedFilter extends HookWidget {
                 children: [
                   FrostedGlassRounded(
                     borderRadius: BorderRadius.circular(radius),
-                    decoration: BoxDecoration(
+                    decoration: const BoxDecoration(
                       color: Colors.transparent,
                     ),
                   ),
@@ -118,11 +118,11 @@ class AnimatedFilter extends HookWidget {
                     decoration: BoxDecoration(
                       color: Colors.transparent,
                       borderRadius: BorderRadius.circular(radius),
-                      border: Border.all(color: primaryColor.withOpacity(opacity), width: borderWidth),
+                      border: Border.all(color: primaryColor.withValues(alpha: opacity), width: borderWidth),
                     ),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: ColorTween(begin: primaryColor.withOpacity(opacity), end: Colors.white.withOpacity(opacity)).evaluate(animation),
+                        color: ColorTween(begin: primaryColor.withValues(alpha: opacity), end: Colors.white.withValues(alpha: opacity)).evaluate(animation),
                         borderRadius: BorderRadius.circular(radius - borderWidth),
                       ),
                     ),

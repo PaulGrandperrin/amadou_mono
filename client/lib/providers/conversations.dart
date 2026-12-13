@@ -17,7 +17,7 @@ class Conversations extends _$Conversations {
     final db = ref.watch(dbProvider);
 
     await for (final convs in db.watchConversations()) {
-      var modelConvs = <models.Conversation>[];
+      final modelConvs = <models.Conversation>[];
       for (final conv in convs) {
         final user = await ref.watch(userProvider(conv.userId).future);
         modelConvs.add(models.Conversation.fromDrift(conv, user.name));

@@ -1,5 +1,5 @@
 import 'package:amadou/providers/greetings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -14,10 +14,10 @@ class SettingsWidget extends HookConsumerWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
-          CounterWidget(name: "a"),
-          CounterWidget(name: "b"),
-          CounterWidget(name: "c"),
-          CounterWidget(name: "c"),
+          const CounterWidget(name: "a"),
+          const CounterWidget(name: "b"),
+          const CounterWidget(name: "c"),
+          const CounterWidget(name: "c"),
           Consumer(builder: (_, ref, _) {
             final c = ref.watch(greetingsProvider("Paul"));
             return Text(c.when(

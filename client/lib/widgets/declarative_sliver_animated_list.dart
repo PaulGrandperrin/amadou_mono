@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 typedef ItemBuilder<E> = Widget Function(E item, BuildContext context, Animation<double> animation, bool inserting);
 

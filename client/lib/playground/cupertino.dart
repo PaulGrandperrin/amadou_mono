@@ -1,6 +1,5 @@
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 
 class MyCupertinoApp extends StatelessWidget {
@@ -13,11 +12,11 @@ class MyCupertinoApp extends StatelessWidget {
       theme: const CupertinoThemeData(
         brightness: Brightness.light,
         primaryColor: Color.fromARGB(255, 153, 17, 184),
-        scaffoldBackgroundColor: Colors.white,
+        scaffoldBackgroundColor: CupertinoColors.white,
       ),
       home: CupertinoTabScaffold(
         tabBar: CupertinoTabBar(
-          backgroundColor: Colors.transparent,
+          backgroundColor: CupertinoColors.transparent,
           items: const [
             BottomNavigationBarItem(icon: Icon(CupertinoIcons.home), label: 'Home'),
             BottomNavigationBarItem(icon: Icon(CupertinoIcons.search), label: 'Search'),
@@ -110,7 +109,7 @@ class MyCupertinoPage extends HookWidget {
                   ),
                   const SizedBox(height: 20),
                   CupertinoButton.filled(
-                    child: Text("Alert"),
+                    child: const Text("Alert"),
                     onPressed: () {
                       showCupertinoDialog<void>(
                         context: context,

@@ -2,7 +2,7 @@ import 'package:amadou/pages/login.dart';
 import 'package:amadou/pages/signup.dart';
 import 'package:amadou/pages/update_credentials.dart';
 import 'package:amadou/widgets/animated_navigator_container.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import 'pages/conversation.dart';
@@ -84,7 +84,7 @@ GoRouter buildRouterLoggedIn() => GoRouter( // alternatives are auto_route and b
                   GoRoute(
                     path: 'update_credentials',
                     // parentNavigatorKey: _rootNavigatorKey,
-                    pageBuilder: (context, state) => MaterialPage(child: UpdateCredentialsPage()),
+                    pageBuilder: (context, state) => const MaterialPage(child: UpdateCredentialsPage()),
                   ),
                 ],
               ),
