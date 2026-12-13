@@ -28,10 +28,10 @@ class AnimatedFilter extends HookWidget {
   static const double textPadding = 20;
 
   const AnimatedFilter({
-    super.key,
     required this.text,
     required this.scrollController,
     required this.onChanged,
+    super.key,
     this.onActivated,
     this.onDesactivated,
   });

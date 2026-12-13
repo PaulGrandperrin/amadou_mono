@@ -2,10 +2,10 @@ import 'package:flutter/widgets.dart';
 
 class CrossFadeTransition extends AnimatedWidget {
   const CrossFadeTransition({
-    super.key,
     required Animation<double> animation,
     required this.child1,
     required this.child2,
+    super.key,
   }) : super(listenable: animation);
 
   final Widget child1;

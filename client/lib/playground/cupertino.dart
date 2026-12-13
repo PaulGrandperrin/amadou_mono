@@ -64,7 +64,7 @@ class MyCupertinoApp extends StatelessWidget {
 
 class MyCupertinoPage extends HookWidget {
   final int index;
-  const MyCupertinoPage({super.key, required this.index});
+  const MyCupertinoPage({required this.index, super.key});
 
   @override
   Widget build(BuildContext context) {

@@ -8,7 +8,7 @@ import '../providers/counter.dart';
 class EagerInit extends HookConsumerWidget {
   final Widget child;
 
-  const EagerInit({super.key, required this.child});
+  const EagerInit({required this.child, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

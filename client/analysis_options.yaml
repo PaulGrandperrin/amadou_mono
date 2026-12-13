@@ -57,8 +57,7 @@ linter:
     - use_build_context_synchronously
     # Maintainability and modern Dart hygiene
     - always_declare_return_types
-    # TODO: enable once existing constructors order required named parameters first
-    # - always_put_required_named_parameters_first
+    - always_put_required_named_parameters_first
     - avoid_positional_boolean_parameters
     - prefer_final_fields
     - prefer_final_locals

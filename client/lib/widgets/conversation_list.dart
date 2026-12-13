@@ -98,9 +98,9 @@ class ConversationListWidget extends HookConsumerWidget {
 
 class _ConversationTile extends StatelessWidget {
   const _ConversationTile({
-    super.key,
     required this.conversation,
     required this.animation,
+    super.key,
   });
 
   final Conversation conversation;

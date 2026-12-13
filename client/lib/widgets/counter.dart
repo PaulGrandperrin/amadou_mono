@@ -6,7 +6,7 @@ import '../providers/counter.dart';
 class CounterWidget extends HookConsumerWidget {
   final String name;
 
-  const CounterWidget({super.key, required this.name});
+  const CounterWidget({required this.name, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

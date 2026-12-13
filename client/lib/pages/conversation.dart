@@ -12,7 +12,7 @@ class ConversationPage extends HookConsumerWidget {
   final String userId;
   static const double padding = 8;
 
-  const ConversationPage({super.key, required this.userId});
+  const ConversationPage({required this.userId, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

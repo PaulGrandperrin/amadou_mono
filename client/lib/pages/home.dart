@@ -8,7 +8,7 @@ class HomePage extends HookConsumerWidget {
   static const double cornerRadius = 30;
   final StatefulNavigationShell navigationShell;
 
-  const HomePage({super.key, required this.navigationShell});
+  const HomePage({required this.navigationShell, super.key});
 
   static const titles = ['Search', 'Conversations', 'Settings'];
 

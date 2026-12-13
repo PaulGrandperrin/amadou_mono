@@ -15,9 +15,9 @@ class DeclarativeSliverAnimatedList<T> extends StatefulWidget {
   final Duration removeDuration;
 
   const DeclarativeSliverAnimatedList({
+    required this.itemBuilder,
     super.key,
     this.items = const [],
-    required this.itemBuilder,
     this.findChildIndexCallback,
     this.insertDuration = const Duration(milliseconds: 300),
     this.removeDuration = const Duration(milliseconds: 300),

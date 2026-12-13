@@ -7,8 +7,8 @@ class MediaQueryPadding extends StatelessWidget {
   final bool addValues;
 
   const MediaQueryPadding({
-    super.key,
     required this.child,
+    super.key,
     this.top,
     this.bottom,
     this.addValues = false,

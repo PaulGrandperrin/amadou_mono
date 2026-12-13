@@ -6,10 +6,10 @@ class AnimatedNavigatorContainer extends StatelessWidget {
   final Duration duration;
 
   const AnimatedNavigatorContainer({
-    super.key,
     required this.children,
     required this.currentIndex,
     required this.duration,
+    super.key,
   });
 
   @override

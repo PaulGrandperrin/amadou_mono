@@ -21,7 +21,7 @@ Decoration defaultDecoration(BuildContext context) => BoxDecoration(
 class RoundedDownClip extends CustomClipper<Path> {
   final double radius;
 
-  RoundedDownClip({super.reclip, required this.radius});
+  RoundedDownClip({required this.radius, super.reclip});
 
   @override
   Path getClip(Size size) {
@@ -52,7 +52,7 @@ class RoundedDownClip extends CustomClipper<Path> {
 class RoundedUpClip extends CustomClipper<Path> {
   final double radius;
 
-  RoundedUpClip({super.reclip, required this.radius});
+  RoundedUpClip({required this.radius, super.reclip});
 
   @override
   Path getClip(Size size) {
@@ -104,9 +104,9 @@ class FrostedGlassRounded extends StatelessWidget {
   final EdgeInsetsGeometry? margin;
   final Decoration? decoration;
   const FrostedGlassRounded({
+    required this.borderRadius,
     super.key,
     this.child,
-    required this.borderRadius,
     this.margin,
     this.decoration,
   });
@@ -139,9 +139,9 @@ class FrostedGlassRoundedDown extends StatelessWidget {
   final EdgeInsetsGeometry? margin;
   final Decoration? decoration;
   const FrostedGlassRoundedDown({
+    required this.radius,
     super.key,
     this.child,
-    required this.radius,
     this.margin,
     this.decoration,
   });
@@ -174,9 +174,9 @@ class FrostedGlassRoundedUp extends StatelessWidget {
   final EdgeInsetsGeometry? margin;
   final Decoration? decoration;
   const FrostedGlassRoundedUp({
+    required this.radius,
     super.key,
     this.child,
-    required this.radius,
     this.margin,
     this.decoration,
   });
