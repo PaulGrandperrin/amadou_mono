@@ -142,7 +142,7 @@
             "32" # drift
             "33" # vibration
             "34" # integration tests
-            "35" # sqlite flutter libs
+            "35" # android-35 emulator / build tools
             "36" # flutter
           ];
           buildToolsVersions = [ "35.0.0" ]; # aapt2, apksigner.. flutter needs this version
@@ -339,7 +339,7 @@
             set -euo pipefail
             cd "$DEVENV_ROOT/client"
             flutter_rust_bridge_codegen generate
-            dart run build_runner build --delete-conflicting-outputs
+            dart run build_runner build
           '';
         };
 
