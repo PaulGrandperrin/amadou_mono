@@ -27,17 +27,19 @@ class Client extends _$Client {
 
     log.info("building client");
 
-    _client = await (kReleaseMode ? FfiClient.newInstance(
-      host: "api.amadou.grandperrin.fr",
-      port: 443,
-      ssl: true,
-      // cb: cb
-    ) : FfiClient.newInstance(
-      host: "10.42.0.9",
-      port: 8080,
-      ssl: false,
-      // cb: cb
-    ));
+    _client = await (kReleaseMode
+        ? FfiClient.newInstance(
+            host: "api.amadou.grandperrin.fr",
+            port: 443,
+            ssl: true,
+            // cb: cb
+          )
+        : FfiClient.newInstance(
+            host: "10.42.0.9",
+            port: 8080,
+            ssl: false,
+            // cb: cb
+          ));
 
     return _client;
   }

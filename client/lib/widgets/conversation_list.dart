@@ -9,18 +9,20 @@ import '../providers/conversations.dart';
 import 'animated_filter.dart';
 import 'declarative_sliver_animated_list.dart';
 
-
 class ConversationListWidget extends HookConsumerWidget {
   const ConversationListWidget({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scrollController = useScrollController();
-    final animController = useAnimationController(duration: const Duration(milliseconds: 500));
+    final animController = useAnimationController(
+      duration: const Duration(milliseconds: 500),
+    );
     final animatedTopPadding = animController.drive(
-      Tween<double>(begin: 0.0, end: 60.0).chain(
-        CurveTween(curve: Curves.easeInOutCubicEmphasized),
-      ),
+      Tween<double>(
+        begin: 0.0,
+        end: 60.0,
+      ).chain(CurveTween(curve: Curves.easeInOutCubicEmphasized)),
     );
 
     final filterText = useState('');
@@ -36,8 +38,11 @@ class ConversationListWidget extends HookConsumerWidget {
           radius: const Radius.circular(10),
           controller: scrollController,
           mainAxisMargin: 15,
-          child: CustomScrollView( // Mandatory for Slivers
-            physics: const RangeMaintainingScrollPhysics().applyTo(const BouncingScrollPhysics()),
+          child: CustomScrollView(
+            // Mandatory for Slivers
+            physics: const RangeMaintainingScrollPhysics().applyTo(
+              const BouncingScrollPhysics(),
+            ),
             controller: scrollController,
             slivers: <Widget>[
               AnimatedBuilder(
@@ -50,16 +55,18 @@ class ConversationListWidget extends HookConsumerWidget {
                 ),
                 child: SliverSafeArea(
                   sliver: DeclarativeSliverAnimatedList(
-                    findChildIndexCallback: (key) {  // for items to have local state, see related issue: https://github.com/flutter/flutter/issues/153922
+                    findChildIndexCallback: (key) {
+                      // for items to have local state, see related issue: https://github.com/flutter/flutter/issues/153922
                       final k = (key as ValueKey<String>).value;
                       final i = convs.indexWhere((conv) => conv.userId == k);
                       return i == -1 ? null : i;
                     },
-                    itemBuilder: (conv, context, animation, inserting) => _ConversationTile(
-                      key: inserting ? ValueKey(conv.userId) : null,
-                      conversation: conv,
-                      animation: animation,
-                    ),
+                    itemBuilder: (conv, context, animation, inserting) =>
+                        _ConversationTile(
+                          key: inserting ? ValueKey(conv.userId) : null,
+                          conversation: conv,
+                          animation: animation,
+                        ),
                     items: filteredConvs,
                     insertDuration: const Duration(milliseconds: 800),
                     removeDuration: const Duration(milliseconds: 800),
@@ -87,7 +94,6 @@ class ConversationListWidget extends HookConsumerWidget {
       ],
     );
   }
-
 }
 
 class _ConversationTile extends StatelessWidget {
@@ -106,9 +112,10 @@ class _ConversationTile extends StatelessWidget {
       sizeFactor: animation.drive(CurveTween(curve: Curves.easeInOutCubic)),
       child: SlideTransition(
         position: animation.drive(
-          Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero).chain(
-            CurveTween(curve: Curves.easeOutCubic),
-          ),
+          Tween<Offset>(
+            begin: const Offset(1, 0),
+            end: Offset.zero,
+          ).chain(CurveTween(curve: Curves.easeOutCubic)),
         ),
         child: FadeTransition(
           opacity: animation.drive(CurveTween(curve: const Interval(0.5, 1.0))),

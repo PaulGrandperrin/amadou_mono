@@ -6,15 +6,13 @@ part 'message.g.dart';
 @freezed
 @JsonSerializable()
 class Message with _$Message {
-  const Message({
-    required this.text,
-    required this.isFromMe,
-  });
+  const Message({required this.text, required this.isFromMe});
 
   final String text;
   final bool isFromMe;
 
-  factory Message.fromJson(Map<String, Object?> json) => _$MessageFromJson(json);
+  factory Message.fromJson(Map<String, Object?> json) =>
+      _$MessageFromJson(json);
 
   Map<String, Object?> toJson() => _$MessageToJson(this);
 }

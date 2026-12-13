@@ -16,7 +16,9 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async => await RustLib.init());
 
-  testWidgets('Can construct Rust FfiClient and boot logged-out App', (WidgetTester tester) async {
+  testWidgets('Can construct Rust FfiClient and boot logged-out App', (
+    WidgetTester tester,
+  ) async {
     final client = await FfiClient.newInstance(
       host: 'localhost',
       port: 8080,

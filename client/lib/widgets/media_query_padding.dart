@@ -22,7 +22,8 @@ class MediaQueryPadding extends StatelessWidget {
       data: parentMediaQuery.copyWith(
         padding: parentMediaQuery.padding.copyWith(
           top: (addValues ? parentMediaQuery.padding.top : 0) + (top ?? 0),
-          bottom: (addValues ? parentMediaQuery.padding.bottom : 0) + (bottom ?? 0),
+          bottom:
+              (addValues ? parentMediaQuery.padding.bottom : 0) + (bottom ?? 0),
         ),
       ),
       child: child,

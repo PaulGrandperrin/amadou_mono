@@ -3,6 +3,7 @@ import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:amadou/models/conversation.dart' as models;
+
 import 'db.dart';
 
 part 'conversations.g.dart';
@@ -11,7 +12,6 @@ final log = Logger('ConversationsProvider');
 
 @Riverpod(keepAlive: false)
 class Conversations extends _$Conversations {
-
   @override
   Stream<List<models.Conversation>> build() async* {
     final db = ref.watch(dbProvider);

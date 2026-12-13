@@ -1,4 +1,3 @@
-
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -17,14 +16,13 @@ class CounterWidget extends HookConsumerWidget {
       onPressed: () {
         ref.read(counterProvider(name).notifier).increment();
       },
-      child:
-        Text(
-          counter.when(
-            data: (data) => data.toString(),
-            loading: () => 'Loading...',
-            error: (error, _) => 'Error: $error',
-          )
-        )
+      child: Text(
+        counter.when(
+          data: (data) => data.toString(),
+          loading: () => 'Loading...',
+          error: (error, _) => 'Error: $error',
+        ),
+      ),
     );
   }
 }

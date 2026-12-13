@@ -1,4 +1,3 @@
-
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 
@@ -18,9 +17,18 @@ class MyCupertinoApp extends StatelessWidget {
         tabBar: CupertinoTabBar(
           backgroundColor: CupertinoColors.transparent,
           items: const [
-            BottomNavigationBarItem(icon: Icon(CupertinoIcons.home), label: 'Home'),
-            BottomNavigationBarItem(icon: Icon(CupertinoIcons.search), label: 'Search'),
-            BottomNavigationBarItem(icon: Icon(CupertinoIcons.settings), label: 'Settings'),
+            BottomNavigationBarItem(
+              icon: Icon(CupertinoIcons.home),
+              label: 'Home',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(CupertinoIcons.search),
+              label: 'Search',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(CupertinoIcons.settings),
+              label: 'Settings',
+            ),
           ],
         ),
         tabBuilder: (context, index) {
@@ -34,26 +42,25 @@ class MyCupertinoApp extends StatelessWidget {
                 child: Center(
                   child: CupertinoButton(
                     child: const Text('Next Page'),
-                    onPressed: () { 
+                    onPressed: () {
                       Navigator.of(context, rootNavigator: false).push(
                         CupertinoPageRoute<void>(
                           builder: (context) {
                             return MyCupertinoPage(index: index);
-                          }
-                        )
+                          },
+                        ),
                       );
                     },
-                  )
+                  ),
                 ),
               );
-            }
+            },
           );
-        }
-      )
+        },
+      ),
     );
   }
 }
-
 
 class MyCupertinoPage extends HookWidget {
   final int index;
@@ -86,102 +93,101 @@ class MyCupertinoPage extends HookWidget {
             ),
             CupertinoSliverRefreshControl(
               onRefresh: () async {
-                await Future<void>.delayed(
-                  const Duration(milliseconds: 1000),
-                );
+                await Future<void>.delayed(const Duration(milliseconds: 1000));
               },
             ),
             // SliverSafeArea(
-              // sliver: SliverList.list(
-              SliverList.list(
-                children: [
-                  const SizedBox(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      CupertinoButton.filled(
-                        child: const Text('Back'),
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  CupertinoButton.filled(
-                    child: const Text("Alert"),
-                    onPressed: () {
-                      showCupertinoDialog<void>(
-                        context: context,
-                        builder: (context) {
-                          return CupertinoAlertDialog(
-                            title: const Text('Alert'),
-                            content: const Text('Hello, World!'),
-                            actions: [
-                              CupertinoDialogAction(
-                                child: const Text('Cancel'),
-                                onPressed: () {
-                                  Navigator.of(context).pop();
-                                },
-                              ),
-                              CupertinoDialogAction(
-                                isDefaultAction: true,
-                                onPressed: () {
-                                  Navigator.of(context).pop();
-                                },
-                                child: const Text('OK'),
-                              ),
-                            ],
-                          );
-                        }
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 20),
-                  CupertinoButton.filled(
-                    child: const Text("Alert"),
-                    onPressed: () {
-                      showCupertinoModalPopup<void>(context: context, builder: (context) =>
-                        CupertinoActionSheet(
-                          title: const Text('Action Sheet'),
-                          message: const Text('Hello, World!'),
+            // sliver: SliverList.list(
+            SliverList.list(
+              children: [
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    CupertinoButton.filled(
+                      child: const Text('Back'),
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                CupertinoButton.filled(
+                  child: const Text("Alert"),
+                  onPressed: () {
+                    showCupertinoDialog<void>(
+                      context: context,
+                      builder: (context) {
+                        return CupertinoAlertDialog(
+                          title: const Text('Alert'),
+                          content: const Text('Hello, World!'),
                           actions: [
-                            CupertinoActionSheetAction(
-                              isDestructiveAction: true,
-                              child: const Text('Delete'),
+                            CupertinoDialogAction(
+                              child: const Text('Cancel'),
                               onPressed: () {
                                 Navigator.of(context).pop();
                               },
                             ),
-                            CupertinoActionSheetAction(
+                            CupertinoDialogAction(
                               isDefaultAction: true,
-                              child: const Text('OK'),
                               onPressed: () {
                                 Navigator.of(context).pop();
                               },
+                              child: const Text('OK'),
                             ),
                           ],
-                          cancelButton: CupertinoActionSheetAction(
-                            child: const Text('Cancel'),
+                        );
+                      },
+                    );
+                  },
+                ),
+                const SizedBox(height: 20),
+                CupertinoButton.filled(
+                  child: const Text("Alert"),
+                  onPressed: () {
+                    showCupertinoModalPopup<void>(
+                      context: context,
+                      builder: (context) => CupertinoActionSheet(
+                        title: const Text('Action Sheet'),
+                        message: const Text('Hello, World!'),
+                        actions: [
+                          CupertinoActionSheetAction(
+                            isDestructiveAction: true,
+                            child: const Text('Delete'),
                             onPressed: () {
                               Navigator.of(context).pop();
                             },
                           ),
+                          CupertinoActionSheetAction(
+                            isDefaultAction: true,
+                            child: const Text('OK'),
+                            onPressed: () {
+                              Navigator.of(context).pop();
+                            },
+                          ),
+                        ],
+                        cancelButton: CupertinoActionSheetAction(
+                          child: const Text('Cancel'),
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                          },
                         ),
-                      );
-                    },
-                  ), ...List.generate(100, (index) {
-                    return CupertinoListTile(
-                      title: Text('Item $index'),
-                      onTap: () {
-                      },
+                      ),
                     );
-                  }),
-                ],
-              ),
+                  },
+                ),
+                ...List.generate(100, (index) {
+                  return CupertinoListTile(
+                    title: Text('Item $index'),
+                    onTap: () {},
+                  );
+                }),
+              ],
+            ),
           ],
-        )
-      )
+        ),
+      ),
     );
   }
 }

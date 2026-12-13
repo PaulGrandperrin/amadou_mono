@@ -25,12 +25,23 @@ class RoundedDownClip extends CustomClipper<Path> {
 
   @override
   Path getClip(Size size) {
-    final p = Path() // starts at top left
-      ..lineTo(0, size.height) // bottom left
-      ..quadraticBezierTo(0, size.height - radius, radius, size.height - radius)
-      ..lineTo(size.width - radius, size.height - radius)
-      ..quadraticBezierTo(size.width, size.height - radius, size.width, size.height)
-      ..lineTo(size.width, 0); // top right
+    final p =
+        Path() // starts at top left
+          ..lineTo(0, size.height) // bottom left
+          ..quadraticBezierTo(
+            0,
+            size.height - radius,
+            radius,
+            size.height - radius,
+          )
+          ..lineTo(size.width - radius, size.height - radius)
+          ..quadraticBezierTo(
+            size.width,
+            size.height - radius,
+            size.width,
+            size.height,
+          )
+          ..lineTo(size.width, 0); // top right
     return p;
   }
 
@@ -45,13 +56,14 @@ class RoundedUpClip extends CustomClipper<Path> {
 
   @override
   Path getClip(Size size) {
-    final p = Path() // starts at top left
-      ..lineTo(0, size.height) // bottom left
-      ..lineTo(size.width, size.height) // bottom right
-      ..lineTo(size.width, 0) // top right
-      ..quadraticBezierTo(size.width, radius, size.width - radius, radius)
-      ..lineTo(radius, radius)
-      ..quadraticBezierTo(0, radius, 0, 0);
+    final p =
+        Path() // starts at top left
+          ..lineTo(0, size.height) // bottom left
+          ..lineTo(size.width, size.height) // bottom right
+          ..lineTo(size.width, 0) // top right
+          ..quadraticBezierTo(size.width, radius, size.width - radius, radius)
+          ..lineTo(radius, radius)
+          ..quadraticBezierTo(0, radius, 0, 0);
     return p;
   }
 
@@ -63,12 +75,7 @@ class FrostedGlass extends StatelessWidget {
   final Widget? child;
   final EdgeInsetsGeometry? margin;
   final Decoration? decoration;
-  const FrostedGlass({
-    super.key,
-    this.child,
-    this.margin,
-    this.decoration,
-  });
+  const FrostedGlass({super.key, this.child, this.margin, this.decoration});
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +83,11 @@ class FrostedGlass extends StatelessWidget {
       margin: margin,
       child: ClipRect(
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
+          filter: ImageFilter.blur(
+            sigmaX: sigmaX,
+            sigmaY: sigmaY,
+            tileMode: tileMode,
+          ),
           child: Container(
             decoration: decoration ?? defaultDecoration(context),
             child: child,
@@ -97,7 +108,7 @@ class FrostedGlassRounded extends StatelessWidget {
     this.child,
     required this.borderRadius,
     this.margin,
-    this.decoration
+    this.decoration,
   });
 
   @override
@@ -107,7 +118,11 @@ class FrostedGlassRounded extends StatelessWidget {
       child: ClipRRect(
         borderRadius: borderRadius,
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
+          filter: ImageFilter.blur(
+            sigmaX: sigmaX,
+            sigmaY: sigmaY,
+            tileMode: tileMode,
+          ),
           child: Container(
             decoration: decoration ?? defaultDecoration(context),
             child: child,
@@ -128,7 +143,7 @@ class FrostedGlassRoundedDown extends StatelessWidget {
     this.child,
     required this.radius,
     this.margin,
-    this.decoration
+    this.decoration,
   });
 
   @override
@@ -138,7 +153,11 @@ class FrostedGlassRoundedDown extends StatelessWidget {
       child: ClipPath(
         clipper: RoundedDownClip(radius: radius),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
+          filter: ImageFilter.blur(
+            sigmaX: sigmaX,
+            sigmaY: sigmaY,
+            tileMode: tileMode,
+          ),
           child: Container(
             decoration: decoration ?? defaultDecoration(context),
             child: child,
@@ -159,7 +178,7 @@ class FrostedGlassRoundedUp extends StatelessWidget {
     this.child,
     required this.radius,
     this.margin,
-    this.decoration
+    this.decoration,
   });
 
   @override
@@ -169,7 +188,11 @@ class FrostedGlassRoundedUp extends StatelessWidget {
       child: ClipPath(
         clipper: RoundedUpClip(radius: radius),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY, tileMode: tileMode),
+          filter: ImageFilter.blur(
+            sigmaX: sigmaX,
+            sigmaY: sigmaY,
+            tileMode: tileMode,
+          ),
           child: Container(
             decoration: decoration ?? defaultDecoration(context),
             child: child,

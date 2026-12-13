@@ -16,20 +16,20 @@ class AnimatedText extends StatefulWidget {
 
   const AnimatedText(
     this.text, {
-      super.key,
-      this.duration = const Duration(seconds: 1),
-      this.yDisplace = 0.5,
-      this.textStyle,
-      this.fadeInCurve = Curves.easeInOut,
-      this.progressCurve = Curves.easeInOut,
-    }
-  );
+    super.key,
+    this.duration = const Duration(seconds: 1),
+    this.yDisplace = 0.5,
+    this.textStyle,
+    this.fadeInCurve = Curves.easeInOut,
+    this.progressCurve = Curves.easeInOut,
+  });
 
   @override
   State<AnimatedText> createState() => _AnimatedTextState();
 }
 
-class _AnimatedTextState extends State<AnimatedText> with SingleTickerProviderStateMixin {
+class _AnimatedTextState extends State<AnimatedText>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _fadeIn, _fadeOut, _progress;
 
@@ -37,12 +37,9 @@ class _AnimatedTextState extends State<AnimatedText> with SingleTickerProviderSt
   void initState() {
     super.initState();
 
-    _controller = AnimationController(
-      duration: widget.duration,
-      vsync: this,
-    );
+    _controller = AnimationController(duration: widget.duration, vsync: this);
 
-    _controller.addListener((){
+    _controller.addListener(() {
       setState(() {}); // trigger a rebuild
     });
 
@@ -50,9 +47,8 @@ class _AnimatedTextState extends State<AnimatedText> with SingleTickerProviderSt
 
     _fadeIn = _controller.drive(CurveTween(curve: widget.fadeInCurve));
     _fadeOut = _controller.drive(
-      CurveTween(curve: widget.fadeInCurve).chain(
-        Tween<double>(begin: 1.0, end: 0.0),
-      ),
+      CurveTween(curve: widget.fadeInCurve)
+          .chain(Tween<double>(begin: 1.0, end: 0.0)),
     );
     _progress = _controller.drive(CurveTween(curve: widget.progressCurve));
   }
@@ -69,10 +65,11 @@ class _AnimatedTextState extends State<AnimatedText> with SingleTickerProviderSt
     _controller.reset();
     _controller.forward();
   }
-  
+
   @override
   Widget build(BuildContext context) {
-    return CustomMorphingText( // also see "animated_text" package
+    return CustomMorphingText(
+      // also see "animated_text" package
       morphingText: CustomEvaporateMorphingText(
         text: widget.text,
         textStyle: DefaultTextStyle.of(context).style.merge(widget.textStyle),

@@ -26,7 +26,10 @@ class Login extends HookConsumerWidget {
               TextFormField(
                 decoration: const InputDecoration(labelText: "Email"),
                 keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email, AutofillHints.username],
+                autofillHints: const [
+                  AutofillHints.email,
+                  AutofillHints.username,
+                ],
                 onSaved: (value) {
                   email.value = value;
                 },
@@ -56,7 +59,7 @@ class Login extends HookConsumerWidget {
                 onPressed: () async {
                   if (formKey.currentState!.validate()) {
                     formKey.currentState!.save();
-          
+
                     try {
                       final c = ref.read(authedClientProvider.notifier);
                       await c.login(email.value!, password.value!);
@@ -80,4 +83,4 @@ class Login extends HookConsumerWidget {
       ),
     );
   }
-} 
+}

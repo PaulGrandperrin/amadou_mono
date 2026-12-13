@@ -10,7 +10,9 @@ import 'widgets/app.dart';
 Future<void> main() async {
   Logger.root.clearListeners();
   Logger.root.onRecord.listen((record) {
-    debugPrint('[${record.level.name}] ${record.time} [${record.loggerName}] ${record.message}');
+    debugPrint(
+      '[${record.level.name}] ${record.time} [${record.loggerName}] ${record.message}',
+    );
   });
 
   if (kDebugMode) {
@@ -43,9 +45,5 @@ Future<void> main() async {
 
   // SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
-  runApp(
-    const ProviderScope(
-      child: App()
-    )
-  );
+  runApp(const ProviderScope(child: App()));
 }

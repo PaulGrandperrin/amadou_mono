@@ -1,4 +1,3 @@
-
 import 'package:material_ui/material_ui.dart';
 
 class ErrorPage extends StatelessWidget {
@@ -9,13 +8,10 @@ class ErrorPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Error'),
-      ),
+      appBar: AppBar(title: const Text('Error')),
       body: Center(
         child: Text(error), // Navigator.of(context).pop();
       ),
     );
   }
 }
- 

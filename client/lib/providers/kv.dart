@@ -33,23 +33,26 @@ class KV extends _$KV {
 }
 
 @Riverpod(keepAlive: false)
-Stream<dynamic> kVNullityChange(Ref ref, dynamic k) { // Will only produce an event when the value changes from null to non-null or vice versa
+Stream<dynamic> kVNullityChange(Ref ref, dynamic k) {
+  // Will only produce an event when the value changes from null to non-null or vice versa
   final sk = msgpack.serialize(k);
   final db = ref.watch(dbProvider);
-  return db.watchKV(sk)
-    .map((m) => m != null ? msgpack.deserialize(m) : null)
-    .scan<(dynamic, bool?)>((state, value, i) {
-      final (last, init) = state;
-      if (init == true) {
-        return (value, false);
-      }
+  return db
+      .watchKV(sk)
+      .map((m) => m != null ? msgpack.deserialize(m) : null)
+      .scan<(dynamic, bool?)>((state, value, i) {
+        final (last, init) = state;
+        if (init == true) {
+          return (value, false);
+        }
 
-      if ((last == null) != (value == null)) { // when nullity changes
-        return (value, false);
-      } else {
-        return (value, null);
-      }
-    }, (null, true))
-    .where((t) => t.$2 != null)
-    .map((t) => t.$1);
+        if ((last == null) != (value == null)) {
+          // when nullity changes
+          return (value, false);
+        } else {
+          return (value, null);
+        }
+      }, (null, true))
+      .where((t) => t.$2 != null)
+      .map((t) => t.$1);
 }

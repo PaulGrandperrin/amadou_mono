@@ -18,14 +18,18 @@ class SettingsWidget extends HookConsumerWidget {
           const CounterWidget(name: "b"),
           const CounterWidget(name: "c"),
           const CounterWidget(name: "c"),
-          Consumer(builder: (_, ref, _) {
-            final c = ref.watch(greetingsProvider("Paul"));
-            return Text(c.when(
-              data: (data) => data,
-              loading: () => 'Loading...',
-              error: (error, _) => 'Error: $error',
-            ));
-          }),
+          Consumer(
+            builder: (_, ref, _) {
+              final c = ref.watch(greetingsProvider("Paul"));
+              return Text(
+                c.when(
+                  data: (data) => data,
+                  loading: () => 'Loading...',
+                  error: (error, _) => 'Error: $error',
+                ),
+              );
+            },
+          ),
           ElevatedButton(
             onPressed: () {
               GoRouter.of(context).go("/settings/update_credentials");

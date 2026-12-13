@@ -16,9 +16,12 @@ class Conversation extends _$Conversation {
     final db = ref.watch(dbProvider);
 
     final user = await ref.watch(userProvider(userId).future);
-    yield* db.watchConversation(userId).map((d) { // asyncMap?
+    yield* db.watchConversation(userId).map((d) {
+      // asyncMap?
       final m = models.Conversation.fromDrift(d, user.name);
-      log.info('streaming conversation $userId (${m.messages.length} messages)');
+      log.info(
+        'streaming conversation $userId (${m.messages.length} messages)',
+      );
       return m;
     });
   }

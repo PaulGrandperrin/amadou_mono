@@ -10,7 +10,7 @@ part 'authed_client.g.dart';
 
 final log = Logger('AuthedClient');
 
-@Riverpod(keepAlive: false) 
+@Riverpod(keepAlive: false)
 @riverpod
 class AuthedClient extends _$AuthedClient {
   late FfiAuthedClient? _client;
@@ -19,11 +19,16 @@ class AuthedClient extends _$AuthedClient {
   Future<FfiAuthedClient?> build() async {
     log.info("building authed client");
 
-    final packedState = await ref.watch(kVNullityChangeProvider("auth_state").future) as Uint8List?; // We only want to rebuild when the nullity of the session token changes, not when the session token changes
+    final packedState = await ref.watch(
+      kVNullityChangeProvider("auth_state").future,
+    ) as Uint8List?; // We only want to rebuild when the nullity of the session token changes, not when the session token changes
     if (packedState == null) {
       _client = null;
     } else {
-      _client = FfiAuthedClient(client: await ref.watch(clientProvider.future), packedState: packedState);
+      _client = FfiAuthedClient(
+        client: await ref.watch(clientProvider.future),
+        packedState: packedState,
+      );
     }
 
     return _client;
@@ -45,7 +50,10 @@ class AuthedClient extends _$AuthedClient {
 
   Future<void> updateCredentials(String email, String password) async {
     final authedClient = await future;
-    await authedClient?.updateCredentials(email: email, password: password); // TODO handle error
+    await authedClient?.updateCredentials(
+      email: email,
+      password: password,
+    ); // TODO handle error
     final authState = authedClient?.getPackedState(); // TODO handle error
     await ref.read(kVProvider("auth_state").notifier).set(authState);
   }

@@ -6,10 +6,7 @@ import 'frosted_glass.dart';
 
 double textWidth(BuildContext context, String text) {
   final t = TextPainter(
-    text: TextSpan(
-      text: text,
-      style: DefaultTextStyle.of(context).style,
-    ),
+    text: TextSpan(text: text, style: DefaultTextStyle.of(context).style),
     textDirection: Directionality.of(context),
     maxLines: 1,
     textScaler: MediaQuery.textScalerOf(context),
@@ -38,11 +35,15 @@ class AnimatedFilter extends HookWidget {
     this.onActivated,
     this.onDesactivated,
   });
-  
+
   @override
   Widget build(BuildContext context) {
-    final controller = useAnimationController(duration: const Duration(milliseconds: 500));
-    final animation = controller.drive(CurveTween(curve: Curves.easeInOutCubicEmphasized)); // It would be better to use different curves for opening and closing, just like if the tapping gave an impultion to the animation
+    final controller = useAnimationController(
+      duration: const Duration(milliseconds: 500),
+    );
+    final animation = controller.drive(
+      CurveTween(curve: Curves.easeInOutCubicEmphasized),
+    ); // It would be better to use different curves for opening and closing, just like if the tapping gave an impultion to the animation
     final focusNode = useFocusNode();
     final textController = useTextEditingController();
     final active = useState(false);
@@ -53,8 +54,13 @@ class AnimatedFilter extends HookWidget {
 
     useEffect(() {
       if (active.value) {
-        controller.forward(); // TODO: it's ugly that the direction changes instantly
-        scrollController.animateTo(0, duration: const Duration(milliseconds: 500), curve: Curves.ease);
+        controller
+            .forward(); // TODO: it's ugly that the direction changes instantly
+        scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 500),
+          curve: Curves.ease,
+        );
         onActivated?.call();
       } else {
         controller.reverse();
@@ -66,7 +72,11 @@ class AnimatedFilter extends HookWidget {
     useEffect(() {
       void onTextChanged() {
         onChanged(textController.text);
-        scrollController.animateTo(0, duration: const Duration(milliseconds: 500), curve: Curves.ease);
+        scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 500),
+          curve: Curves.ease,
+        );
 
         if (textController.text.isEmpty && !focusNode.hasFocus) {
           active.value = false; // deactivate when unfocused and empty
@@ -103,32 +113,43 @@ class AnimatedFilter extends HookWidget {
           return GestureDetector(
             onTap: () => focusNode.requestFocus(),
             child: SizedBox(
-              width: unactivatedWidth + (activatedWidth - unactivatedWidth) * animation.value,
+              width:
+                  unactivatedWidth +
+                  (activatedWidth - unactivatedWidth) * animation.value,
               height: height,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
                   FrostedGlassRounded(
                     borderRadius: BorderRadius.circular(radius),
-                    decoration: const BoxDecoration(
-                      color: Colors.transparent,
-                    ),
+                    decoration: const BoxDecoration(color: Colors.transparent),
                   ),
                   Container(
                     decoration: BoxDecoration(
                       color: Colors.transparent,
                       borderRadius: BorderRadius.circular(radius),
-                      border: Border.all(color: primaryColor.withValues(alpha: opacity), width: borderWidth),
+                      border: Border.all(
+                        color: primaryColor.withValues(alpha: opacity),
+                        width: borderWidth,
+                      ),
                     ),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: ColorTween(begin: primaryColor.withValues(alpha: opacity), end: Colors.white.withValues(alpha: opacity)).evaluate(animation),
-                        borderRadius: BorderRadius.circular(radius - borderWidth),
+                        color: ColorTween(
+                          begin: primaryColor.withValues(alpha: opacity),
+                          end: Colors.white.withValues(alpha: opacity),
+                        ).evaluate(animation),
+                        borderRadius: BorderRadius.circular(
+                          radius - borderWidth,
+                        ),
                       ),
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.only(left: textPadding, right: textPadding),
+                    padding: const EdgeInsets.only(
+                      left: textPadding,
+                      right: textPadding,
+                    ),
                     child: Row(
                       children: [
                         Expanded(
@@ -138,18 +159,23 @@ class AnimatedFilter extends HookWidget {
                             decoration: InputDecoration(
                               hintText: text,
                               border: InputBorder.none,
-                              hintFadeDuration: const Duration(milliseconds: 300),
-                              hintStyle: DefaultTextStyle.of(context).style.copyWith(color: ColorTween(
-                                begin: Colors.black,
-                                end: Colors.grey,
-                              ).evaluate(animation)),
+                              hintFadeDuration: const Duration(
+                                milliseconds: 300,
+                              ),
+                              hintStyle: DefaultTextStyle.of(context).style
+                                  .copyWith(
+                                    color: ColorTween(
+                                      begin: Colors.black,
+                                      end: Colors.grey,
+                                    ).evaluate(animation),
+                                  ),
                             ),
                             autocorrect: false,
                             autofillHints: const [
                               AutofillHints.nickname,
                               AutofillHints.givenName,
                               AutofillHints.name,
-                              AutofillHints.username
+                              AutofillHints.username,
                             ],
                             keyboardType: TextInputType.name,
                             onTapOutside: (_) => focusNode.unfocus(),
@@ -157,21 +183,29 @@ class AnimatedFilter extends HookWidget {
                         ),
                         SizedBox(
                           width: 40 * animation.value,
-                          child: IconButton(
-                            icon: const Icon(Icons.clear),
-                            color: Colors.grey[600],
-                            onPressed: () {
-                              textController.clear();
-                            },
-                          ).animate(target: textController.text.isEmpty ? 0 : 1)
-                            .rotate(duration: const Duration(milliseconds: 400), begin: 0.50, curve: Curves.easeInOut)
-                            .scale()
-                            .fade(),
+                          child:
+                              IconButton(
+                                    icon: const Icon(Icons.clear),
+                                    color: Colors.grey[600],
+                                    onPressed: () {
+                                      textController.clear();
+                                    },
+                                  )
+                                  .animate(
+                                    target: textController.text.isEmpty ? 0 : 1,
+                                  )
+                                  .rotate(
+                                    duration: const Duration(milliseconds: 400),
+                                    begin: 0.50,
+                                    curve: Curves.easeInOut,
+                                  )
+                                  .scale()
+                                  .fade(),
                         ),
                       ],
                     ),
                   ),
-                ]
+                ],
               ),
             ),
           );
@@ -180,4 +214,3 @@ class AnimatedFilter extends HookWidget {
     );
   }
 }
-

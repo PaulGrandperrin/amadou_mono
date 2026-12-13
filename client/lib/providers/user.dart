@@ -8,7 +8,10 @@ final log = Logger('UserProvider');
 
 // We can't use the annotation-based code generation here because the stream produces freezed objects: https://github.com/rrousselGit/riverpod/issues/4363
 
-final userProvider = StreamNotifierProvider.family<UserNotifier, drift.User, String>(UserNotifier.new);
+final userProvider =
+    StreamNotifierProvider.family<UserNotifier, drift.User, String>(
+      UserNotifier.new,
+    );
 
 class UserNotifier extends StreamNotifier<drift.User> {
   final String _userId;

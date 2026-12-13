@@ -11,10 +11,11 @@ class SearchWidget extends StatefulWidget {
   State<SearchWidget> createState() => _SearchWidgetState();
 }
 
-class _SearchWidgetState extends State<SearchWidget> with SingleTickerProviderStateMixin{
+class _SearchWidgetState extends State<SearchWidget>
+    with SingleTickerProviderStateMixin {
   Vector2 cardPos = Vector2(140, 300);
   Vector2 cardSpeedVec = Vector2.zero();
-  double  cardAngle = 0.0;
+  double cardAngle = 0.0;
   late final Ticker ticker;
   double time = 0.0;
   Vector2? fingerPos;
@@ -45,7 +46,7 @@ class _SearchWidgetState extends State<SearchWidget> with SingleTickerProviderSt
     final t = elapsed.inMicroseconds.toDouble() / 1000000;
     final dt = min(t - time, 1.0 / 30); // slow down time if FPS drops under 30, or else the physics simulation might break down
     time = t;
-    
+
     // reset position if it goes too far
     if (cardPos.x.abs() > 1000 || cardPos.y.abs() > 1000) {
       cardPos = springAnchorPos;
@@ -53,7 +54,8 @@ class _SearchWidgetState extends State<SearchWidget> with SingleTickerProviderSt
       throwing = false;
     }
 
-    if (fingerPos != null) { // if finger is on the screen
+    if (fingerPos != null) {
+      // if finger is on the screen
       cardPos = fingerPos! - fingerCardOffset!;
       cardSpeedVec = fingerPosDelta! / dt;
     } else {
@@ -74,23 +76,31 @@ class _SearchWidgetState extends State<SearchWidget> with SingleTickerProviderSt
       cardSpeedVec += cardAccelVec * dt; // apply force to speed
       cardSpeedVec *= (1 - frictionStrength * dt); // apply linear friction
       cardPos += cardSpeedVec * dt; // apply speed to position
-      
+
       if (cardAccelVec.length < 10) {
         // ticker.stop();
       }
     }
-    
+
     cardAngle = 0.0; //Vector2(0.0, 1.0).angleTo(cardPos - springAnchorPos);
   }
 
   @override
   Widget build(BuildContext context) {
-    springAnchorPos = Vector2((MediaQuery.of(context).size.width) / 2, 400); // TODO move up in the hierarchy
+    springAnchorPos = Vector2(
+      (MediaQuery.of(context).size.width) / 2,
+      400,
+    ); // TODO move up in the hierarchy
 
     final cardMatrix = Matrix4.identity()
       ..translateByVector2(cardPos) // translate
       ..rotateZ(cardAngle) // rotate
-      ..translateByDouble(-300 / 2, -500 / 2, 0, 1) // change where the rotation is centered
+      ..translateByDouble(
+        -300 / 2,
+        -500 / 2,
+        0,
+        1,
+      ) // change where the rotation is centered
       ;
 
     return Stack(
@@ -100,25 +110,30 @@ class _SearchWidgetState extends State<SearchWidget> with SingleTickerProviderSt
           child: GestureDetector(
             onPanStart: (details) {
               setState(() {});
-              fingerCardOffset = Vector2(details.globalPosition.dx - cardPos.x, details.globalPosition.dy - cardPos.y);
-              fingerPos = Vector2(details.globalPosition.dx, details.globalPosition.dy);
+              fingerCardOffset = Vector2(
+                details.globalPosition.dx - cardPos.x,
+                details.globalPosition.dy - cardPos.y,
+              );
+              fingerPos = Vector2(
+                details.globalPosition.dx,
+                details.globalPosition.dy,
+              );
               fingerPosDelta = Vector2.zero();
               if (!ticker.isActive) ticker.start();
             },
             onPanUpdate: (details) {
               setState(() {});
-              fingerPos = Vector2(details.globalPosition.dx, details.globalPosition.dy);
+              fingerPos = Vector2(
+                details.globalPosition.dx,
+                details.globalPosition.dy,
+              );
               fingerPosDelta = Vector2(details.delta.dx, details.delta.dy);
             },
             onPanEnd: (_) {
               setState(() {});
               fingerPos = fingerCardOffset = fingerPosDelta = null;
             },
-            child: Container(
-              width: 300,
-              height: 500,
-              color: Colors.red,
-            ),
+            child: Container(width: 300, height: 500, color: Colors.red),
           ),
         ),
       ],

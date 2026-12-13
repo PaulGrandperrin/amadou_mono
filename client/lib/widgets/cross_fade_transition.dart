@@ -5,7 +5,7 @@ class CrossFadeTransition extends AnimatedWidget {
     super.key,
     required Animation<double> animation,
     required this.child1,
-    required this.child2
+    required this.child2,
   }) : super(listenable: animation);
 
   final Widget child1;
@@ -21,13 +21,12 @@ class CrossFadeTransition extends AnimatedWidget {
           child: IgnorePointer(
             ignoring: animation.value != 0, // ignoring when not fully visible
             child: ExcludeSemantics(
-              excluding: animation.value != 0, // excluding when not fully visible
+              excluding:
+                  animation.value != 0, // excluding when not fully visible
               child: ExcludeFocus(
-                excluding: animation.value != 0, // excluding when not fully visible
-                child: Opacity(
-                  opacity: 1 - animation.value,
-                  child: child1,
-                ),
+                excluding:
+                    animation.value != 0, // excluding when not fully visible
+                child: Opacity(opacity: 1 - animation.value, child: child1),
               ),
             ),
           ),
@@ -37,13 +36,12 @@ class CrossFadeTransition extends AnimatedWidget {
           child: IgnorePointer(
             ignoring: animation.value != 1, // ignoring when not fully visible
             child: ExcludeSemantics(
-              excluding: animation.value != 1, // excluding when not fully visible
+              excluding:
+                  animation.value != 1, // excluding when not fully visible
               child: ExcludeFocus(
-                excluding: animation.value != 1, // excluding when not fully visible
-                child: Opacity(
-                  opacity: animation.value,
-                  child: child2,
-                ),
+                excluding:
+                    animation.value != 1, // excluding when not fully visible
+                child: Opacity(opacity: animation.value, child: child2),
               ),
             ),
           ),
@@ -51,5 +49,4 @@ class CrossFadeTransition extends AnimatedWidget {
       ],
     );
   }
-
 }

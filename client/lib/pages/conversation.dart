@@ -31,7 +31,13 @@ class ConversationPage extends HookConsumerWidget {
             curve: Curves.easeInOutCubic,
             builder: (context, value, child) => MediaQueryPadding(
               top: padding + MediaQuery.paddingOf(context).top,
-              bottom: value + padding * 2 + max(MediaQuery.viewInsetsOf(context).bottom, MediaQuery.paddingOf(context).bottom),
+              bottom:
+                  value +
+                  padding * 2 +
+                  max(
+                    MediaQuery.viewInsetsOf(context).bottom,
+                    MediaQuery.paddingOf(context).bottom,
+                  ),
               child: child!,
             ),
             child: conversation.when(
@@ -39,24 +45,33 @@ class ConversationPage extends HookConsumerWidget {
               error: (error, _) => Text('Error: $error'),
               data: (data) {
                 final msgs = data.messages;
-            
+
                 return ListView.builder(
-                  physics: const RangeMaintainingScrollPhysics().applyTo(const BouncingScrollPhysics()),
+                  physics: const RangeMaintainingScrollPhysics().applyTo(
+                    const BouncingScrollPhysics(),
+                  ),
                   reverse: true, // Start from the bottom so that the latest messages are visible, when opening, and when the keyboard is shown slides up
                   itemCount: msgs.length,
                   itemBuilder: (context, index) {
                     final msg = msgs[msgs.length - index - 1]; // Reverse the order because we start from the bottom
                     return Container(
                       padding: const EdgeInsets.only(left: 5, right: 5),
-                      alignment: msg.isFromMe ? Alignment.topRight : Alignment.topLeft,
+                      alignment: msg.isFromMe
+                          ? Alignment.topRight
+                          : Alignment.topLeft,
                       child: Container(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(20),
-                          color: msg.isFromMe ? Colors.blue[200] : Colors.grey.shade200,
+                          color: msg.isFromMe
+                              ? Colors.blue[200]
+                              : Colors.grey.shade200,
                         ),
                         padding: const EdgeInsets.all(12),
-                        child: Text(msg.text, style: const TextStyle(fontSize: 15)),
-                      )
+                        child: Text(
+                          msg.text,
+                          style: const TextStyle(fontSize: 15),
+                        ),
+                      ),
                     );
                   },
                 );
@@ -64,12 +79,21 @@ class ConversationPage extends HookConsumerWidget {
             ),
           ),
           Padding(
-            padding: EdgeInsets.only(bottom: max(MediaQuery.viewInsetsOf(context).bottom, MediaQuery.paddingOf(context).bottom)),
+            padding: EdgeInsets.only(
+              bottom: max(
+                MediaQuery.viewInsetsOf(context).bottom,
+                MediaQuery.paddingOf(context).bottom,
+              ),
+            ),
             child: Align(
               alignment: Alignment.bottomCenter,
               child: FrostedGlassRounded(
                 borderRadius: BorderRadius.circular(30 - padding),
-                margin: const EdgeInsets.only(left: padding, right: padding, bottom: padding),
+                margin: const EdgeInsets.only(
+                  left: padding,
+                  right: padding,
+                  bottom: padding,
+                ),
                 child: Row(
                   children: [
                     IconButton(
@@ -81,24 +105,33 @@ class ConversationPage extends HookConsumerWidget {
                       child: TweenAnimationBuilder(
                         duration: const Duration(milliseconds: 300),
                         curve: Curves.easeInOutCubic,
-                        tween: Tween<double>(begin: 0, end: textFieldHeight.value),
-                        builder:(context, value, child) => SizedBox(
-                          height: value,
-                          child: child,
+                        tween: Tween<double>(
+                          begin: 0,
+                          end: textFieldHeight.value,
                         ),
+                        builder: (context, value, child) =>
+                            SizedBox(height: value, child: child),
                         child: UnconstrainedBox(
                           constrainedAxis: Axis.horizontal,
                           clipBehavior: Clip.hardEdge,
                           child: TextField(
                             key: textFieldKey,
-                            onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                            onTapOutside: (_) =>
+                                FocusScope.of(context).unfocus(),
                             keyboardType: TextInputType.multiline,
                             minLines: 1,
                             maxLines: 6,
-                            onChanged: (_) { // Update the height of the text field
+                            onChanged: (_) {
+                              // Update the height of the text field
                               WidgetsBinding.instance.addPostFrameCallback((_) {
                                 if (!context.mounted) return;
-                                textFieldHeight.value = (textFieldKey.currentContext?.findRenderObject() as RenderBox?)?.size.height ?? textFieldHeight.value;
+                                textFieldHeight.value =
+                                    (textFieldKey.currentContext
+                                                ?.findRenderObject()
+                                            as RenderBox?)
+                                        ?.size
+                                        .height ??
+                                    textFieldHeight.value;
                               });
                             },
                             decoration: const InputDecoration(
@@ -125,14 +158,14 @@ class ConversationPage extends HookConsumerWidget {
                       ),
                       color: Colors.lightBlue,
                       icon: const Icon(Icons.send),
-                    )
+                    ),
                   ],
                 ),
               ),
             ),
-          )
-        ]
+          ),
+        ],
       ),
     );
   }
-} 
+}

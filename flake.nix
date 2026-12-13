@@ -323,8 +323,9 @@
           check-flutter.exec = ''
             set -euo pipefail
             cd "$DEVENV_ROOT/client"
-            # TODO: format existing Dart sources in a dedicated commit, then enable:
-            # dart format --output=none --set-exit-if-changed lib test integration_test
+            find lib test integration_test -name '*.dart' \
+              ! -path 'lib/rust_ffi/*' ! -name '*.g.dart' ! -name '*.freezed.dart' \
+              -exec dart format --output=none --set-exit-if-changed {} +
             dart analyze --fatal-infos --fatal-warnings
             flutter test
           '';

@@ -21,12 +21,8 @@ class UpdateCredentialsPage extends HookConsumerWidget {
 
     return Scaffold(
       body: oldEmail.when(
-        error: (error, stack) => Center(
-          child: Text("Error: $error"),
-        ),
-        loading: () => const Center(
-          child: CircularProgressIndicator(),
-        ),
+        error: (error, stack) => Center(child: Text("Error: $error")),
+        loading: () => const Center(child: CircularProgressIndicator()),
         data: (oldEmail) => Form(
           key: formKey,
           child: AutofillGroup(
@@ -37,7 +33,10 @@ class UpdateCredentialsPage extends HookConsumerWidget {
                   decoration: const InputDecoration(labelText: "Email"),
                   initialValue: oldEmail,
                   keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.email, AutofillHints.username],
+                  autofillHints: const [
+                    AutofillHints.email,
+                    AutofillHints.username,
+                  ],
                   onSaved: (value) {
                     newEmail.value = value;
                   },
@@ -67,10 +66,13 @@ class UpdateCredentialsPage extends HookConsumerWidget {
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
                       formKey.currentState!.save();
-            
+
                       try {
                         final c = ref.read(authedClientProvider.notifier);
-                        await c.updateCredentials(newEmail.value!, password.value!);
+                        await c.updateCredentials(
+                          newEmail.value!,
+                          password.value!,
+                        );
                         log.info("Credentials updated successfully");
                       } on Exception catch (e) {
                         log.severe("Credentials update failed: $e");
@@ -94,4 +96,4 @@ class UpdateCredentialsPage extends HookConsumerWidget {
       ),
     );
   }
-} 
+}
