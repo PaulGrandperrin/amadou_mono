@@ -1,11 +1,9 @@
-use std::ops::DerefMut;
-
-use aead::generic_array::typenum::Unsigned;
-use aead::{AeadCore, AeadInPlace, Tag};
+use aead::array::typenum::Unsigned;
+use aead::{AeadCore, AeadInOut, Tag};
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::{self};
 use deoxys::aead::KeyInit;
-use deoxys::{DeoxysII256, Key, Nonce};
+use deoxys::{DeoxysII256, Nonce};
 
 use crate::newtypes::bytes_of::BytesOf;
 
@@ -50,7 +48,7 @@ impl AeadBox {
       .as_slice()
       .try_into()
       .map_err(|_| eyre::eyre!("Invalid AEAD key length"))?;
-    let cipher = AeadAlgo::new(Key::<AeadAlgo>::from_slice(key));
+    let cipher = AeadAlgo::new(key.into());
     let mut random_nonce = rand::random::<[u8; NONCE_SIZE]>();
 
     // If user provided a nonce, XOR it with our random nonce
@@ -65,7 +63,7 @@ impl AeadBox {
     let nonce = Nonce::from(random_nonce);
 
     let tag = cipher
-      .encrypt_in_place_detached(&nonce, &associated_data, plain_data.deref_mut())
+      .encrypt_inout_detached(&nonce, &associated_data, plain_data.as_mut_slice().into())
       .map_err(|e| eyre::eyre!("Encryption failed: {}", e))?;
 
     Ok(
@@ -91,12 +89,17 @@ impl AeadBox {
       .try_into()
       .map_err(|_| eyre::eyre!("Invalid AEAD key length"))?;
     let mut me = borsh::from_slice::<Self>(this)?;
-    let cipher = DeoxysII256::new(Key::<AeadAlgo>::from_slice(key));
-    let tag = Tag::<AeadAlgo>::from_slice(&me.tag);
-    let nonce = Nonce::from_slice(&me.nonce);
+    let cipher = AeadAlgo::new(key.into());
+    let tag = Tag::<AeadAlgo>::from(me.tag);
+    let nonce = Nonce::from(me.nonce);
 
     cipher
-      .decrypt_in_place_detached(nonce, &me.associated_data, &mut me.cipher_data, tag)
+      .decrypt_inout_detached(
+        &nonce,
+        &me.associated_data,
+        me.cipher_data.as_mut_slice().into(),
+        &tag,
+      )
       .map_err(|e| eyre::eyre!("Decryption failed: {}", e))?;
 
     let plain_data = me.cipher_data.into();

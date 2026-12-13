@@ -1,8 +1,6 @@
 //! Provides 64-bit deterministic pseudo-random permutation using Speck64/128.
 
-use cipher::{
-  generic_array::GenericArray, typenum::ToInt, BlockDecrypt, BlockEncrypt, KeyInit, KeySizeUser,
-};
+use cipher::{typenum::ToInt, Array, BlockCipherDecrypt, BlockCipherEncrypt, KeyInit, KeySizeUser};
 use speck_cipher::Speck64_128;
 
 /// Key size for Speck64/128 (16 bytes = 128 bits).
@@ -13,69 +11,23 @@ pub const KEY_SIZE: usize = <<Speck64_128 as KeySizeUser>::KeySize as ToInt<usiz
 /// This function treats Speck64/128 encryption as a deterministic pseudo-random
 /// permutation (PRP) for the space of u64 values, defined by the provided key.
 /// Uses Little-Endian byte conversion for cross-architecture reproducibility.
-///
-/// # Arguments
-///
-/// * `input` - The u64 value to permute.
-/// * `key_bytes` - A 16-byte (128-bit) key defining the specific permutation.
-///
-/// # Returns
-///
-/// The permuted u64 value.
-///
-/// # Panics
-///
-/// Panics if the provided `key_bytes` length is incorrect (should be caught by array type).
 pub fn permute(input: u64, key_bytes: &[u8; KEY_SIZE]) -> u64 {
-  // Initialize Speck64/128 cipher instance with the provided key
-  let key = GenericArray::from_slice(key_bytes);
-  let cipher = Speck64_128::new(key);
-
-  // Convert the u64 input into an 8-byte array (Little-Endian)
-  let mut block_bytes = input.to_le_bytes();
-  // Create a mutable GenericArray block reference (8 bytes for Speck64)
-  let block = GenericArray::from_mut_slice(&mut block_bytes);
-
-  // Encrypt the block in place (this is the forward permutation)
-  cipher.encrypt_block(block);
-
-  // Convert the resulting byte array back to u64 (Little-Endian)
-  u64::from_le_bytes((*block).into())
+  let cipher = Speck64_128::new(key_bytes.into());
+  let mut block = Array::from(input.to_le_bytes());
+  cipher.encrypt_block(&mut block);
+  u64::from_le_bytes(block.into())
 }
 
 /// Reverses the Speck64/128 permutation for a u64 value using the same fixed key.
 ///
 /// This function treats Speck64/128 decryption as the inverse permutation `f_inv(y)`
-/// corresponding to the forward permutation `f(x)` implemented by `permute_u64_speck`.
+/// corresponding to the forward permutation `f(x)` implemented by [`permute`].
 /// Uses Little-Endian byte conversion for cross-architecture reproducibility.
-///
-/// # Arguments
-///
-/// * `output` - The permuted u64 value to reverse.
-/// * `key_bytes` - The *same* 16-byte (128-bit) key used for the forward permutation.
-///
-/// # Returns
-///
-/// The original u64 value.
-///
-/// # Panics
-///
-/// Panics if the provided `key_bytes` length is incorrect (should be caught by array type).
 pub fn inverse_permute(output: u64, key_bytes: &[u8; KEY_SIZE]) -> u64 {
-  // Initialize Speck64/128 cipher instance with the provided key
-  let key = GenericArray::from_slice(key_bytes);
-  let cipher = Speck64_128::new(key);
-
-  // Convert the u64 output into an 8-byte array (Little-Endian)
-  let mut block_bytes = output.to_le_bytes();
-  // Create a mutable GenericArray block reference (8 bytes for Speck64)
-  let block = GenericArray::from_mut_slice(&mut block_bytes);
-
-  // Decrypt the block in place (this is the inverse permutation)
-  cipher.decrypt_block(block);
-
-  // Convert the resulting byte array back to u64 (Little-Endian)
-  u64::from_le_bytes((*block).into())
+  let cipher = Speck64_128::new(key_bytes.into());
+  let mut block = Array::from(output.to_le_bytes());
+  cipher.decrypt_block(&mut block);
+  u64::from_le_bytes(block.into())
 }
 
 // --- Tests ---

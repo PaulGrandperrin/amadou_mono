@@ -20,16 +20,15 @@ use amadou_common_lib::{
   },
   constants::APP_ID,
   newtypes::bytes_of::{BytesOf, Packable},
+  opaque::OpaqueOsRng,
 };
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::{self, eyre};
 use opaque_ke::{
-  rand::rngs::OsRng, ClientLogin, ClientLoginFinishParameters, ClientLoginFinishResult,
-  ClientLoginStartResult, ClientRegistration, ClientRegistrationFinishParameters,
-  ClientRegistrationFinishResult, ClientRegistrationStartResult, CredentialResponse, Identifiers,
-  RegistrationResponse,
+  ClientLogin, ClientLoginFinishParameters, ClientLoginFinishResult, ClientLoginStartResult,
+  ClientRegistration, ClientRegistrationFinishParameters, ClientRegistrationFinishResult,
+  ClientRegistrationStartResult, CredentialResponse, Identifiers, RegistrationResponse,
 };
-use rand::Rng;
 
 use super::ClientMasterkey;
 
@@ -78,7 +77,7 @@ async fn set_credentials<AC: ApiClientTrait>(
   password: &str,
   masterkey: BytesOf<ClientMasterkey>,
 ) -> ApiResult<BytesOf<SessionTokenSealed>> {
-  let mut rng = OsRng;
+  let mut rng = OpaqueOsRng;
 
   // construct registration request
   let ClientRegistrationStartResult { state, message } =
@@ -156,7 +155,7 @@ impl<AC: ApiClientTrait> Client<AC> {
     matching_profile: MatchingProfile,
   ) -> ApiResult<AuthedClient<AC>> {
     // gen master key
-    let masterkey = rand::thread_rng().gen::<[u8; 32]>().to_vec().into();
+    let masterkey = rand::random::<[u8; 32]>().to_vec().into();
     let user_secret_data = UserSecretData::default();
     let user_secret_data_sealed: BytesOf<UserSecretDataSealed> =
       user_secret_data.pack()?.seal(&masterkey, None)?;
@@ -176,7 +175,7 @@ impl<AC: ApiClientTrait> Client<AC> {
   }
 
   pub async fn login(&self, email: &str, password: &str) -> ApiResult<AuthedClient<AC>> {
-    let mut rng = OsRng;
+    let mut rng = OpaqueOsRng;
 
     let ClientLoginStartResult {
       message: opq_msg,

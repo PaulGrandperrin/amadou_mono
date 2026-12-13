@@ -25,7 +25,7 @@ dbcli = [
 
 [dependencies]
 color-eyre = "0.6"
-h3o = { version = "0.7", features = [] }
+h3o = { version = "0.11", features = [] }
 data-encoding = "2"
 num-traits = "0.2"
 num-derive = "0.4"
@@ -46,34 +46,34 @@ poem = { version = "3.0", features = [
   # "opentelemetry",
 ] }
 
-foundationdb = { version = "0.9.2", features = [
+foundationdb = { version = "0.12", features = [
   "embedded-fdb-include",
   "fdb-7_3",
 ] }
-borsh = { version = "1.5.5", features = ["derive"] }
+borsh = { version = "1", features = ["derive"] }
 
 
+# Held at 3.x: see crates/common/Cargo.toml.
 opaque-ke = { version = "3", features = ["std"] }
 blake3 = "1"
-aes = "0.8.4"
-speck-cipher = "0.0.1"
-cipher = "0.4.4"
-rand = "0.9.0"
-rand_xoshiro = "0.7.0"
-itertools = "0.14.0"
+aes = "0.9.4"
+speck-cipher = "0.1.0"
+cipher = "0.5.2"
+rand = "0.10.5"
+itertools = "0.15"
 im = "15"
 
 amadou_common_lib = { workspace = true }
 
 # dbcli only
-rustyline = { version = "15", optional = true }
+rustyline = { version = "19", optional = true }
 
 # admin only
 clap = { version = "4", optional = true, features = ["derive"] }
 siphasher = "1.0.1"
 
 [target.'cfg(tokio_unstable)'.dependencies] # enabled in flake.nix dev shell (RUSTFLAGS)
-console-subscriber = "0.4"
+console-subscriber = "0.5"
 
 [lints]
 workspace = true

@@ -14,12 +14,11 @@ use amadou_common_lib::{
   constants::APP_ID,
   crypto::sealed::Sealable,
   newtypes::bytes_of::{BytesOf, Packable},
-  opaque::OpaqueConf,
+  opaque::{OpaqueConf, OpaqueOsRng},
 };
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::OptionExt;
 use opaque_ke::{
-  rand::{self, rngs::OsRng, Rng},
   CredentialFinalization, CredentialRequest, Identifiers, RegistrationRequest, RegistrationUpload,
   ServerLogin, ServerLoginFinishResult, ServerLoginStartParameters, ServerLoginStartResult,
   ServerRegistration,
@@ -100,7 +99,7 @@ impl RpcImpl for NewCredentials {
           // in order to prevent leaking if an email is registered or not
 
           // gen random user_id
-          let user_id = rand::thread_rng().gen::<[u8; 16]>().into(); // 128bits
+          let user_id = rand::random::<[u8; 16]>().into(); // 128bits
           (user_id, Some(create_user.to_owned()))
         }
       };
@@ -246,7 +245,7 @@ impl RpcImpl for LoginStart {
       .map(|v| ServerRegistration::<OpaqueConf>::deserialize(&v))
       .transpose()?;
 
-    let mut rng = OsRng;
+    let mut rng = OpaqueOsRng;
     let ServerLoginStartResult { message, state } = ServerLogin::<OpaqueConf>::start(
       &mut rng,
       &core.opaque_setup,

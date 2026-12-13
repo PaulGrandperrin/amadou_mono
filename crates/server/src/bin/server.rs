@@ -38,10 +38,10 @@ fn main() -> eyre::Result<()> {
   setup_logger()?;
   let args = Args::parse();
 
-  tokio::runtime::Builder::new_multi_thread()
+  let is_fdb = matches!(args.backend, Backend::Foundationdb);
+  let res = tokio::runtime::Builder::new_multi_thread()
     .enable_all()
-    .build()
-    .unwrap()
+    .build()?
     .block_on(async {
       match args.backend {
         Backend::Optimemdb => {
@@ -76,7 +76,17 @@ fn main() -> eyre::Result<()> {
           http_server::http_server(core, args.port).await
         }
       }
-    })?;
+    });
 
-  Ok(())
+  // Tokio runtime (and any FdbDb handles inside it) has now been dropped.
+  if is_fdb {
+    let stop_res = FdbDb::stop_network();
+    if res.is_ok() {
+      stop_res?;
+    } else if let Err(err) = stop_res {
+      tracing::error!(?err, "Failed to stop FoundationDB network cleanly");
+    }
+  }
+
+  res
 }

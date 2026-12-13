@@ -18,8 +18,7 @@ use foundationdb::tuple::{self, TuplePack, TupleUnpack};
 use h3o::{CellIndex, LatLng, Resolution};
 use num_derive::{FromPrimitive, ToPrimitive};
 use num_traits::{FromPrimitive, ToPrimitive};
-use rand::{Rng, SeedableRng};
-use rand_xoshiro::Xoshiro256PlusPlus;
+use rand::{rngs::Xoshiro256PlusPlus, RngExt, SeedableRng};
 
 use crate::{
   crypto::perm64bits::{permute, KEY_SIZE as PERM64_KEY_SIZE},

@@ -32,4 +32,3 @@ tracing-android = "0.2"
 # required to use tracing in wasm because std::time is not available on wasm
 time = { version = "0.3", features = ["wasm-bindgen"] }
 tracing-subscriber = { version = "0.3", features = [ "time" ]}
-# getrandom = { version = "0.3", features = ["wasm_js"] }

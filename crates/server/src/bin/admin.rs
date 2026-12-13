@@ -1,14 +1,11 @@
-use amadou_common_lib::opaque::OpaqueConf;
+use amadou_common_lib::opaque::{OpaqueConf, OpaqueOsRng};
 use amadou_server::{
   persistence::{fdb::db::FdbDb, traits::DbTrait},
   setup_logger,
 };
 use clap::{Parser, Subcommand};
 use color_eyre::eyre;
-use opaque_ke::{
-  rand::{self, rngs::OsRng, Rng},
-  ServerSetup,
-};
+use opaque_ke::ServerSetup;
 
 #[derive(Debug, Parser)]
 #[command(name = "admin", about = "administration commands")]
@@ -28,7 +25,7 @@ async fn main() -> eyre::Result<()> {
   color_eyre::install()?;
   setup_logger()?;
 
-  let mut rng = OsRng;
+  let mut rng = OpaqueOsRng;
   let db = FdbDb::new().await?;
   let txn = db.create_app_txn().await?;
   let args = Args::parse();
@@ -48,7 +45,7 @@ async fn main() -> eyre::Result<()> {
       }
     }
     Commands::CreateSecretKey => {
-      let secret_key: [u8; 32] = rand::thread_rng().gen(); // 256bits
+      let secret_key: [u8; 32] = rand::random(); // 256bits
 
       // TODO maybe store in config file instead or a vault
 

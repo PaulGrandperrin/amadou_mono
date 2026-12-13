@@ -7,15 +7,20 @@ edition = "2021"
 tracing = "0.1"
 borsh = { version = "1", features = ["derive"] }
 nestify = "0.3"
+# Held at 3.x: 4.x breaks persisted FDB ServerSetup deserialization (https://github.com/facebook/opaque-ke/blob/main/CHANGELOG.md).
 opaque-ke = { version = "3", features = ["argon2"] }
+# Held at 0.5 to match opaque-ke 3.x.
 argon2 = "0.5"
-deoxys = { version = "0.1" }
+deoxys = { version = "0.2.1", features = ["zeroize"] }
 color-eyre = "0.6"
-rand = "0.8"                                         # can't build 0.9 on wasm because of https://github.com/irondash/cargokit/issues/88
-aead = "0.5"
-h3o = "0.8.0"                                        # only used for computing distance between to geopoints
+rand = "0.10.5"
+aead = "0.6.1"
+h3o = "0.11"                                         # only used for computing distance between two geopoints
 # num-traits = "0.2"
 # num-derive = "0.4"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.4", features = ["wasm_js"] }
 
 [lints]
 workspace = true

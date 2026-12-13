@@ -1,13 +1,20 @@
-use std::sync::atomic::AtomicBool;
-
 use color_eyre::eyre::{self};
 
 use crate::persistence::traits::DbTrait;
 
-static FDB_INITIALIZED: AtomicBool = AtomicBool::new(false);
 pub struct FdbDb {
   inner: foundationdb::Database,
-  _guard: foundationdb::api::NetworkAutoStop,
+}
+
+impl FdbDb {
+  /// Explicitly stops and joins the FoundationDB client network thread.
+  ///
+  /// Call this during server teardown after all [`FdbDb`] handles and in-flight
+  /// transactions have been dropped (and never from the FDB network thread itself).
+  pub fn stop_network() -> eyre::Result<()> {
+    foundationdb::api::stop_network()?;
+    Ok(())
+  }
 }
 
 impl DbTrait for FdbDb {
@@ -16,25 +23,12 @@ impl DbTrait for FdbDb {
 
   async fn new() -> eyre::Result<Self> {
     tracing::info!("Initializing FoundationDB");
-    if FDB_INITIALIZED.swap(true, std::sync::atomic::Ordering::SeqCst) {
-      Err(eyre::eyre!("FoundationDB can only be initialized once"))
-    } else {
-      #[expect(
-        unsafe_code,
-        reason = "FoundationDB C library initialization requires unsafe boot()"
-      )]
-      let fdb_guard = {
-        // SAFETY: `FDB_INITIALIZED` guarantees `boot()` runs at most once per process,
-        // and `_guard` is kept on `FdbDb` so the network thread stops before process exit.
-        unsafe { foundationdb::boot() }
-      };
-      let db = foundationdb::Database::default()?;
+    // In foundationdb >= 0.12, `Database::default()` safely and idempotently initializes
+    // the FDB client network. Long-lived binaries call `FdbDb::stop_network()` on shutdown;
+    // short-lived CLI binaries rely on foundationdb's process-exit cleanup.
+    let db = foundationdb::Database::default()?;
 
-      Ok(Self {
-        inner: db,
-        _guard: fdb_guard,
-      })
-    }
+    Ok(Self { inner: db })
   }
 
   async fn create_txn(&self) -> eyre::Result<Self::Txn> {

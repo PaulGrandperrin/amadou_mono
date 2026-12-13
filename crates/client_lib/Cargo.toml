@@ -22,6 +22,7 @@ embedded_server = ["amadou_server"]
 
 [dependencies]
 amadou_common_lib = { workspace = true }
+# Held at 0.12: 0.13 removes rustls-tls-webpki-roots in favor of rustls-platform-verifier (needs Android JNI init) and aws-lc-rs (https://github.com/seanmonstar/reqwest/blob/master/CHANGELOG.md).
 reqwest = { version = "0.12", default-features = false, features = [
   "http2",
   "rustls-tls-webpki-roots",
@@ -29,12 +30,13 @@ reqwest = { version = "0.12", default-features = false, features = [
 borsh = "1"
 tracing = "0.1"
 color-eyre = "0.6"
+# Held at 3.x / 0.5: see crates/common/Cargo.toml.
 opaque-ke = { version = "3", features = ["std"] }
 argon2 = "0.5"
-rand = { version = "0.8", features = ["std"] } # in sync with opaque-ke
+rand = "0.10.5"
 
 # cli only
-rustyline = { version = "15", optional = true }
+rustyline = { version = "19", optional = true }
 tracing-error = { version = "0.2", optional = true }
 tracing-subscriber = { version = "0.3", optional = true, features = [
   "env-filter",
@@ -46,7 +48,7 @@ clap = { version = "4", optional = true, features = ["derive"] }
 amadou_server = { workspace = true, optional = true }
 
 [target.'cfg(tokio_unstable)'.dependencies] # enabled in flake.nix dev shell (RUSTFLAGS)
-console-subscriber = { version = "0.4", optional = true }
+console-subscriber = { version = "0.5", optional = true }
 
 
 [lints]
