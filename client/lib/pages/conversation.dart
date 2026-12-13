@@ -97,6 +97,7 @@ class ConversationPage extends HookConsumerWidget {
                             maxLines: 6,
                             onChanged: (_) { // Update the height of the text field
                               WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (!context.mounted) return;
                                 textFieldHeight.value = (textFieldKey.currentContext?.findRenderObject() as RenderBox?)?.size.height ?? textFieldHeight.value;
                               });
                             },

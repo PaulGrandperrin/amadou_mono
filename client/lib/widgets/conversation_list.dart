@@ -17,7 +17,11 @@ class ConversationListWidget extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scrollController = useScrollController();
     final animController = useAnimationController(duration: const Duration(milliseconds: 500));
-    final animatedTopPadding = CurvedAnimation(parent: animController, curve: Curves.easeInOutCubicEmphasized).drive(Tween(begin: 0.0, end: 60.0));
+    final animatedTopPadding = animController.drive(
+      Tween<double>(begin: 0.0, end: 60.0).chain(
+        CurveTween(curve: Curves.easeInOutCubicEmphasized),
+      ),
+    );
 
     final filterText = useState('');
 
@@ -51,7 +55,11 @@ class ConversationListWidget extends HookConsumerWidget {
                       final i = convs.indexWhere((conv) => conv.userId == k);
                       return i == -1 ? null : i;
                     },
-                    itemBuilder: _buildConversationTile,
+                    itemBuilder: (conv, context, animation, inserting) => _ConversationTile(
+                      key: inserting ? ValueKey(conv.userId) : null,
+                      conversation: conv,
+                      animation: animation,
+                    ),
                     items: filteredConvs,
                     insertDuration: const Duration(milliseconds: 800),
                     removeDuration: const Duration(milliseconds: 800),
@@ -80,27 +88,37 @@ class ConversationListWidget extends HookConsumerWidget {
     );
   }
 
-  Widget _buildConversationTile(Conversation conv, BuildContext context, Animation<double> animation, bool inserting) {
+}
+
+class _ConversationTile extends StatelessWidget {
+  const _ConversationTile({
+    super.key,
+    required this.conversation,
+    required this.animation,
+  });
+
+  final Conversation conversation;
+  final Animation<double> animation;
+
+  @override
+  Widget build(BuildContext context) {
     return SizeTransition(
-      key: inserting ? ValueKey(conv.userId) : null,
       sizeFactor: animation.drive(CurveTween(curve: Curves.easeInOutCubic)),
       child: SlideTransition(
-        position: Tween<Offset>(begin: const Offset(1,0), end: const Offset(0,0)).animate(CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-        )),
+        position: animation.drive(
+          Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero).chain(
+            CurveTween(curve: Curves.easeOutCubic),
+          ),
+        ),
         child: FadeTransition(
-          opacity: Tween<double>(begin: 0, end: 1).animate(CurvedAnimation(
-            parent: animation,
-            curve: const Interval(0.5, 1.0),
-          )),
+          opacity: animation.drive(CurveTween(curve: const Interval(0.5, 1.0))),
           child: ListTile(
-            key: ValueKey(conv.userId),
+            key: ValueKey(conversation.userId),
             leading: const Icon(Icons.person),
-            title: Text(conv.correspondantName),
-            subtitle: conv.messages.isNotEmpty
+            title: Text(conversation.correspondantName),
+            subtitle: conversation.messages.isNotEmpty
                 ? Text(
-                    "${conv.messages.last.isFromMe ? "You" : conv.correspondantName}: ${conv.messages.last.text}",
+                    "${conversation.messages.last.isFromMe ? "You" : conversation.correspondantName}: ${conversation.messages.last.text}",
                     style: TextStyle(color: Colors.grey[400]),
                   )
                 : null,
@@ -110,7 +128,7 @@ class ConversationListWidget extends HookConsumerWidget {
             enabled: true,
             selected: false,
             onTap: () {
-              GoRouter.of(context).go('/conversation/${conv.userId}');
+              GoRouter.of(context).go('/conversation/${conversation.userId}');
             },
             // onLongPress: () {},
           ),

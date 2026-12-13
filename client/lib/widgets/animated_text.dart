@@ -48,9 +48,13 @@ class _AnimatedTextState extends State<AnimatedText> with SingleTickerProviderSt
 
     _controller.value = 1.0; // initialize in a finished state
 
-    _fadeIn = CurvedAnimation(parent: _controller, curve: widget.fadeInCurve);
-    _fadeOut = CurvedAnimation(parent: Tween<double>(begin: 1.0, end: 0.0).animate(_controller), curve: widget.fadeInCurve);
-    _progress = CurvedAnimation(parent: _controller, curve: widget.progressCurve);
+    _fadeIn = _controller.drive(CurveTween(curve: widget.fadeInCurve));
+    _fadeOut = _controller.drive(
+      CurveTween(curve: widget.fadeInCurve).chain(
+        Tween<double>(begin: 1.0, end: 0.0),
+      ),
+    );
+    _progress = _controller.drive(CurveTween(curve: widget.progressCurve));
   }
 
   @override

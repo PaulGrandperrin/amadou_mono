@@ -42,7 +42,7 @@ class AnimatedFilter extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final controller = useAnimationController(duration: const Duration(milliseconds: 500));
-    final animation = CurvedAnimation(parent: controller, curve: Curves.easeInOutCubicEmphasized); // It would be better to use different curves for opening and closing, just like if the tapping gave an impultion to the animation
+    final animation = controller.drive(CurveTween(curve: Curves.easeInOutCubicEmphasized)); // It would be better to use different curves for opening and closing, just like if the tapping gave an impultion to the animation
     final focusNode = useFocusNode();
     final textController = useTextEditingController();
     final active = useState(false);
@@ -64,19 +64,21 @@ class AnimatedFilter extends HookWidget {
     }, [active.value]);
 
     useEffect(() {
-      textController.addListener(() {
+      void onTextChanged() {
         onChanged(textController.text);
         scrollController.animateTo(0, duration: const Duration(milliseconds: 500), curve: Curves.ease);
 
         if (textController.text.isEmpty && !focusNode.hasFocus) {
           active.value = false; // deactivate when unfocused and empty
         }
-      });
-      return null;
+      }
+
+      textController.addListener(onTextChanged);
+      return () => textController.removeListener(onTextChanged);
     }, [textController]);
 
     useEffect(() {
-      focusNode.addListener(() {
+      void onFocusChanged() {
         if (focusNode.hasFocus) {
           active.value = true; // always activate when focused
         } else {
@@ -84,8 +86,10 @@ class AnimatedFilter extends HookWidget {
             active.value = false; // deactivate when unfocused and empty
           }
         }
-      });
-      return null;
+      }
+
+      focusNode.addListener(onFocusChanged);
+      return () => focusNode.removeListener(onFocusChanged);
     }, [focusNode]);
 
     final primaryColor = Theme.of(context).colorScheme.primary;

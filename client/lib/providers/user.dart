@@ -19,7 +19,7 @@ class UserNotifier extends StreamNotifier<drift.User> {
   Stream<drift.User> build() {
     final db = ref.watch(dbProvider);
     return db.watchUser(_userId).map((m) {
-      log.info("streaming user $_userId=$m"); 
+      log.info('streaming user $_userId');
       return m;
     });
   }
