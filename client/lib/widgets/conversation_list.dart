@@ -27,10 +27,18 @@ class ConversationListWidget extends HookConsumerWidget {
 
     final filterText = useState('');
 
-    final convs = ref.watch(conversationsProvider).value ?? [];
+    final convs = ref.watch(conversationsProvider).value ?? const [];
 
-    // TODO: filter convs by conv.correspondantName using filterText.value (and search filteredConvs in findChildIndexCallback)
-    final filteredConvs = convs;
+    final filterNormalized = filterText.value.toLowerCase();
+    final filteredConvs = filterNormalized.isEmpty
+        ? convs
+        : convs
+              .where(
+                (conv) => conv.correspondantName.toLowerCase().contains(
+                  filterNormalized,
+                ),
+              )
+              .toList();
 
     return Stack(
       children: [
@@ -54,11 +62,14 @@ class ConversationListWidget extends HookConsumerWidget {
                   child: child!,
                 ),
                 child: SliverSafeArea(
-                  sliver: DeclarativeSliverAnimatedList(
+                  sliver: DeclarativeSliverAnimatedList<Conversation>(
+                    itemKey: (conv) => conv.userId,
                     findChildIndexCallback: (key) {
                       // for items to have local state, see related issue: https://github.com/flutter/flutter/issues/153922
-                      final k = (key as ValueKey<String>).value;
-                      final i = convs.indexWhere((conv) => conv.userId == k);
+                      if (key is! ValueKey<String>) return null;
+                      final i = filteredConvs.indexWhere(
+                        (conv) => conv.userId == key.value,
+                      );
                       return i == -1 ? null : i;
                     },
                     itemBuilder: (conv, context, animation, inserting) =>
