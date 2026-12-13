@@ -173,4 +173,21 @@ mod tests {
     assert!(AeadBox::unseal::<Secret, Authed, Test, MyKey>(&short_key, &sealed).is_err());
     assert!(AeadBox::unseal::<Secret, Authed, Test, MyKey>(&long_key, &sealed).is_err());
   }
+
+  #[test]
+  fn test_aead_box_known_answer_vector() {
+    // Pinned pre-upgrade Deoxys-II-256 AeadBox bytes (produced with aead 0.5 / deoxys 0.1)
+    // to verify wire compatibility across aead/deoxys crate upgrades.
+    let key: BytesOf<MyKey> = (0u8..KEY_SIZE as u8).collect::<Vec<_>>().into();
+    let pinned: BytesOf<Test> = vec![
+      22, 0, 0, 0, 89, 215, 69, 89, 48, 163, 104, 166, 173, 214, 214, 159, 23, 222, 227, 106, 210,
+      140, 129, 226, 138, 130, 15, 0, 0, 0, 107, 110, 111, 119, 110, 45, 97, 110, 115, 119, 101,
+      114, 45, 97, 100, 178, 225, 31, 231, 201, 47, 72, 240, 71, 124, 90, 128, 131, 135, 68, 66,
+      66, 66, 66, 66, 66, 66, 66, 66, 66, 66, 66, 66, 66, 66, 66,
+    ]
+    .into();
+    let (plain, ad): (BytesOf<Secret>, BytesOf<Authed>) = AeadBox::unseal(&key, &pinned).unwrap();
+    assert_eq!(plain.as_slice(), b"known-answer-plaintext");
+    assert_eq!(ad.as_slice(), b"known-answer-ad");
+  }
 }

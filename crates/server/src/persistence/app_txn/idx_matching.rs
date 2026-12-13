@@ -747,4 +747,18 @@ mod tests {
 
     Ok(())
   }
+
+  #[test]
+  fn xoshiro_cell_shuffle_is_deterministic() {
+    let mut items: Vec<usize> = (0..16).collect();
+    let mut rng = Xoshiro256PlusPlus::seed_from_u64(0x0102_0304_0506_0708);
+    for i in (1..items.len()).rev() {
+      let j = rng.random_range(0..=i);
+      items.swap(i, j);
+    }
+    assert_eq!(
+      items,
+      vec![10, 2, 9, 11, 13, 7, 1, 14, 3, 12, 6, 0, 4, 8, 5, 15]
+    );
+  }
 }

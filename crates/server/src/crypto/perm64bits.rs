@@ -141,4 +141,14 @@ mod tests {
     assert_eq!(input, reversed1);
     assert_eq!(input, reversed2);
   }
+
+  #[test]
+  fn test_speck64_known_answer_vector() {
+    // Pinned pre-upgrade output for TEST_KEY and 0x1122334455667788 to guarantee
+    // persisted FDB geospatial permutation keys never drift across cipher upgrades.
+    let input: u64 = 0x1122334455667788;
+    let expected: u64 = 3_194_376_534_224_932_126;
+    assert_eq!(permute(input, &TEST_KEY), expected);
+    assert_eq!(inverse_permute(expected, &TEST_KEY), input);
+  }
 }
