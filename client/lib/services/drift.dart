@@ -44,7 +44,6 @@ class KV extends Table {
 @DriftDatabase(tables: [Counters, Conversations, Users, KV])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(): super(driftDatabase(name: 'amadou', web: DriftWebOptions(
-    // TODO: update client/web/sqlite3.wasm (sqlite3-3.5.2) and client/web/drift_worker.js (drift-2.36.0); current web assets still target sqlite3 2.x
     sqlite3Wasm: Uri.parse('sqlite3.wasm'),
     driftWorker: Uri.parse('drift_worker.js'),
     onResult: (result) {
