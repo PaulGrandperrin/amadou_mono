@@ -181,7 +181,7 @@ impl RpcImpl for SetCredentials {
 
     tracing::info!(?user_id, ?email);
 
-    let session_token = SessionToken::new(user_id).to_sealed(&core.secret_key_session_token)?;
+    let session_token = SessionToken::new(user_id)?.to_sealed(&core.secret_key_session_token)?;
 
     Ok(Self::Ret { session_token })
   }
@@ -295,7 +295,7 @@ impl RpcImpl for LoginFinish {
     } = opq_state.finish(opq_msg)?;
 
     let session_token =
-      SessionToken::new(user_id.clone()).to_sealed(&core.secret_key_session_token)?;
+      SessionToken::new(user_id.clone())?.to_sealed(&core.secret_key_session_token)?;
 
     let txn = core.db.create_app_txn().await?;
     let client_masterkey = txn
