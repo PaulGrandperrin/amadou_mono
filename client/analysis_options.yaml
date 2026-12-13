@@ -1,5 +1,8 @@
 include: package:flutter_lints/flutter.yaml
 
+plugins:
+  riverpod_lint: ^3.2.0
+
 analyzer:
   language:
     strict-casts: true
@@ -12,8 +15,10 @@ analyzer:
     - "**/*.g.dart"
     - "**/*.freezed.dart"
     - rust_builder/**
-  plugins:
-    - custom_lint
+    - android/**
+    - ios/**
+    - web/**
+    - linux/**
   errors:
     unnecessary_ignore: error
     document_ignores: error

@@ -15,11 +15,8 @@ class Conversation with _$Conversation {
     required this.messages,
   });
 
-  @override
   final String userId;
-  @override
   final String correspondantName;
-  @override
   final List<Message> messages;
 
   factory Conversation.fromDrift(drift.Conversation c, String correspondantName) {

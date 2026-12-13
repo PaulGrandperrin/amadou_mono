@@ -10,7 +10,7 @@ crate-type = ["cdylib", "staticlib"]
 tracing = "0.1"
 tracing-error = "0.2"
 tracing-subscriber = { version = "0.3", features = [ "env-filter" ]}
-flutter_rust_bridge = "=2.12.0"
+flutter_rust_bridge = "=2.13.0"
 amadou_common_lib = { workspace = true }
 
 [dependencies.amadou_client_lib]

@@ -11,9 +11,7 @@ class Message with _$Message {
     required this.isFromMe,
   });
 
-  @override
   final String text;
-  @override
   final bool isFromMe;
 
   factory Message.fromJson(Map<String, Object?> json) => _$MessageFromJson(json);
