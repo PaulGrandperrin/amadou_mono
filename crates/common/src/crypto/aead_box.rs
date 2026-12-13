@@ -46,8 +46,11 @@ impl AeadBox {
   where
     (C, A): AeadTrait<AeadNewtype = T, KeyNewtype = K>,
   {
-    let key = key[0..KEY_SIZE].try_into()?;
-    let cipher = AeadAlgo::new_from_slice(key).unwrap(); // can't fail
+    let key: &[u8; KEY_SIZE] = key
+      .as_slice()
+      .try_into()
+      .map_err(|_| eyre::eyre!("Invalid AEAD key length"))?;
+    let cipher = AeadAlgo::new(Key::<AeadAlgo>::from_slice(key));
     let mut random_nonce = rand::random::<[u8; NONCE_SIZE]>();
 
     // If user provided a nonce, XOR it with our random nonce
@@ -83,7 +86,10 @@ impl AeadBox {
   where
     (C, A): AeadTrait<AeadNewtype = T, KeyNewtype = K>,
   {
-    let key = key[0..KEY_SIZE].try_into()?;
+    let key: &[u8; KEY_SIZE] = key
+      .as_slice()
+      .try_into()
+      .map_err(|_| eyre::eyre!("Invalid AEAD key length"))?;
     let mut me = borsh::from_slice::<Self>(this)?;
     let cipher = DeoxysII256::new(Key::<AeadAlgo>::from_slice(key));
     let tag = Tag::<AeadAlgo>::from_slice(&me.tag);
@@ -137,5 +143,34 @@ mod tests {
     assert_eq!(decrypted_pd, plain_data);
     assert_eq!(decrypted_ad, associated_data);
     Ok(())
+  }
+
+  #[test]
+  fn test_aead_box_rejects_invalid_key_length() {
+    let short_key: BytesOf<MyKey> = vec![0u8; KEY_SIZE - 1].into();
+    let long_key: BytesOf<MyKey> = vec![0u8; KEY_SIZE + 1].into();
+    let plain_data: BytesOf<Secret> = "payload".to_owned().into();
+    let associated_data: BytesOf<Authed> = "ad".to_owned().into();
+
+    assert!(AeadBox::seal::<Secret, Authed, Test, MyKey>(
+      &short_key,
+      plain_data.clone(),
+      associated_data.clone(),
+      None,
+    )
+    .is_err());
+    assert!(AeadBox::seal::<Secret, Authed, Test, MyKey>(
+      &long_key,
+      plain_data.clone(),
+      associated_data.clone(),
+      None,
+    )
+    .is_err());
+
+    let valid_key: BytesOf<MyKey> = vec![7u8; KEY_SIZE].into();
+    let sealed: BytesOf<Test> =
+      AeadBox::seal(&valid_key, plain_data, associated_data, None).unwrap();
+    assert!(AeadBox::unseal::<Secret, Authed, Test, MyKey>(&short_key, &sealed).is_err());
+    assert!(AeadBox::unseal::<Secret, Authed, Test, MyKey>(&long_key, &sealed).is_err());
   }
 }

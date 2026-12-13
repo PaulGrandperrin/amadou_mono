@@ -23,7 +23,7 @@ pub struct ApiClientHttp {
 impl ApiClientTrait for ApiClientHttp {
   async fn new(host: &str, port: u16, ssl: bool, lang: String) -> eyre::Result<Self> {
     Ok(Self {
-      reqwest_client: reqwest::Client::new(),
+      reqwest_client: reqwest::Client::builder().build()?,
       url: format!(
         "http{}://{host}:{port}/{HTTP_PATH}",
         if ssl { "s" } else { "" }

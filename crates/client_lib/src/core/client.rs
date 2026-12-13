@@ -6,6 +6,7 @@ use crate::{
 };
 use amadou_common_lib::{
   api::{
+    error_response::ErrorAction,
     markers::{SessionTokenSealed, UserSecretDataSealed},
     matching_page::MatchingPage,
     matching_profile::MatchingProfile,
@@ -59,15 +60,14 @@ impl Packable for AuthedClientState {
 }
 
 #[cfg(not(debug_assertions))]
-fn argon2_params() -> argon2::Argon2<'static> {
+fn argon2_params() -> eyre::Result<argon2::Argon2<'static>> {
   // https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#argon2id
-  let argon2_params = argon2::Params::new(19456, 2, 1, None).unwrap();
-  let argon2_params = argon2::Argon2::new(
+  let argon2_params = argon2::Params::new(19456, 2, 1, None).map_err(|e| eyre!(e))?;
+  Ok(argon2::Argon2::new(
     argon2::Algorithm::Argon2id,
     argon2::Version::V0x13,
     argon2_params,
-  );
-  argon2_params
+  ))
 }
 
 /// used by Client::signup and AuthedClient::update_credentials
@@ -98,6 +98,8 @@ async fn set_credentials<AC: ApiClientTrait>(
 
   // construct registration
   let opq_msg = RegistrationResponse::deserialize(&opq_msg)?;
+  #[cfg(not(debug_assertions))]
+  let ksf = argon2_params()?;
   let ClientRegistrationFinishResult {
     message: opq_msg,
     export_key,
@@ -115,7 +117,7 @@ async fn set_credentials<AC: ApiClientTrait>(
         #[cfg(debug_assertions)]
         None,
         #[cfg(not(debug_assertions))]
-        Some(&argon2_params()),
+        Some(&ksf),
       ),
     )
     .map_err(|e| eyre!(e))
@@ -196,6 +198,8 @@ impl<AC: ApiClientTrait> Client<AC> {
 
     let opq_msg = CredentialResponse::deserialize(&opq_msg)?;
 
+    #[cfg(not(debug_assertions))]
+    let ksf = argon2_params()?;
     let ClientLoginFinishResult {
       message: opq_msg,
       session_key: _,
@@ -213,7 +217,7 @@ impl<AC: ApiClientTrait> Client<AC> {
         #[cfg(debug_assertions)]
         None,
         #[cfg(not(debug_assertions))]
-        Some(&argon2_params()),
+        Some(&ksf),
       ),
     )?;
 
@@ -257,7 +261,7 @@ impl<AC: ApiClientTrait> AuthedClient<AC> {
       session_token,
       masterkey,
       user_secret_data,
-    } = packed_state.unpack().unwrap(); // TODO handle
+    } = packed_state.unpack().with_action(ErrorAction::Logout)?;
     Ok(Self {
       api_client: client.api_client,
       session_token,
@@ -279,8 +283,7 @@ impl<AC: ApiClientTrait> AuthedClient<AC> {
         masterkey: self.masterkey.clone(),
         user_secret_data: self.user_secret_data.clone(),
       }
-      .pack()
-      .unwrap(), // TODO handle
+      .pack()?,
     )
   }
 
@@ -393,5 +396,74 @@ impl<AC: ApiClientTrait> AuthedClient<AC> {
         page,
       })
       .await
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use crate::api_error::ApiError;
+  use amadou_common_lib::api::rpc::RpcTrait;
+
+  #[derive(Clone)]
+  struct DummyApiClient;
+
+  impl ApiClientTrait for DummyApiClient {
+    async fn new(_host: &str, _port: u16, _ssl: bool, _lang: String) -> eyre::Result<Self> {
+      Ok(Self)
+    }
+
+    async fn call<T: RpcTrait>(&self, _c: T) -> ApiResult<T::Ret> {
+      Err(ApiError::new())
+    }
+  }
+
+  #[test]
+  fn from_packed_state_rejects_corrupt_bytes_with_logout_action() {
+    let valid_authed = AuthedClient {
+      api_client: DummyApiClient,
+      session_token: BytesOf::from(vec![1, 2, 3, 4]),
+      masterkey: BytesOf::from(vec![9; 32]),
+      user_secret_data: UserSecretData::default(),
+    };
+    let mut with_trailing_garbage = valid_authed.get_packed_state().unwrap().into_vec();
+    with_trailing_garbage.push(0xAA);
+
+    for invalid in [vec![], vec![0xff, 0x00, 0x42], with_trailing_garbage] {
+      let client = Client {
+        api_client: DummyApiClient,
+      };
+      let err = AuthedClient::from_packed_state(client, BytesOf::from(invalid))
+        .err()
+        .expect("corrupt packed state must return Err");
+      assert!(matches!(err.rpc_error.action, ErrorAction::Logout));
+      assert!(err.rpc_error.message.is_none());
+      assert!(err.eyre_error.is_some());
+    }
+  }
+
+  #[test]
+  fn packed_state_round_trips() {
+    let mut user_secret_data = UserSecretData::default();
+    user_secret_data
+      .kv
+      .insert("theme".to_owned(), "dark".to_owned());
+    let authed = AuthedClient {
+      api_client: DummyApiClient,
+      session_token: BytesOf::from(vec![1, 2, 3, 4]),
+      masterkey: BytesOf::from(vec![9; 32]),
+      user_secret_data,
+    };
+    let packed = authed.get_packed_state().unwrap();
+    let restored = AuthedClient::from_packed_state(
+      Client {
+        api_client: DummyApiClient,
+      },
+      packed,
+    )
+    .unwrap();
+    assert_eq!(restored.session_token, authed.session_token);
+    assert_eq!(restored.masterkey, authed.masterkey);
+    assert_eq!(restored.user_secret_data.kv, authed.user_secret_data.kv);
   }
 }
