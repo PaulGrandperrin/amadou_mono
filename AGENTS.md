@@ -21,6 +21,7 @@ Priority when goals conflict: (1) long-term maintainability and clarity, (2) ver
 - Match existing conventions; if two conflict, surface the conflict rather than blending them or inventing a third.
 - Never weaken assertions, mock out the unit under test, swallow errors, or add unjustified `#[allow]` / `// ignore:` to get a green check. Stopping honestly beats a lying pass.
 - Mark every shortcut, placeholder, or unhandled case with a `TODO` at its exact site stating what is missing; annotate workarounds and pinned/held-back dependencies with the reason and upstream issue URL.
+- When updating any direct/explicit dependency (`Cargo.toml`, `pubspec.yaml`, `flake.nix`), read its changelog or release notes across the traversed versions (falling back to upstream `git log` if none exists; never guess from memory, and report if unreachable). Proactively apply recommended migrations, deprecation fixes, and removal of obsolete workarounds (proposing larger or behavioral changes first, and keeping non-trivial adoptions in a separate commit from the dependency bump).
 - Keep unchecked prose focused on *why* (invariants, constraints, rejected alternatives), maximally concise, and increasingly high-level the farther it sits from code; prefer types, tests, and compiler-checked doc links first.
 
 ## Core Rust Rules
