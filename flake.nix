@@ -113,7 +113,7 @@
               (craneLib.fileset.commonCargoSources ./client/rust)
             ];
           };
-          cargoExtraArgs = "-p amadou_server";
+          cargoExtraArgs = "--locked -p amadou_server";
           nativeBuildInputs = [ pkgsWithRust.clang ]; # for foundationdb-sys crate
           buildInputs = [ fdb ];
           LIBCLANG_PATH = "${pkgsWithRust.libclang.lib}/lib/"; # for foundationdb-sys crate

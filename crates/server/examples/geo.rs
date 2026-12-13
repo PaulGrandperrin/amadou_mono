@@ -4,8 +4,11 @@ use h3o::{LatLng, Resolution};
 
 fn main() -> eyre::Result<()> {
   let args: Vec<String> = std::env::args().collect();
-  if args.len() < 4 {
-    eprintln!("Usage: {} <latitude> <longitude> <search_radius>", args[0]);
+  if args.len() != 5 {
+    eprintln!(
+      "Usage: {} <latitude> <longitude> <resolution> <search_radius>",
+      args[0]
+    );
     std::process::exit(1);
   }
   let latitude: f64 = args[1].parse().expect("latitude must be a float");
