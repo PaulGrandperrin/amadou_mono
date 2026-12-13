@@ -142,10 +142,10 @@
             "32" # drift
             "33" # vibration
             "34" # integration tests
-            "35" # android-35 emulator / build tools
+            "35" # android-35 emulator / jni
             "36" # flutter
           ];
-          buildToolsVersions = [ "35.0.0" ]; # aapt2, apksigner.. flutter needs this version
+          buildToolsVersions = [ "36.0.0" ]; # aapt2, apksigner.. AGP 9 / Flutter 3.50 requires 36.0.0
           #platformToolsVersion = "33.0.3";
           abiVersions = [ "x86_64" ]; # for emulator
           includeEmulator = true;
