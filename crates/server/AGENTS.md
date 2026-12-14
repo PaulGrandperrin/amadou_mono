@@ -1,8 +1,13 @@
 # Server & Persistence Rules
 
-- **Layering:** Keep low-level backends (`DbTrait`/`TxnTrait`), high-level transactions (`HighLevelTxn`), and domain operations (`AppTxn`) cleanly separated. Isolate external I/O behind narrow traits with behavior-faithful in-memory fakes.
-- **Schemas & storage:** Treat wire formats (Borsh in `amadou_common_lib`) and storage key layouts as permanent cross-platform contracts (explicit versioning, append-only discriminants and ring versions, explicit endianness). Design keys and indexes for online migration and even load distribution.
-- **Bounds & indexes:** Bound work on every request, range scan (`limit`), and shutdown path. Make secondary index / fast-path approximations conservative supersets followed by exact verification.
-- **Transaction lifecycles:** Every mutating `HighLevelTxn` / `AppTxn` path must explicitly call `.commit().await?` or `.cancel()`; preserve the `Drop` dirty-transaction guard. Never hold `std::sync` locks across `.await` in in-memory fakes.
-- **Security & errors:** Never optimize constant-work security paths into lazy branches; keep `Debug` and logs secret-free. Model expected domain outcomes as typed `#[must_use]` values and strictly separate internal diagnostics (`unexpected_error`) from sparse client-facing errors (`ErrorAction` + optional localized message; uniform opaque error for malformed requests).
-- **Safety defaults & conformance:** Keep dev and prod data in separate subspaces (`SUBSPACE`), and gate dev shortcuts and destructive operations so release builds fail closed (`#[cfg(not(debug_assertions))]`). Verify backend changes with shared concurrency/conflict conformance suites (`duplicate_tests!`) on both single- and multi-threaded Tokio runtimes.
+## Security, Contracts & Safety Defaults
+- **Permanent contracts:** Never mutate or reorder existing Borsh discriminants (`amadou_common_lib`), storage key layouts, or ring versions; append new versions instead. Use explicit versioning and endianness, and design keys and indexes for online migration and even load distribution.
+- **Constant-work security:** Never optimize constant-work security paths into lazy short-circuit branches.
+- **Errors & domain outcomes:** Model expected domain outcomes as typed `#[must_use]` values. Never leak internal diagnostics (`unexpected_error`) to clients; return only a sparse `ErrorAction` plus optional localized message, and one uniform opaque error for malformed requests.
+- **Fail-closed defaults:** Preserve dev/prod subspace separation (`SUBSPACE`), and gate dev shortcuts and destructive operations so release builds fail closed (`#[cfg(not(debug_assertions))]`).
+
+## Persistence, Bounds & Conformance
+- **Transaction lifecycles:** Every mutating `HighLevelTxn` / `AppTxn` path must explicitly call `.commit().await?` or `.cancel()`; never weaken or bypass the `Drop` dirty-transaction guard.
+- **Bounds & indexes:** Never leave a request, range scan (`limit`), or shutdown path unbounded. Keep secondary-index and fast-path approximations conservative supersets followed by exact verification.
+- **Layering & fakes:** Keep low-level backends (`DbTrait`/`TxnTrait`), `HighLevelTxn`, and `AppTxn` separated; isolate external I/O behind narrow traits with behavior-faithful in-memory fakes.
+- **Conformance testing:** Verify backend changes with shared concurrency/conflict conformance suites (`duplicate_tests!`) on both single- and multi-threaded Tokio runtimes.
