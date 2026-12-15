@@ -139,11 +139,8 @@
       devenv.shells.default = let
         androidSdk = ((pkgs.androidenv.override {licenseAccepted = true;}).composeAndroidPackages {
           platformVersions = [
-            "32" # legacy Android SDK level (kept while verifying transitive plugins)
-            "33" # legacy Android SDK level (vibration 3.3.0 uses compileSdk 34)
-            "34" # vibration
-            "35" # android-35 emulator / jni
-            "36" # flutter / integration_test
+            "35" # android-35 emulator / jni / jni_flutter
+            "36" # flutter / integration_test / rust_lib_amadou
           ];
           buildToolsVersions = [ "36.0.0" ]; # aapt2, apksigner.. AGP 9 / Flutter 3.50 requires 36.0.0
           #platformToolsVersion = "33.0.3";
