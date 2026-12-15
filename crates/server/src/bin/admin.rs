@@ -1,4 +1,4 @@
-use amadou_common_lib::opaque::{OpaqueConf, OpaqueOsRng};
+use amadou_common_lib::opaque::OpaqueConf;
 use amadou_server::{
   persistence::{fdb::db::FdbDb, traits::DbTrait},
   setup_logger,
@@ -6,7 +6,7 @@ use amadou_server::{
 use clap::{Parser, Subcommand};
 use color_eyre::eyre;
 use opaque_ke::ServerSetup;
-use rand::{rngs::SysRng, TryRng};
+use rand::{rand_core::UnwrapErr, rngs::SysRng, TryRng};
 
 #[derive(Debug, Parser)]
 #[command(name = "admin", about = "administration commands")]
@@ -26,7 +26,7 @@ async fn main() -> eyre::Result<()> {
   color_eyre::install()?;
   setup_logger()?;
 
-  let mut rng = OpaqueOsRng;
+  let mut rng = UnwrapErr(SysRng);
   let db = FdbDb::new().await?;
   let txn = db.create_app_txn().await?;
   let args = Args::parse();

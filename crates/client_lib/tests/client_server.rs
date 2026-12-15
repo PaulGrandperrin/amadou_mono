@@ -87,9 +87,30 @@ async fn basic() -> eyre::Result<()> {
 
   assert_eq!(all_user_ids.len(), 1);
 
+  client
+    .user_secret_data
+    .kv
+    .insert("k".to_string(), "secret-val".to_string());
+  client.set_secret_data().await.unwrap();
+
   client.update_credentials("b", "b").await.unwrap();
 
   let client = client.logout();
+
+  // Negative login cases: wrong password, stale password, and unregistered email (dummy record).
+  assert!(client.login("b", "wrong").await.is_err());
+  assert!(client.login("b", "a").await.is_err());
+  assert!(client.login("nonexistent", "pw").await.is_err());
+
+  // Happy-path login verifies OPAQUE LoginStart/LoginFinish and export_key -> masterkey unseal.
+  let authed = client.login("b", "b").await.unwrap();
+  assert_eq!(authed.get_email().await.unwrap(), "b");
+  assert_eq!(
+    authed.user_secret_data.kv.get("k").map(String::as_str),
+    Some("secret-val")
+  );
+  let client = authed.logout();
+
   client
     .signup("a", "a", matching_profile.clone())
     .await

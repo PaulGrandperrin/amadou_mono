@@ -14,16 +14,16 @@ use amadou_common_lib::{
   constants::APP_ID,
   crypto::sealed::Sealable,
   newtypes::bytes_of::{BytesOf, Packable},
-  opaque::{OpaqueConf, OpaqueOsRng},
+  opaque::OpaqueConf,
 };
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::OptionExt;
 use opaque_ke::{
   CredentialFinalization, CredentialRequest, Identifiers, RegistrationRequest, RegistrationUpload,
-  ServerLogin, ServerLoginFinishResult, ServerLoginStartParameters, ServerLoginStartResult,
+  ServerLogin, ServerLoginFinishResult, ServerLoginParameters, ServerLoginStartResult,
   ServerRegistration,
 };
-use rand::{rngs::SysRng, TryRng};
+use rand::{rand_core::UnwrapErr, rngs::SysRng, TryRng};
 
 use crate::{
   core::{Core, RpcImpl},
@@ -196,6 +196,7 @@ struct ServerLoginState {
   // TODO wrap in version enum
   opq_state: BytesOf<OpaqueLoginState>,
   user_id: BytesOf<UserId>,
+  email: String,
   // secret_masterkey: SecretBox<Masterkey>,
   // version_masterkey: u32,
   // TODO add timestamp to limit the lifetime
@@ -252,14 +253,14 @@ impl RpcImpl for LoginStart {
       .map(|v| ServerRegistration::<OpaqueConf>::deserialize(&v))
       .transpose()?;
 
-    let mut rng = OpaqueOsRng;
+    let mut rng = UnwrapErr(SysRng);
     let ServerLoginStartResult { message, state } = ServerLogin::<OpaqueConf>::start(
       &mut rng,
       &core.opaque_setup,
       optional_opaque_registration, // NOTE it is important to pass None if the user is not registered to avoid leaking registration status
       opq_msg,
       user_id.as_ref(),
-      ServerLoginStartParameters {
+      ServerLoginParameters {
         context: None,
         identifiers: Identifiers {
           client: Some(email.as_bytes()),
@@ -271,9 +272,13 @@ impl RpcImpl for LoginStart {
     let opq_msg = message.serialize().to_vec().into();
     let opq_state = state.serialize().to_vec().into();
 
-    let secret_server_state = ServerLoginState { opq_state, user_id }
-      .pack()?
-      .seal(&core.secret_key_login_state, None)?;
+    let secret_server_state = ServerLoginState {
+      opq_state,
+      user_id,
+      email,
+    }
+    .pack()?
+    .seal(&core.secret_key_login_state, None)?;
 
     Ok(Self::Ret {
       secret_server_state,
@@ -290,7 +295,11 @@ impl RpcImpl for LoginFinish {
     } = self;
 
     let opq_msg = CredentialFinalization::deserialize(&opq_msg)?;
-    let ServerLoginState { opq_state, user_id } = secret_server_state
+    let ServerLoginState {
+      opq_state,
+      user_id,
+      email,
+    } = secret_server_state
       .unseal(&core.secret_key_login_state)?
       .unpack()?;
 
@@ -298,7 +307,16 @@ impl RpcImpl for LoginFinish {
 
     let ServerLoginFinishResult {
       session_key: _session_key,
-    } = opq_state.finish(opq_msg)?;
+    } = opq_state.finish(
+      opq_msg,
+      ServerLoginParameters {
+        context: None,
+        identifiers: Identifiers {
+          client: Some(email.as_bytes()),
+          server: Some(APP_ID.as_bytes()),
+        },
+      },
+    )?;
 
     let session_token =
       SessionToken::new(user_id.clone())?.to_sealed(&core.secret_key_session_token)?;

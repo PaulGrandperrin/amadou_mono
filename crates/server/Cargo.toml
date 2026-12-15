@@ -54,13 +54,12 @@ foundationdb = { version = "0.12", features = [
 borsh = { version = "1", features = ["derive"] }
 
 
-# Held at 3.x: see crates/common/Cargo.toml.
-opaque-ke = { version = "3", features = ["std"] }
+opaque-ke = { workspace = true }
 blake3 = "1"
 aes = "0.9.4"
 speck-cipher = "0.1.0"
 cipher = "0.5.2"
-rand = "0.10.5"
+rand = { workspace = true }
 itertools = "0.15"
 
 amadou_common_lib = { workspace = true }

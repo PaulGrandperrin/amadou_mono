@@ -20,7 +20,6 @@ use amadou_common_lib::{
   },
   constants::APP_ID,
   newtypes::bytes_of::{BytesOf, Packable},
-  opaque::OpaqueOsRng,
 };
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::{self, eyre};
@@ -29,7 +28,7 @@ use opaque_ke::{
   ClientRegistration, ClientRegistrationFinishParameters, ClientRegistrationFinishResult,
   ClientRegistrationStartResult, CredentialResponse, Identifiers, RegistrationResponse,
 };
-use rand::{rngs::SysRng, TryRng};
+use rand::{rand_core::UnwrapErr, rngs::SysRng, TryRng};
 
 use super::ClientMasterkey;
 
@@ -78,7 +77,7 @@ async fn set_credentials<AC: ApiClientTrait>(
   password: &str,
   masterkey: BytesOf<ClientMasterkey>,
 ) -> ApiResult<BytesOf<SessionTokenSealed>> {
-  let mut rng = OpaqueOsRng;
+  let mut rng = UnwrapErr(SysRng);
 
   // construct registration request
   let ClientRegistrationStartResult { state, message } =
@@ -178,7 +177,7 @@ impl<AC: ApiClientTrait> Client<AC> {
   }
 
   pub async fn login(&self, email: &str, password: &str) -> ApiResult<AuthedClient<AC>> {
-    let mut rng = OpaqueOsRng;
+    let mut rng = UnwrapErr(SysRng);
 
     let ClientLoginStartResult {
       message: opq_msg,
@@ -208,6 +207,7 @@ impl<AC: ApiClientTrait> Client<AC> {
       export_key,
       server_s_pk: _,
     } = opq_state.finish(
+      &mut rng,
       password.as_bytes(),
       opq_msg,
       ClientLoginFinishParameters::new(

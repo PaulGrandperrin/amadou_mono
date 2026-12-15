@@ -31,10 +31,9 @@ reqwest = { version = "0.12", default-features = false, features = [
 borsh = { version = "1", features = ["derive"] }
 tracing = "0.1"
 color-eyre = "0.6"
-# Held at 3.x / 0.5: see crates/common/Cargo.toml.
-opaque-ke = { version = "3", features = ["std"] }
-argon2 = "0.5"
-rand = "0.10.5"
+opaque-ke = { workspace = true }
+argon2 = { workspace = true }
+rand = { workspace = true }
 
 # cli only
 rustyline = { version = "19", optional = true }

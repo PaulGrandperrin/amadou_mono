@@ -7,6 +7,13 @@ members = ["crates/server", "crates/common", "crates/client_lib", "client/rust"]
 amadou_common_lib = { path = "crates/common" }
 amadou_client_lib = { path = "crates/client_lib", default-features = false }
 amadou_server = { path = "crates/server" }
+# Pre-release required to resolve RUSTSEC-2026-0620 (curve25519-dalek >= 5.1.0) and
+# RUSTSEC-2026-0387 (crypto-bigint >= 0.7.9) and align on rand 0.10 / argon2 0.6.
+# TODO: Switch to stable `5` once opaque-ke 5.0.0 is released (https://github.com/facebook/opaque-ke).
+opaque-ke = "5.0.0-pre.0"
+argon2 = "0.6"
+sha2 = "0.11"
+rand = "0.10.5"
 
 #[patch.crates-io]
 #foundationdb-tuple = {path = "../foundationdb-rs/foundationdb-tuple"}
