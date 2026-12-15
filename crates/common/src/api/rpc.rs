@@ -1,5 +1,4 @@
 use borsh::{BorshDeserialize, BorshSerialize};
-use nestify::nest;
 use std::fmt::Debug;
 
 use crate::newtypes::bytes_of::BytesOf;
@@ -22,68 +21,113 @@ pub trait RpcTrait: Debug + BorshDeserialize {
 // -- Request types ---
 // NOTE: Pre-release wire protocol is not frozen yet; intentionally deferring golden Borsh
 // byte-vector tests and migration compatibility shims until launch.
-nest! {
-  #[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]*
-  pub struct Request {
-    pub rpc: pub enum RpcEnum {
-      Greet(pub struct Greet {
-        pub session_token: BytesOf<SessionTokenSealed>,
-        pub name: String,
-      }),
-      NewCredentials(pub struct NewCredentials { // used for registration, password change and email change. followed by SetCredentials
-        pub opq_msg: BytesOf<OpqMsgRegStart>,
-        pub email: String,
-        pub action: pub enum NewCredentialsAction {
-          Create((BytesOf<UserSecretDataSealed>, MatchingProfile)),
-          Update(BytesOf<SessionTokenSealed>),
-        },
-      }),
-      SetCredentials(pub struct SetCredentials { // commits credentials after NewCredentials call
-        pub secret_server_state: BytesOf<ServerRegistrationStateSealed>,
-        pub opq_msg: BytesOf<OpqMsgRegFinish>,
-        pub client_masterkey: BytesOf<UserMasterkeySealed>,
-      }),
-      LoginStart(pub struct LoginStart {
-        pub email: String,
-        pub opq_msg: BytesOf<OpqMsgLogStart>,
-      }),
-      LoginFinish(pub struct LoginFinish {
-        pub secret_server_state: BytesOf<ServerLoginStateSealed>,
-        pub opq_msg: BytesOf<OpqMsgLogFinish>,
-      }),
-      GetUserEmail(pub struct GetUserEmail {
-        pub session_token: BytesOf<SessionTokenSealed>,
-      }),
-      GetUserSecretData(pub struct GetUserSecretData {
-        pub session_token: BytesOf<SessionTokenSealed>,
-      }),
-      SetUserSecretData(pub struct SetUserSecretData {
-        pub session_token: BytesOf<SessionTokenSealed>,
-        pub user_secret_data: BytesOf<UserSecretDataSealed>
-      }),
-      GetUserMatchingProfile(pub struct GetUserMatchingProfile {
-        pub session_token: BytesOf<SessionTokenSealed>,
-      }),
-      SetUserMatchingProfile(pub struct SetUserMatchingProfile {
-        pub session_token: BytesOf<SessionTokenSealed>,
-        pub matching_profile: MatchingProfile,
-      }),
-      GetUserMatchingQuery(pub struct GetUserMatchingQuery {
-        pub session_token: BytesOf<SessionTokenSealed>,
-      }),
-      SetUserMatchingQuery(pub struct SetUserMatchingQuery {
-        pub session_token: BytesOf<SessionTokenSealed>,
-        pub matching_query: MatchingQuery,
-      }),
-      GetUserMatchingPage(pub struct GetUserMatchingPage {
-        pub session_token: BytesOf<SessionTokenSealed>,
-        pub page: MatchingPage,
-      }),
-    },
-    pub client_version: String, // TODO split into platform, api support and build
-    /// used for RpcError.message localization
-    pub lang: String,
-  }
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
+pub struct Request {
+  pub rpc: RpcEnum,
+  pub client_version: String, // TODO split into platform, api support and build
+  /// used for RpcError.message localization
+  pub lang: String,
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
+pub enum RpcEnum {
+  Greet(Greet),
+  NewCredentials(NewCredentials),
+  SetCredentials(SetCredentials),
+  LoginStart(LoginStart),
+  LoginFinish(LoginFinish),
+  GetUserEmail(GetUserEmail),
+  GetUserSecretData(GetUserSecretData),
+  SetUserSecretData(SetUserSecretData),
+  GetUserMatchingProfile(GetUserMatchingProfile),
+  SetUserMatchingProfile(SetUserMatchingProfile),
+  GetUserMatchingQuery(GetUserMatchingQuery),
+  SetUserMatchingQuery(SetUserMatchingQuery),
+  GetUserMatchingPage(GetUserMatchingPage),
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
+pub struct Greet {
+  pub session_token: BytesOf<SessionTokenSealed>,
+  pub name: String,
+}
+
+/// Used for registration, password change, and email change; followed by [`SetCredentials`].
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
+pub struct NewCredentials {
+  pub opq_msg: BytesOf<OpqMsgRegStart>,
+  pub email: String,
+  pub action: NewCredentialsAction,
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
+pub enum NewCredentialsAction {
+  Create((BytesOf<UserSecretDataSealed>, MatchingProfile)),
+  Update(BytesOf<SessionTokenSealed>),
+}
+
+/// Commits credentials after a [`NewCredentials`] call.
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
+pub struct SetCredentials {
+  pub secret_server_state: BytesOf<ServerRegistrationStateSealed>,
+  pub opq_msg: BytesOf<OpqMsgRegFinish>,
+  pub client_masterkey: BytesOf<UserMasterkeySealed>,
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
+pub struct LoginStart {
+  pub email: String,
+  pub opq_msg: BytesOf<OpqMsgLogStart>,
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
+pub struct LoginFinish {
+  pub secret_server_state: BytesOf<ServerLoginStateSealed>,
+  pub opq_msg: BytesOf<OpqMsgLogFinish>,
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
+pub struct GetUserEmail {
+  pub session_token: BytesOf<SessionTokenSealed>,
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
+pub struct GetUserSecretData {
+  pub session_token: BytesOf<SessionTokenSealed>,
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
+pub struct SetUserSecretData {
+  pub session_token: BytesOf<SessionTokenSealed>,
+  pub user_secret_data: BytesOf<UserSecretDataSealed>,
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
+pub struct GetUserMatchingProfile {
+  pub session_token: BytesOf<SessionTokenSealed>,
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
+pub struct SetUserMatchingProfile {
+  pub session_token: BytesOf<SessionTokenSealed>,
+  pub matching_profile: MatchingProfile,
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
+pub struct GetUserMatchingQuery {
+  pub session_token: BytesOf<SessionTokenSealed>,
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
+pub struct SetUserMatchingQuery {
+  pub session_token: BytesOf<SessionTokenSealed>,
+  pub matching_query: MatchingQuery,
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone)]
+pub struct GetUserMatchingPage {
+  pub session_token: BytesOf<SessionTokenSealed>,
+  pub page: MatchingPage,
 }
 
 // --- RPC return types ---

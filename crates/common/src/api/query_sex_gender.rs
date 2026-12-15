@@ -2,24 +2,27 @@ use std::str::FromStr;
 
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::{self, bail};
-use nestify::nest;
 
 use super::profile_sex_gender::{ProfileBirthSex, ProfileGender, ProfileSexGender};
 
-nest! {
-  #[derive(BorshSerialize, BorshDeserialize, Debug, Clone, PartialEq)]*
-  pub struct QuerySexGender {
-    pub birth_sex: pub struct QueryBirthSex {
-      pub female: bool,
-      pub male: bool,
-      pub other_or_unspecified: bool,
-    },
-    pub gender: pub struct QueryGender {
-      pub female: bool,
-      pub male: bool,
-      pub other_or_unspecified: bool,
-    }
-  }
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone, PartialEq)]
+pub struct QuerySexGender {
+  pub birth_sex: QueryBirthSex,
+  pub gender: QueryGender,
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone, PartialEq)]
+pub struct QueryBirthSex {
+  pub female: bool,
+  pub male: bool,
+  pub other_or_unspecified: bool,
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone, PartialEq)]
+pub struct QueryGender {
+  pub female: bool,
+  pub male: bool,
+  pub other_or_unspecified: bool,
 }
 
 impl QuerySexGender {

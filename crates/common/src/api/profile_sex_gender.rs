@@ -2,26 +2,27 @@ use std::str::FromStr;
 
 use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::{self, bail};
-use nestify::nest;
 
-nest! {
-  #[derive(BorshSerialize, BorshDeserialize, Debug, Clone, PartialEq)]*
-  pub struct ProfileSexGender {
-    pub birth_sex:
-      #[borsh(use_discriminant = true)]
-      pub enum ProfileBirthSex {
-        Female = 0,
-        Male = 1,
-        OtherOrUnspecified = 2,
-      },
-    pub gender:
-      #[borsh(use_discriminant = true)]
-      pub enum ProfileGender {
-        Female = 0,
-        Male = 1,
-        OtherOrUnspecified = 2,
-      },
-  }
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone, PartialEq)]
+pub struct ProfileSexGender {
+  pub birth_sex: ProfileBirthSex,
+  pub gender: ProfileGender,
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone, PartialEq)]
+#[borsh(use_discriminant = true)]
+pub enum ProfileBirthSex {
+  Female = 0,
+  Male = 1,
+  OtherOrUnspecified = 2,
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Debug, Clone, PartialEq)]
+#[borsh(use_discriminant = true)]
+pub enum ProfileGender {
+  Female = 0,
+  Male = 1,
+  OtherOrUnspecified = 2,
 }
 
 impl FromStr for ProfileSexGender {

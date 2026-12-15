@@ -7,7 +7,6 @@ publish = false
 [dependencies]
 tracing = "0.1"
 borsh = { version = "1", features = ["derive"] }
-nestify = "0.3"
 # Held at 3.x: 4.x breaks persisted FDB ServerSetup deserialization (https://github.com/facebook/opaque-ke/blob/main/CHANGELOG.md).
 opaque-ke = { version = "3", features = ["argon2"] }
 # Held at 0.5 to match opaque-ke 3.x.
