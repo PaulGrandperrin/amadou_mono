@@ -80,33 +80,79 @@ impl<E: Into<EyreError>> From<E> for ServerError {
 
 pub type ServerResult<T> = StdResult<T, ServerError>;
 
+#[doc(hidden)]
+pub use color_eyre::eyre as __eyre;
+
 #[macro_export]
 macro_rules! server_err {
-    ($msg:literal $(,)?) => ({
-        let error = color_eyre::eyre::private::format_err(color_eyre::eyre::private::format_args!($msg));
-        error
-    });
-    ($err:expr $(,)?) => ({
-        use color_eyre::eyre::private::kind::*;
-        let error = match $err {
-            error => (&error).eyre_kind().new(error),
-        };
-        error
-    });
-    ($fmt:expr, $($arg:tt)*) => {
-        color_eyre::eyre::private::new_adhoc(color_eyre::eyre::private::format!($fmt, $($arg)*))
-    };
+  ($($arg:tt)*) => {
+    $crate::error::ServerError::from($crate::error::__eyre::eyre!($($arg)*))
+  };
 }
 
 #[macro_export]
 macro_rules! server_bail {
-  ($msg:literal $(,)?) => {
-    return color_eyre::eyre::private::Err(color_eyre::eyre::eyre!($msg).into());
+  ($($arg:tt)*) => {
+    return ::std::result::Result::Err($crate::server_err!($($arg)*));
   };
-  ($err:expr $(,)?) => {
-    return color_eyre::eyre::private::Err(color_eyre::eyre::eyre!($err).into());
-  };
-  ($fmt:expr, $($arg:tt)*) => {
-    return color_eyre::eyre::private::Err(color_eyre::eyre::eyre!($fmt, $($arg)*).into());
-  };
+}
+
+#[cfg(test)]
+mod tests {
+  use std::io;
+
+  use super::*;
+
+  #[test]
+  fn server_err_builds_unexpected_error_from_literal_format_and_error() {
+    let from_lit = server_err!("boom");
+    assert!(from_lit.rpc_error.message.is_none());
+    assert!(matches!(from_lit.rpc_error.action, ErrorAction::None));
+    assert_eq!(
+      from_lit.unexpected_error.map(|e| e.to_string()).as_deref(),
+      Some("boom")
+    );
+
+    let code = 42;
+    let from_fmt = server_err!("failed with code {code}");
+    assert_eq!(
+      from_fmt.unexpected_error.map(|e| e.to_string()).as_deref(),
+      Some("failed with code 42")
+    );
+
+    let from_io = server_err!(io::Error::other("disk full"));
+    assert_eq!(
+      from_io.unexpected_error.map(|e| e.to_string()).as_deref(),
+      Some("disk full")
+    );
+  }
+
+  #[test]
+  fn server_bail_returns_server_error() {
+    fn bail_lit() -> ServerResult<()> {
+      server_bail!("email already registered");
+    }
+
+    fn bail_fmt(n: usize) -> ServerResult<()> {
+      server_bail!("count={n}");
+    }
+
+    let err = bail_lit().err();
+    assert_eq!(
+      err
+        .and_then(|e| e.unexpected_error)
+        .map(|e| e.to_string())
+        .as_deref(),
+      Some("email already registered")
+    );
+
+    let err = bail_fmt(7).err();
+    assert_eq!(
+      err
+        .and_then(|e| e.unexpected_error)
+        .map(|e| e.to_string())
+        .as_deref(),
+      Some("count=7")
+    );
+  }
 }
