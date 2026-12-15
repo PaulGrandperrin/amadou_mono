@@ -18,7 +18,7 @@ amadou_common_lib = { workspace = true }
 workspace = true
 #features = [ "embedded_server" ]
 
-# TODO: when promoting unwrap_used/expect_used/pedantic/missing_debug_implementations/unreachable_pub in [workspace.lints], add matching #[expect] attributes on mod frb_generated as needed
+# TODO: when promoting remaining deferred lints (rest_pattern_accessible_field/as_conversions/indexing_slicing/pedantic/missing_debug_implementations/unreachable_pub) in [workspace.lints], add matching #[expect] attributes on mod frb_generated as needed
 [lints]
 workspace = true
 

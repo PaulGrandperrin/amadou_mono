@@ -6,7 +6,7 @@ Maps project concepts to their canonical types and modules so prompts, ADRs, and
 | :--- | :--- | :--- |
 | **Typed byte wrapper** | `BytesOf<T>` (`crates/common/src/newtypes/bytes_of.rs`) | Phantom-typed byte buffer preventing cross-purpose byte misuse. |
 | **Pack / Seal pipeline** | `Packable`, `Sealable`, `AeadBox` (`crates/common/src/crypto/`) | Borsh serialization (`Packable`) followed by domain-typed AEAD sealing (`Sealable`). |
-| **Wire RPC contract** | `Request`, `RpcEnum`, `RpcTrait` (`crates/common/src/api/rpc.rs`) | Append-only Borsh client/server RPC definitions statically coupling requests to `Ret` types. |
+| **Wire RPC contract** | `Request`, `RpcEnum`, `RpcTrait` (`crates/common/src/api/rpc.rs`) | Borsh client/server RPC definitions statically coupling requests to `Ret` types (append-only once in production). |
 | **Client-facing error** | `Response<T>`, `RpcError`, `ErrorAction` (`crates/common/src/api/error_response.rs`) | Sparse client recovery action + optional localized message, separated from internal `ServerError::unexpected_error`. |
 | **Server RPC handler** | `Core`, `RpcImpl` (`crates/server/src/core.rs`, `rpc.rs`) | Dispatches `RpcEnum`, logs internal errors, and maps to `Response`. |
 | **Storage backend traits** | `DbTrait`, `TxnTrait` (`crates/server/src/persistence/traits.rs`) | Narrow KV/transaction abstraction implemented by `FdbDb`, `OptiMemDb`, and `PessMemDb` with shared `duplicate_tests!` conformance. |
