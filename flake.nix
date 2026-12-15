@@ -341,23 +341,23 @@
           check-codegen.exec = ''
             set -euo pipefail
             cd "$DEVENV_ROOT/client"
-            hash_generated() {
-              find rust/src/frb_generated.rs lib/rust_ffi lib -maxdepth 5 \
-                \( -path 'rust/src/frb_generated.rs' -o -path 'lib/rust_ffi/*' -o -name '*.g.dart' -o -name '*.freezed.dart' \) \
+            hash_frb_generated() {
+              find rust/src/frb_generated.rs lib/rust_ffi -maxdepth 5 \
+                \( -path 'rust/src/frb_generated.rs' -o -path 'lib/rust_ffi/*' \) \
                 -type f 2>/dev/null | LC_ALL=C sort | xargs -r sha256sum
             }
-            before="$(hash_generated)"
+            before="$(hash_frb_generated)"
             flutter_rust_bridge_codegen generate
-            dart run build_runner build
-            after="$(hash_generated)"
+            after="$(hash_frb_generated)"
             if [ -n "$before" ] && [ "$before" != "$after" ]; then
-              echo "Generated FFI/Dart bindings drifted from previously generated outputs; inspect and re-run checks." >&2
+              echo "Generated FFI bindings drifted from previously generated outputs; inspect and re-run checks." >&2
               exit 1
             fi
             if [ ! -f rust/src/frb_generated.rs ]; then
               echo "check-codegen: client/rust/src/frb_generated.rs missing after codegen." >&2
               exit 1
             fi
+            dart run build_runner build --only-check
             cd "$DEVENV_ROOT"
             cargo check -p rust_lib_amadou
           '';
