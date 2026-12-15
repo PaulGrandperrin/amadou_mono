@@ -19,12 +19,6 @@ allow = [
   "MIT",
   "Unicode-3.0",
 ]
-# Scope weak file-level copyleft (MPL-2.0) to the server-side `im` subtree rather than allowing globally.
-exceptions = [
-  { allow = ["MPL-2.0"], crate = "im" },
-  { allow = ["MPL-2.0"], crate = "bitmaps" },
-  { allow = ["MPL-2.0"], crate = "sized-chunks" },
-]
 
 [licenses.private]
 ignore = true
@@ -35,6 +29,7 @@ wildcards = "deny"
 allow-wildcard-paths = true
 deny = [
   { crate = "chrono", reason = "Unmaintained (RUSTSEC-2026-0543); use std::time::SystemTime or time instead." },
+  { crate = "im", reason = "Archived and unsound (RUSTSEC-2023-0126); use std::collections::BTreeMap." },
   { crate = "openssl-sys", reason = "Use pure-Rust TLS via rustls instead of linking OpenSSL." },
 ]
 

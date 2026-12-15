@@ -62,7 +62,6 @@ speck-cipher = "0.1.0"
 cipher = "0.5.2"
 rand = "0.10.5"
 itertools = "0.15"
-im = "15"
 
 amadou_common_lib = { workspace = true }
 
