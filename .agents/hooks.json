@@ -1,29 +1,38 @@
 {
-  "block-generated-edits": {
+  "safety-gate": {
     "PreToolUse": [
       {
-        "matcher": "edit_file|write_file|replace_file_content|multi_replace_file_content|write_to_file|edit|write",
+        "matcher": "read_file|write_file|edit_file|run_command|view_file|write_to_file|replace_file_content|multi_replace_file_content",
         "hooks": [
           {
             "type": "command",
-            "command": "./hooks/block_generated_edits.sh",
+            "command": "./hooks/agent_hooks.py pre-tool",
             "timeout": 5
           }
         ]
       }
     ]
   },
-  "block-destructive-git": {
-    "PreToolUse": [
+  "format-check": {
+    "PostToolUse": [
       {
-        "matcher": "run_command|bash|Bash|execute_command",
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
         "hooks": [
           {
             "type": "command",
-            "command": "./hooks/block_destructive_git.sh",
+            "command": "./hooks/agent_hooks.py post-tool",
             "timeout": 5
           }
         ]
+      }
+    ]
+  },
+  "diff-stop-gate": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "./hooks/agent_hooks.py stop",
+        "timeout": 10
       }
     ]
   }

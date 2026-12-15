@@ -2,6 +2,10 @@
 .devenv
 .direnv
 
+# Ephemeral agent hook & session state
+.agents/.state/
+TASKS.md
+
 # Rust
 target
 
