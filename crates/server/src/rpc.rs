@@ -220,6 +220,10 @@ impl RpcImpl for LoginStart {
       // not using `unwrap_or_else` to mitigate timing attack
       // create a fake, but deterministic, user_id if the user is not registered
 
+      #[expect(
+        clippy::unwrap_used,
+        reason = "TODO: store secret_key_opaque_fake_user_id_generation as [u8; 32] instead of Vec<u8>"
+      )]
       let key = core
         .secret_key_opaque_fake_user_id_generation
         .as_slice()

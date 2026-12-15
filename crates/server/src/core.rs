@@ -92,6 +92,10 @@ impl<Db: DbTrait> Core<Db> {
           > {
             rpc_result: Err(rpc_error),
           };
+          #[expect(
+            clippy::unwrap_used,
+            reason = "TODO: handle borsh serialization failure without panicking (infallible for Response<()> into Vec<u8>)"
+          )]
           borsh::to_vec(&resp).unwrap()
         }
       }

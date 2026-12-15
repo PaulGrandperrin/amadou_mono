@@ -36,6 +36,10 @@ impl opaque_ke::rand::RngCore for OpaqueOsRng {
   }
 
   fn fill_bytes(&mut self, dest: &mut [u8]) {
+    #[expect(
+      clippy::expect_used,
+      reason = "RngCore::fill_bytes is infallible by trait signature; OS CSPRNG failure is unrecoverable"
+    )]
     SysRng.try_fill_bytes(dest).expect("OS CSPRNG failed");
   }
 

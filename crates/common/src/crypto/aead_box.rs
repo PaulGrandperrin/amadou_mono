@@ -47,7 +47,7 @@ impl AeadBox {
     let key: &[u8; KEY_SIZE] = key
       .as_slice()
       .try_into()
-      .map_err(|_| eyre::eyre!("Invalid AEAD key length"))?;
+      .map_err(|e| eyre::eyre!("Invalid AEAD key length: {e}"))?;
     let cipher = AeadAlgo::new(key.into());
     let mut random_nonce = rand::random::<[u8; NONCE_SIZE]>();
 
@@ -87,7 +87,7 @@ impl AeadBox {
     let key: &[u8; KEY_SIZE] = key
       .as_slice()
       .try_into()
-      .map_err(|_| eyre::eyre!("Invalid AEAD key length"))?;
+      .map_err(|e| eyre::eyre!("Invalid AEAD key length: {e}"))?;
     let mut me = borsh::from_slice::<Self>(this)?;
     let cipher = AeadAlgo::new(key.into());
     let tag = Tag::<AeadAlgo>::from(me.tag);

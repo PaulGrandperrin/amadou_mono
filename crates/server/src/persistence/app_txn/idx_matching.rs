@@ -45,6 +45,11 @@ impl<T: TxnTrait> AppTxn<T> {
     page: MatchingPage,
   ) {
     if let Some(state) = state {
+      #[expect(
+        clippy::expect_used,
+        reason = "TODO: propagate borsh serialization error or return Result from set_user_matching_pagination_state"
+      )]
+      let packed = borsh::to_vec(&state).expect("serializable");
       self.inner.set(
         &("user_id", user_id.as_ref()),
         &(
@@ -56,7 +61,7 @@ impl<T: TxnTrait> AppTxn<T> {
             "next"
           },
         ),
-        &borsh::to_vec(&state).expect("serializable"),
+        &packed,
       );
     } else {
       self.inner.delete(
@@ -316,6 +321,10 @@ impl<T: TxnTrait> AppTxn<T> {
       self.get_idx_matching_cells(&matching_profile, &matching_query)?;
 
     // deterministically shuffle (=pseudorandom permutation) the cells
+    #[expect(
+      clippy::unwrap_used,
+      reason = "TODO: enforce fixed-size UserId ([u8; 16]) in type instead of slicing and unwrapping"
+    )]
     let seed = u64::from_be_bytes(user_id[..8].try_into().unwrap());
     let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed); // no need for cryptographic Rng
     for i in (1..cells_and_min_distances.len()).rev() {
@@ -356,6 +365,10 @@ impl<T: TxnTrait> AppTxn<T> {
       }) => {
         let (cell, _) = cells_and_min_distances[cell_index as usize];
         // we start our range search from the next user id after the last one
+        #[expect(
+          clippy::unwrap_used,
+          reason = "TODO: enforce fixed-size UserId ([u8; 16]) in type instead of unwrapping try_into"
+        )]
         let start_user_id: BytesOf<UserId> =
           ((u128::from_be_bytes(last_user_id.as_ref().try_into().unwrap())) + 1)
             .to_be_bytes()
@@ -411,6 +424,11 @@ impl<T: TxnTrait> AppTxn<T> {
     }
 
     // extract the last entry details needed to save in the pagination state
+    #[expect(
+      clippy::expect_used,
+      reason = "kvs.is_empty() returned early immediately above"
+    )]
+    let last_kv = kvs.last().expect("not empty");
     let (_, _, _, _, _, last_min_distance, last_user_id): (
       String,
       String,
@@ -419,7 +437,7 @@ impl<T: TxnTrait> AppTxn<T> {
       String,
       f64,
       Vec<u8>,
-    ) = tuple::unpack(&kvs.last().expect("not empty").0)?;
+    ) = tuple::unpack(&last_kv.0)?;
     let last_user_id = last_user_id.into();
 
     // save the last entry details in the pagination state
@@ -652,6 +670,10 @@ impl<'de> TupleUnpack<'de> for IdxSexGender {
     input: &'de [u8],
     tuple_depth: foundationdb::tuple::TupleDepth,
   ) -> foundationdb::tuple::PackResult<(&'de [u8], Self)> {
+    #[expect(
+      clippy::expect_used,
+      reason = "TODO: return PackError::BadCode instead of panicking on unknown IdxSexGender discriminant"
+    )]
     TupleUnpack::unpack(input, tuple_depth)
       .map(|(s, u)| (s, Self::from_u16(u).expect("no overflow")))
   }

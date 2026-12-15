@@ -1,3 +1,8 @@
+#![expect(
+  clippy::expect_used,
+  reason = "TODO: propagate CLI arg parsing errors via `?` in example binary"
+)]
+
 use amadou_server::persistence::geospatial;
 use color_eyre::eyre;
 use h3o::{LatLng, Resolution};

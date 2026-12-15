@@ -55,6 +55,10 @@ fn radius_to_k(
   search_radius_m: f64, // in meters // TODO use radians
   resolution: Resolution,
 ) -> u8 {
+  #[expect(
+    clippy::expect_used,
+    reason = "TODO: replace unbounded (0..).find() with checked calculation so huge radius cannot panic on u8 overflow"
+  )]
   (0..)
     .find(|k| resolution.inradius_m(*k) > search_radius_m + resolution.edge_length_m() /* to take into account that the center of the search radius could be anywhere on the central hexagon */)
     .expect("the list of k has no higher bound so a match is certain")

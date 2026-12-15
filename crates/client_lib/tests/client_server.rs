@@ -16,14 +16,17 @@ use tracing_subscriber::{
 };
 
 fn setup_logger() -> eyre::Result<()> {
+  #[expect(
+    clippy::expect_used,
+    reason = "static fallback EnvFilter directive is guaranteed valid"
+  )]
+  let env_filter = EnvFilter::try_from_default_env()
+    .or_else(|_| EnvFilter::try_new("warn,amadou_server=info,server=info"))
+    .expect("Failed to create EnvFilter");
   let format_layer = tracing_subscriber::fmt::layer()
     .with_test_writer() // let `cargo test` capture the output
     .with_span_events(FmtSpan::NONE)
-    .with_filter(
-      EnvFilter::try_from_default_env()
-        .or_else(|_| EnvFilter::try_new("warn,amadou_server=info,server=info"))
-        .expect("Failed to create EnvFilter"),
-    );
+    .with_filter(env_filter);
 
   let subscriber = Registry::default()
     .with(ErrorLayer::default())

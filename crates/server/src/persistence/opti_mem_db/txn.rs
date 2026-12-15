@@ -45,11 +45,20 @@ impl OptiMemTxn {
   fn get_i64(guard: &impl Deref<Target = OrdMap<Vec<u8>, Vec<u8>>>, key: &[u8]) -> Option<i64> {
     Self::get(guard, key).map(|mut v| {
       v.resize((i64::BITS / 8) as usize, 0u8);
-      i64::from_le_bytes(v.as_slice().try_into().unwrap())
+      #[expect(
+        clippy::unwrap_used,
+        reason = "v was resized to exact size_of::<i64>() on the line above"
+      )]
+      let bytes: [u8; 8] = v.as_slice().try_into().unwrap();
+      i64::from_le_bytes(bytes)
     })
   }
 }
 
+#[expect(
+  clippy::unwrap_used,
+  reason = "TODO: handle RwLock poisoning in OptiMemTxn without panicking (in-memory test fake)"
+)]
 impl TxnTrait for OptiMemTxn {
   async fn get(&self, key: &[u8], _snapshot: bool) -> eyre::Result<Option<Vec<u8>>> {
     let guard = self.cloned_db.read().unwrap();

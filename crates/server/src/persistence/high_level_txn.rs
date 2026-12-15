@@ -56,8 +56,8 @@ impl<T> Drop for HighLevelTxn<T> {
 
 impl<T: TxnTrait> HighLevelTxn<T> {
   // private helper methods
-  // TODO: add golden byte-vector tests locking SUBSPACE prefix, ring-v0 compute_token, and
-  // compute_raw_key output so storage key layout changes cannot slip through silently.
+  // NOTE: Pre-release storage layout is not frozen yet; intentionally deferring golden
+  // byte-vector tests and online migration shims until launch.
 
   fn compute_token(partition_key: &[u8]) -> Vec<u8> {
     let hash = CUR_HASHER.hash(partition_key) & CUR_BITMASK;
@@ -120,10 +120,18 @@ impl<T: TxnTrait> HighLevelTxn<T> {
   }
 
   fn ref_inner(&self) -> &T {
+    #[expect(
+      clippy::expect_used,
+      reason = "inner is only taken by consuming commit()/cancel() methods"
+    )]
     self.inner.as_ref().expect("HighLevelTxn is not empty")
   }
 
   fn take_inner(&mut self) -> T {
+    #[expect(
+      clippy::expect_used,
+      reason = "inner is only taken once by consuming commit()/cancel() methods"
+    )]
     self.inner.take().expect("HighLevelTxn is not empty")
   }
 
@@ -199,6 +207,10 @@ impl<T: TxnTrait> HighLevelTxn<T> {
   }
 
   pub fn key_to_pretty_string(&self, key: &[u8]) -> eyre::Result<String> {
+    #[expect(
+      clippy::unwrap_used,
+      reason = "TODO: propagate tuple::unpack error via `?` instead of unwrapping"
+    )]
     Ok(Self::element_to_pretty_string(tuple::unpack(key).unwrap()))
   }
 
@@ -356,9 +368,14 @@ impl<T: TxnTrait> HighLevelTxn<T> {
       .get(partition_key, clustering_key)
       .await?
       .map(|v| {
-        v.try_into()
-          .map_err(|_| eyre::eyre!("TryInto conversion failed"))
-          .map(f)
+        #[expect(
+          clippy::map_err_ignore,
+          reason = "generic TT::Error has no Display/Debug bound"
+        )]
+        let converted = v
+          .try_into()
+          .map_err(|_| eyre::eyre!("TryInto conversion failed"));
+        converted.map(f)
       })
       .transpose()
   }
