@@ -7,11 +7,8 @@ part 'client.g.dart';
 
 final log = Logger('Client');
 
-@Riverpod(keepAlive: false)
 @riverpod
 class Client extends _$Client {
-  late FfiClient _client;
-
   @override
   Future<FfiClient> build() async {
     // final db = ref.watch(dbProvider);
@@ -27,7 +24,7 @@ class Client extends _$Client {
 
     log.info("building client");
 
-    _client = await (kReleaseMode
+    return kReleaseMode
         ? FfiClient.newInstance(
             host: "api.amadou.grandperrin.fr",
             port: 443,
@@ -39,8 +36,6 @@ class Client extends _$Client {
             port: 8080,
             ssl: false,
             // cb: cb
-          ));
-
-    return _client;
+          );
   }
 }

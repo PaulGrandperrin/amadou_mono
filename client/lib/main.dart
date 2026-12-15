@@ -23,11 +23,11 @@ Future<void> main() async {
     Logger.root.level = Level.OFF;
   }
 
+  WidgetsFlutterBinding.ensureInitialized();
+
   await RustLib.init();
 
   usePathUrlStrategy();
-
-  WidgetsFlutterBinding.ensureInitialized();
 
   // SystemChrome.setSystemUIOverlayStyle(
   //   const SystemUiOverlayStyle(

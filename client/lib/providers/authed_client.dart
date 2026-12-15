@@ -10,11 +10,8 @@ part 'authed_client.g.dart';
 
 final log = Logger('AuthedClient');
 
-@Riverpod(keepAlive: false)
 @riverpod
 class AuthedClient extends _$AuthedClient {
-  late FfiAuthedClient? _client;
-
   @override
   Future<FfiAuthedClient?> build() async {
     log.info("building authed client");
@@ -23,15 +20,12 @@ class AuthedClient extends _$AuthedClient {
       kVNullityChangeProvider("auth_state").future,
     ) as Uint8List?; // We only want to rebuild when the nullity of the session token changes, not when the session token changes
     if (packedState == null) {
-      _client = null;
-    } else {
-      _client = FfiAuthedClient(
-        client: await ref.watch(clientProvider.future),
-        packedState: packedState,
-      );
+      return null;
     }
-
-    return _client;
+    return FfiAuthedClient(
+      client: await ref.watch(clientProvider.future),
+      packedState: packedState,
+    );
   }
 
   Future<void> login(String email, String password) async {

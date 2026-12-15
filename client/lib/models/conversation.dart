@@ -9,7 +9,7 @@ part 'conversation.freezed.dart';
 
 // part 'conversation.g.dart';
 
-@freezed
+@Freezed(when: FreezedWhenOptions.none, map: FreezedMapOptions.none)
 class Conversation with _$Conversation {
   const Conversation({
     required this.userId,

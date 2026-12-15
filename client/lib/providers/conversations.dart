@@ -1,4 +1,5 @@
 import 'package:amadou/providers/user.dart';
+import 'package:hooks_riverpod/misc.dart' show ProviderDisposedException;
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -10,7 +11,7 @@ part 'conversations.g.dart';
 
 final log = Logger('ConversationsProvider');
 
-@Riverpod(keepAlive: false)
+@riverpod
 class Conversations extends _$Conversations {
   @override
   Stream<List<models.Conversation>> build() async* {
@@ -19,9 +20,16 @@ class Conversations extends _$Conversations {
     await for (final convs in db.watchConversations()) {
       final modelConvs = <models.Conversation>[];
       for (final conv in convs) {
-        final user = await ref.watch(userProvider(conv.userId).future);
-        modelConvs.add(models.Conversation.fromDrift(conv, user.name));
+        if (!ref.mounted) return;
+        try {
+          final user = await ref.watch(userProvider(conv.userId).future);
+          modelConvs.add(models.Conversation.fromDrift(conv, user.name));
+        } on ProviderDisposedException {
+          if (!ref.mounted) return;
+          rethrow;
+        }
       }
+      if (!ref.mounted) return;
       yield modelConvs;
     }
   }

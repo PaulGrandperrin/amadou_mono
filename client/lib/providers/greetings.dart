@@ -6,7 +6,7 @@ part 'greetings.g.dart';
 
 final log = Logger('Greetings');
 
-@Riverpod(keepAlive: false)
+@riverpod
 Future<String> greetings(Ref ref, String n) async {
   final c = await ref.watch(authedClientProvider.future);
   return await c!.greet(name: n);

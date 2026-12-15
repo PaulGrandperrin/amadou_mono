@@ -51,7 +51,6 @@ class _AmadouMaterialApp extends HookWidget {
           primary: Color.fromARGB(255, 153, 17, 184),
           secondary: Color.fromARGB(255, 7, 202, 108),
         ),
-        useMaterial3: true,
         pageTransitionsTheme: const PageTransitionsTheme(
           builders: <TargetPlatform, PageTransitionsBuilder>{
             // TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),

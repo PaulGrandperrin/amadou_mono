@@ -6,7 +6,7 @@ part 'email.g.dart';
 
 final log = Logger('Email');
 
-@Riverpod(keepAlive: false)
+@riverpod
 Future<String> email(Ref ref) async {
   final c = await ref.watch(authedClientProvider.future);
   return await c!.getEmail();

@@ -4,7 +4,7 @@ import '../services/drift.dart';
 
 part 'db.g.dart';
 
-@Riverpod(keepAlive: false)
+@riverpod
 AppDatabase db(Ref ref) {
   final database = AppDatabase();
   ref.onDispose(() {
