@@ -29,6 +29,7 @@ use opaque_ke::{
   ClientRegistration, ClientRegistrationFinishParameters, ClientRegistrationFinishResult,
   ClientRegistrationStartResult, CredentialResponse, Identifiers, RegistrationResponse,
 };
+use rand::{rngs::SysRng, TryRng};
 
 use super::ClientMasterkey;
 
@@ -155,7 +156,9 @@ impl<AC: ApiClientTrait> Client<AC> {
     matching_profile: MatchingProfile,
   ) -> ApiResult<AuthedClient<AC>> {
     // gen master key
-    let masterkey = rand::random::<[u8; 32]>().to_vec().into();
+    let mut masterkey_bytes = [0u8; 32];
+    SysRng.try_fill_bytes(&mut masterkey_bytes)?;
+    let masterkey: BytesOf<ClientMasterkey> = masterkey_bytes.to_vec().into();
     let user_secret_data = UserSecretData::default();
     let user_secret_data_sealed: BytesOf<UserSecretDataSealed> =
       user_secret_data.pack()?.seal(&masterkey, None)?;

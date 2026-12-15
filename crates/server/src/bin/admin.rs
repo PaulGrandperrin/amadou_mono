@@ -6,6 +6,7 @@ use amadou_server::{
 use clap::{Parser, Subcommand};
 use color_eyre::eyre;
 use opaque_ke::ServerSetup;
+use rand::{rngs::SysRng, TryRng};
 
 #[derive(Debug, Parser)]
 #[command(name = "admin", about = "administration commands")]
@@ -45,7 +46,8 @@ async fn main() -> eyre::Result<()> {
       }
     }
     Commands::CreateSecretKey => {
-      let secret_key: [u8; 32] = rand::random(); // 256bits
+      let mut secret_key = [0u8; 32]; // 256bits
+      SysRng.try_fill_bytes(&mut secret_key)?;
 
       // TODO maybe store in config file instead or a vault
 

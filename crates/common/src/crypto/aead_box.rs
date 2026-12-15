@@ -4,6 +4,7 @@ use borsh::{BorshDeserialize, BorshSerialize};
 use color_eyre::eyre::{self};
 use deoxys::aead::KeyInit;
 use deoxys::{DeoxysII256, Nonce};
+use rand::{rngs::SysRng, TryRng};
 
 use crate::newtypes::bytes_of::BytesOf;
 
@@ -49,7 +50,8 @@ impl AeadBox {
       .try_into()
       .map_err(|e| eyre::eyre!("Invalid AEAD key length: {e}"))?;
     let cipher = AeadAlgo::new(key.into());
-    let mut random_nonce = rand::random::<[u8; NONCE_SIZE]>();
+    let mut random_nonce = [0u8; NONCE_SIZE];
+    SysRng.try_fill_bytes(&mut random_nonce)?;
 
     // If user provided a nonce, XOR it with our random nonce
     if let Some(user_nonce) = nonce {

@@ -23,6 +23,7 @@ use opaque_ke::{
   ServerLogin, ServerLoginFinishResult, ServerLoginStartParameters, ServerLoginStartResult,
   ServerRegistration,
 };
+use rand::{rngs::SysRng, TryRng};
 
 use crate::{
   core::{Core, RpcImpl},
@@ -99,7 +100,9 @@ impl RpcImpl for NewCredentials {
           // in order to prevent leaking if an email is registered or not
 
           // gen random user_id
-          let user_id = rand::random::<[u8; 16]>().into(); // 128bits
+          let mut user_id_bytes = [0u8; 16]; // 128bits
+          SysRng.try_fill_bytes(&mut user_id_bytes)?;
+          let user_id: BytesOf<UserId> = user_id_bytes.into();
           (user_id, Some(create_user.to_owned()))
         }
       };
