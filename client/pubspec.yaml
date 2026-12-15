@@ -25,11 +25,18 @@ dependencies:
   logging: ^1.2.0
   cupertino_icons: ^2.0.0
   vector_math: ^2.4.3
+  # TODO: Verify `package:flutter/material.dart` import in this fork as Flutter's
+  # decoupled `material` package evolves (or replace with a pub.dev package).
   morphing_text:
     git:
       url: https://github.com/PaulGrandperrin/morphing_text.git
+  # TODO: Evaluate replacing Cargokit (`rust_builder`) with Flutter Native Assets once
+  # flutter_rust_bridge#3296 and Dart `hooks` ^2.2.0 support stabilize
+  # (https://github.com/fzyzcjy/flutter_rust_bridge/issues/3296).
   rust_lib_amadou:
     path: rust_builder
+  # Exact pin required to stay in lockstep with `flutter_rust_bridge_codegen` (flake.nix)
+  # and `flutter_rust_bridge` in client/rust/Cargo.toml.
   flutter_rust_bridge: 2.13.0
   msgpack_dart: ^1.0.1
   rxdart: ^0.28.0

@@ -19,6 +19,8 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^2.0.0
 
+# TODO: Replace this Cargokit wrapper package with Flutter Native Assets once
+# https://github.com/fzyzcjy/flutter_rust_bridge/issues/3296 and Dart `hooks` ^2.2.0 settle.
 flutter:
   plugin:
     platforms:
